@@ -75,11 +75,14 @@ function wrap(db, name) {
     get: (store, key) => run([store], "readonly", (tx) => tx.objectStore(store).get(key)),
     put: (store, value, key) =>
       run([store], "readwrite", (tx) => tx.objectStore(store).put(value, key)),
-    // All students and the family record are written together or not at all.
-    saveRecords: ({ students = [], family }) =>
-      run(["students", "meta"], "readwrite", (tx) => {
+    // Students, the family record and recordings are written together or not
+    // at all. audio is a list of { key, value }; deleteAudio is a list of keys.
+    saveRecords: ({ students = [], family, audio = [], deleteAudio = [] }) =>
+      run(["students", "meta", "audio"], "readwrite", (tx) => {
         for (const student of students) tx.objectStore("students").put(student);
         if (family) tx.objectStore("meta").put(family, "family");
+        for (const { key, value } of audio) tx.objectStore("audio").put(value, key);
+        for (const key of deleteAudio) tx.objectStore("audio").delete(key);
       }),
     destroy: () =>
       new Promise((resolve, reject) => {

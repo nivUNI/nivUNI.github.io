@@ -4,10 +4,12 @@ import { createSettings } from "./settings.js";
 import { loadLogos } from "./logos.js";
 import { createStore } from "./store.js";
 import { createStudent } from "./schema.js";
+import { openTask } from "./reflection.js";
 import { startOfflineSupport } from "./pwa.js";
 import { APP_VERSION } from "./version.js";
 import { parentView } from "./views/parent-view.js";
 import { studentView } from "./views/student-view.js";
+import { createComposer } from "./views/composer-view.js";
 
 const demo = new URLSearchParams(location.search).get("demo") === "1";
 const root = document.getElementById("app");
@@ -40,6 +42,38 @@ async function start() {
 
   let adding = false;
   let draft = null;
+  // One reflection composer per student, kept while the app is open.
+  const composers = new Map();
+
+  function composerFor(student) {
+    if (!composers.has(student.id)) {
+      composers.set(
+        student.id,
+        createComposer({
+          getTask: () => openTask(store.get(student.id)),
+          onSubmit: async (reflection, audioRecord) => {
+            await store.submitReflection(student.id, reflection, audioRecord);
+            keepStorage();
+            render();
+            notify("success", "Saved to your portfolio.");
+          },
+        }),
+      );
+    }
+    return composers.get(student.id);
+  }
+
+  function stopAllRecording() {
+    for (const composer of composers.values()) composer.stopRecording();
+  }
+
+  // Warns before closing the app with an unsaved recording or answers.
+  globalThis.addEventListener("beforeunload", (event) => {
+    if ([...composers.values()].some((c) => c.hasUnsaved())) {
+      event.preventDefault();
+      event.returnValue = "";
+    }
+  });
   // Student ids whose wellbeing question was put off with "Not now" in this visit.
   const wellbeingLater = new Set();
   // What is unfolded and which year is in view. Kept only while the app is open.
@@ -138,6 +172,7 @@ async function start() {
           class: "toggle",
           "aria-pressed": String(mode === value),
           onclick: () => {
+            if (value !== "student") stopAllRecording();
             settings.set("mode", value);
             adding = false;
             messages.replaceChildren();
@@ -213,6 +248,8 @@ async function start() {
         ? studentView({
             ...actions,
             student,
+            composer: student ? composerFor(student) : null,
+            getAudio: (key) => store.getAudio(key),
             ui,
             onSave: actions.saveTerm,
             wellbeingAskedAt: student ? settings.get("wellbeingAskedAt")[student.id] ?? null : null,

@@ -5,6 +5,55 @@ import { prepareSection } from "./prepare-view.js";
 import { studentPath } from "./student-path.js";
 import { chosenUniversities, studentUniversities } from "./university-view.js";
 import { studentTerm } from "./term-view.js";
+import { formatClock } from "../recorder.js";
+import { QUESTIONS } from "../reflection.js";
+
+// One playable address per recording while the app is open.
+const playable = new Map();
+
+function playButton(entry, getAudio) {
+  const ref = entry.audioRef;
+  const holder = h("div", { class: "stack" });
+  const label = `Play recording${entry.durationSec ? ` · ${formatClock(entry.durationSec)}` : ""}`;
+
+  function showPlayer(url, autoplay) {
+    const player = h("audio", { class: "player", controls: "", preload: "metadata", src: url });
+    holder.replaceChildren(player);
+    if (autoplay) {
+      player.play().catch(() => {
+        // Playback blocked until another tap; the controls are there for that.
+      });
+    }
+  }
+
+  async function load() {
+    if (playable.has(ref.key)) {
+      showPlayer(playable.get(ref.key), true);
+      return;
+    }
+    button.disabled = true;
+    try {
+      const audio = await getAudio(ref.key);
+      if (!audio) {
+        holder.replaceChildren(
+          banner("info", "This recording is not on this device. Recordings stay on the device they were made on."),
+        );
+        return;
+      }
+      const url = URL.createObjectURL(new Blob([audio.data], { type: audio.mimeType || ref.mimeType }));
+      playable.set(ref.key, url);
+      showPlayer(url, true);
+    } catch (err) {
+      button.disabled = false;
+      holder.replaceChildren(button, banner("error", `The recording could not be opened. ${err.message}`));
+    }
+  }
+
+  const button = h("button", { type: "button", class: "btn", onclick: load }, h("span", { class: "tri", "aria-hidden": "true" }), label);
+  if (playable.has(ref.key)) showPlayer(playable.get(ref.key), false);
+  else holder.append(button);
+  return holder;
+}
 
 const dateText = (iso) =>
   new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
@@ -102,7 +151,7 @@ function wellbeingCard({ answerWellbeing, wellbeingNotNow }) {
   return card;
 }
 
-function reflectionCard(entry) {
+function reflectionCard(entry, getAudio) {
   return h(
     "article",
     { class: "card stack" },
@@ -111,18 +160,14 @@ function reflectionCard(entry) {
     h(
       "dl",
       { class: "answers" },
-      h("dt", {}, "What did I actually do?"),
-      h("dd", {}, entry.q1),
-      h("dt", {}, "What help or tools did I use, if any?"),
-      h("dd", {}, entry.q2),
-      h("dt", {}, "What would I do differently next time?"),
-      h("dd", {}, entry.q3),
+      QUESTIONS.map((q) => [h("dt", {}, q.label), h("dd", {}, entry[q.key])]),
     ),
+    entry.audioRef && getAudio && playButton(entry, getAudio),
   );
 }
 
 export function studentView(app) {
-  const { student, ui, onSave } = app;
+  const { student, ui, onSave, composer, getAudio } = app;
   if (!student) {
     return h(
       "main",
@@ -139,7 +184,7 @@ export function studentView(app) {
     h("h2", { class: "section-title" }, "Your portfolio"),
     entries.length === 0
       ? h("p", { class: "hint" }, "Nothing saved yet.")
-      : h("div", { class: "split" }, entries.map(reflectionCard)),
+      : h("div", { class: "split" }, entries.map((entry) => reflectionCard(entry, getAudio))),
   );
   const items = [
     { key: "term", label: "This term", content: studentTerm(student, { ui, onSave }) },
@@ -158,7 +203,7 @@ export function studentView(app) {
     {
       key: "portfolio",
       label: "Portfolio",
-      content: h("div", { class: "stack" }, !task && taskCard(task), portfolio),
+      content: h("div", { class: "stack" }, !task && taskCard(task), composer && composer.node(), portfolio),
     },
   ].filter(Boolean);
   return h("main", { class: "student" }, askWellbeing && wellbeingCard(app), tabs(ui, "student", items));

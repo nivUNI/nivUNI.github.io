@@ -34,9 +34,9 @@ export function privacyPanel({ onDeleteAll }) {
     h(
       "ul",
       { class: "plain-list" },
-      h("li", {}, "Stored: first names or nicknames, profile settings, starter answers and written entries."),
+      h("li", {}, "Stored: first names or nicknames, profile settings, starter answers, written entries and voice recordings."),
       h("li", {}, "Where: only in this browser, on this device."),
-      h("li", {}, "Leaving the device: nothing is sent anywhere. A backup file goes only where you save or share it."),
+      h("li", {}, "Leaving the device: nothing is sent anywhere. A backup file goes only where you save or share it. Backup files list recordings but do not contain the sound, so recordings stay on this device."),
       h("li", {}, "The website that delivers the app can see ordinary visit details, such as the internet address, but not your data."),
       h("li", {}, "Clearing this browser's website data also erases the app's records, so export a backup regularly."),
     ),

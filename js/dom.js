@@ -19,6 +19,14 @@ export function h(tag, props = {}, ...children) {
   return el;
 }
 
+// Replaces a node's children, skipping empty values and flattening lists, as h() does.
+export function fill(node, ...children) {
+  node.replaceChildren(
+    ...children.flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false),
+  );
+  return node;
+}
+
 export function field(label, control, hint) {
   const id = control.id;
   return h(

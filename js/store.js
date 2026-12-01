@@ -3,6 +3,7 @@
 import { createFamily, nowIso, tombstoneStudent, validateStudent } from "./schema.js";
 import { planMerge } from "./merge.js";
 import { buildBackup } from "./backup.js";
+import { addReflection, audioKeys } from "./reflection.js";
 import { removeEntry, upsertEntry } from "./entries.js";
 
 // onChange runs after records are changed or deleted on this device.
@@ -46,6 +47,24 @@ export async function createStore(db, { onChange = () => {} } = {}) {
       return clean;
     },
 
+    // Saves the reflection and its recording together, so a portfolio entry
+    // never points to audio that was not saved.
+    async submitReflection(studentId, reflection, audioRecord) {
+      const student = records.get(studentId);
+      if (!student || student.deletedAt) throw new Error("This student's profile is no longer on this device.");
+      const clean = validateStudent({ ...addReflection(student, reflection), updatedAt: nowIso() });
+      await db.saveRecords({ students: [clean], audio: audioRecord ? [audioRecord] : [] });
+      records.set(clean.id, clean);
+      onChange();
+      return clean;
+    },
+
+    // Resolves to { data, mimeType, bytes } or null when it is not on this device.
+    async getAudio(key) {
+      const value = await db.get("audio", key);
+      return value?.data ? value : null;
+    },
+
     // Adds or replaces one entry (task, effort, wellbeing check, viva review...).
     async saveEntry(studentId, kind, entry) {
       const student = this.get(studentId);
@@ -63,7 +82,7 @@ export async function createStore(db, { onChange = () => {} } = {}) {
       const student = records.get(id);
       if (!student) return;
       const gone = tombstoneStudent(student);
-      await db.saveRecords({ students: [gone] });
+      await db.saveRecords({ students: [gone], deleteAudio: audioKeys(student) });
       records.set(id, gone);
       onChange();
     },
@@ -78,7 +97,11 @@ export async function createStore(db, { onChange = () => {} } = {}) {
       );
       // A device with no records yet takes on the family from the backup.
       const adopted = records.size === 0 ? backup.family : null;
-      await db.saveRecords({ students: plan.map((p) => p.result), family: adopted });
+      // Recordings of students the backup removes are deleted with them.
+      const deleteAudio = plan
+        .filter((p) => p.action === "remove" && records.has(p.id))
+        .flatMap((p) => audioKeys(records.get(p.id)));
+      await db.saveRecords({ students: plan.map((p) => p.result), family: adopted, deleteAudio });
       if (adopted) family = adopted;
       for (const p of plan) records.set(p.id, p.result);
       onChange();
