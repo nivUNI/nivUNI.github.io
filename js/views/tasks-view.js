@@ -2,6 +2,7 @@
 
 import { banner, field, h } from "../dom.js";
 import { assignedTasks, createTask, currentTask, lines, live } from "../entries.js";
+import { bankIdsUsed, bankTasks, taskFromBank } from "../task-bank.js";
 
 function taskForm(student, task, { onSave, onCancel }) {
   const isNew = !live(student.tasks).some((t) => t.id === task.id);
@@ -112,6 +113,58 @@ function taskRow(task, { isCurrent, onEdit, onArchive, onRestore, onDelete }) {
   );
 }
 
+// Ready-made tasks the parent can set with one tap, or copy into the form to
+// edit first. They come from app/data/task-bank.js.
+function starterTasks(student, { onSet, onEdit }) {
+  const used = bankIdsUsed(student);
+  const items = bankTasks();
+  const row = (item) => {
+    const wasSet = used.has(item.id);
+    return h(
+      "li",
+      { class: "task-row", "data-bank": item.id },
+      h(
+        "div",
+        { class: "row-meta" },
+        !item.reviewed && h("span", { class: "tag tag-draft" }, "Drafted by Claude · check first"),
+        wasSet && h("span", { class: "tag" }, "Set before"),
+        item.durationMin && h("span", { class: "mono" }, `${item.durationMin} min`),
+      ),
+      h("p", { class: "row-title" }, item.title),
+      h(
+        "details",
+        {},
+        h("summary", {}, "What the student sees"),
+        h("p", { class: "row-detail prompt" }, item.prompt),
+        item.hints?.length > 0 && h("p", { class: "row-detail" }, `Hints: ${item.hints.join(" · ")}`),
+      ),
+      item.parentNote &&
+        h(
+          "details",
+          {},
+          h("summary", {}, "Answer and what to listen for"),
+          h("p", { class: "row-detail" }, item.parentNote),
+        ),
+      h(
+        "div",
+        { class: "actions" },
+        h("button", { type: "button", class: "btn btn-primary", onclick: () => onSet(item) },
+          wasSet ? "Set it again" : "Set this task"),
+        h("button", { type: "button", class: "btn", onclick: () => onEdit(item) }, "Edit first"),
+      ),
+    );
+  };
+  return h(
+    "details",
+    { class: "starter-tasks" },
+    h("summary", {}, `Starter tasks (${items.length})`),
+    h("p", { class: "hint" },
+      "Ready-made puzzles, short readings and arguments with a planted mistake, drafted by Claude for about Year 8. " +
+      "Read each one and its answer before you set it. The answer goes into your note on the task, which the student never sees."),
+    h("ul", { class: "task-list", "aria-label": "Starter tasks" }, items.map(row)),
+  );
+}
+
 export function tasksPanel(student, { saveEntry, removeEntry }) {
   const formArea = h("div", {});
   const showNewForm = () =>
@@ -121,6 +174,21 @@ export function tasksPanel(student, { saveEntry, removeEntry }) {
       }),
     );
   showNewForm();
+
+  const starters = starterTasks(student, {
+    onSet: (item) => saveEntry("tasks", taskFromBank(item), `“${item.title}” set for ${student.nickname}.`),
+    onEdit: (item) => {
+      // Not saved yet: the form shows it as a new task until "Assign task".
+      formArea.replaceChildren(
+        taskForm(student, taskFromBank(item), {
+          onSave: (task) => saveEntry("tasks", task, `Task assigned to ${student.nickname}.`),
+          onCancel: showNewForm,
+        }),
+      );
+      formArea.scrollIntoView?.({ block: "start", behavior: "smooth" });
+      formArea.querySelector("input")?.focus();
+    },
+  });
 
   const current = currentTask(student);
   const open = assignedTasks(student);
@@ -151,6 +219,7 @@ export function tasksPanel(student, { saveEntry, removeEntry }) {
     open.length === 0
       ? h("p", {}, `No task is set for ${student.nickname} right now.`)
       : h("ul", { class: "task-list", "aria-label": "Tasks set" }, open.map(row)),
+    starters,
     formArea,
     finished.length > 0 &&
       h(

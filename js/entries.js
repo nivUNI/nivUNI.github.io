@@ -52,6 +52,7 @@ export function createTask(fields = {}) {
     hints: [],
     parentGuardrail: "",
     vivaQuestions: [],
+    bankId: "",
     status: "assigned",
     updatedAt: now,
     deletedAt: null,

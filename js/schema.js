@@ -260,6 +260,8 @@ const ENTRY_BUILDERS = {
       hints: r.textList("hints"),
       parentGuardrail: r.text("parentGuardrail"),
       vivaQuestions: r.textList("vivaQuestions"),
+      // The starter task this was copied from (app/data/task-bank.js), if any.
+      bankId: r.shortText("bankId"),
       status: r.oneOf("status", ["assigned", "done", "archived"]),
     };
   },
