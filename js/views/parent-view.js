@@ -7,6 +7,10 @@ import { privacyPanel } from "./privacy-view.js";
 import { universityPicker } from "./university-view.js";
 import { parentTerm } from "./term-view.js";
 import { parentGuide } from "./guide-view.js";
+import { tasksPanel } from "./tasks-view.js";
+import { vivaPanel } from "./viva-view.js";
+import { guardrailsPanel } from "./guardrails-view.js";
+import { reviewQueue } from "../entries.js";
 
 function block(title, ...children) {
   return h("section", { class: "stack" }, h("h2", { class: "section-title" }, title), children);
@@ -35,6 +39,7 @@ export function parentView(app) {
   }
 
   const school = getSchool(student.schoolId);
+  const waiting = reviewQueue(student).waiting.length;
   const chosen = student.universities.length + student.customUniversities.length;
   const profile = block(
     "Student profile",
@@ -59,6 +64,21 @@ export function parentView(app) {
     { class: "parent" },
     tabs(ui, "parent", [
       { key: "term", label: "This term", content: parentTerm(student, { ui, onSave: app.saveTerm }) },
+      {
+        key: "tasks",
+        label: waiting ? `Tasks (${waiting} to review)` : "Tasks",
+        content: h(
+          "div",
+          { class: "stack" },
+          block("Viva review", vivaPanel(student, app)),
+          h(
+            "div",
+            { class: "split" },
+            block("Tasks", tasksPanel(student, app)),
+            block("Effort and wellbeing", guardrailsPanel(student, app)),
+          ),
+        ),
+      },
       { key: "plan", label: "Plan", content: roadmapSection(student, { ui, onSixthForm: app.setSixthForm }) },
       { key: "guide", label: "Guide", content: parentGuide(student, { ui }) },
       {

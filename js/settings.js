@@ -1,7 +1,8 @@
 // Device settings only. localStorage may be unavailable, so every call is
 // guarded and the app keeps working with defaults.
 
-const DEFAULTS = { mode: "parent", activeStudentId: null };
+const DEFAULTS = { mode: "parent", activeStudentId: null, wellbeingAskedAt: {} };
+const ID = /^[A-Za-z0-9_-]{1,80}$/;
 
 export function createSettings(prefix) {
   const key = `${prefix}.settings`;
@@ -10,6 +11,14 @@ export function createSettings(prefix) {
     const stored = JSON.parse(localStorage.getItem(key) ?? "{}");
     if (stored.mode === "student" || stored.mode === "parent") values.mode = stored.mode;
     if (typeof stored.activeStudentId === "string") values.activeStudentId = stored.activeStudentId;
+    // When the parent last asked for the wellbeing question again, per student.
+    if (stored.wellbeingAskedAt && typeof stored.wellbeingAskedAt === "object") {
+      values.wellbeingAskedAt = Object.fromEntries(
+        Object.entries(stored.wellbeingAskedAt).filter(
+          ([id, at]) => ID.test(id) && typeof at === "string" && !Number.isNaN(Date.parse(at)),
+        ),
+      );
+    }
   } catch {
     values = { ...DEFAULTS };
   }

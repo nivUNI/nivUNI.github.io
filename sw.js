@@ -9,7 +9,7 @@
 // It stores only the app's own files. Family data lives in IndexedDB and
 // localStorage and is never touched here.
 
-const BUILD = "c2f69dbd1ef2e7be";
+const BUILD = "c89bb1601809a33d";
 const PREFIX = "pathway-hub-app-";
 const CACHE = PREFIX + BUILD;
 
@@ -22,6 +22,7 @@ const FILES = [
   "icons/apple-touch-icon.png",
   "icons/icon-192.png",
   "icons/icon-512.png",
+  "data/guardrails.js",
   "data/decisions.js",
   "data/guidance.js",
   "data/parent-guide.js",
@@ -36,6 +37,7 @@ const FILES = [
   "js/db.js",
   "js/demo.js",
   "js/dom.js",
+  "js/entries.js",
   "js/focus.js",
   "js/logos.js",
   "js/main.js",
@@ -50,6 +52,7 @@ const FILES = [
   "js/terms.js",
   "js/version.js",
   "js/views/backup-view.js",
+  "js/views/guardrails-view.js",
   "js/views/guide-view.js",
   "js/views/parent-view.js",
   "js/views/prepare-view.js",
@@ -58,6 +61,8 @@ const FILES = [
   "js/views/roadmap-view.js",
   "js/views/student-path.js",
   "js/views/student-view.js",
+  "js/views/tasks-view.js",
+  "js/views/viva-view.js",
   "js/views/term-view.js",
   "js/views/university-view.js",
   "js/views/year-path.js",

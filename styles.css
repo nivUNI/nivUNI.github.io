@@ -130,7 +130,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .app-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; padding-bottom: 0.625rem; }
 .cohort { display: flex; flex-wrap: wrap; gap: 0.375rem; }
 .mode { margin-left: auto; }
-.tabs { position: sticky; top: 0; z-index: 6; display: flex; gap: 0.25rem; padding: 0.375rem 0; background: var(--paper); }
+.tabs { position: sticky; top: 0; z-index: 6; display: flex; flex-wrap: wrap; gap: 0.25rem; padding: 0.375rem 0; background: var(--paper); }
 .tab { flex: 1 1 auto; min-width: 44px; white-space: nowrap; min-height: 44px; padding: 0.375rem 0.5rem; border: 0; border-radius: 999px; background: transparent; color: var(--ink-soft); font-weight: 600; font-size: 0.9375rem; line-height: 1.2; cursor: pointer; touch-action: manipulation; }
 .tab[aria-selected="true"] { background: var(--action); color: var(--on-action); }
 @media (min-width: 48rem) { .tab { flex: 0 0 auto; min-width: 7rem; } }
@@ -291,6 +291,32 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .answers dd { margin: 0 0 0.75rem; white-space: pre-wrap; }
 .prompt { white-space: pre-wrap; max-width: 65ch; }
 summary { min-height: 44px; display: list-item; padding-top: 0.625rem; cursor: pointer; font-weight: 600; }
+
+/* Tasks, viva review, effort and wellbeing */
+.textarea { min-height: 6rem; resize: vertical; line-height: 1.5; }
+.task-list { list-style: none; padding: 0; display: grid; gap: 0.75rem; }
+.task-row { display: grid; gap: 0.5rem; padding: 1rem; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); }
+.effort-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.25rem 0.75rem; }
+.score-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1.25rem; }
+.score-group { gap: 0.5rem; }
+.score-options { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+.score-option { position: relative; display: inline-flex; }
+.score-option input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.score-option span {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 44px; min-height: 44px; padding: 0.25rem 0.875rem;
+  border: 1px solid var(--rule-strong); border-radius: var(--radius); background: var(--surface); font-weight: 600;
+}
+.score-option input:checked + span { background: var(--action); border-color: var(--action); color: var(--on-action); }
+.score-option input:focus-visible + span { outline: 2.5px solid var(--accent); outline-offset: 2px; }
+.score-summary { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 0.5rem; }
+.score-summary li { display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.5rem 0.75rem; background: var(--surface-2); border-radius: var(--radius); }
+.meter { position: relative; height: 0.875rem; background: var(--surface-2); border: 1px solid var(--rule); border-radius: 999px; overflow: hidden; }
+.meter-fill { height: 100%; background: var(--good); }
+.meter-fill.is-over { background: var(--amber-ink); }
+.meter-limit { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--ink); }
+.student-words { margin: 0; padding: 0.75rem 1rem; border-left: 3px solid var(--accent); background: var(--accent-soft); font-family: var(--serif); font-size: 1.1rem; white-space: pre-wrap; }
+.wellbeing { border-color: var(--accent); }
 
 /* Student: what can you start now */
 .topic-words, .topic-maths, .topic-reading { --phase: var(--accent); --phase-soft: var(--accent-soft); }

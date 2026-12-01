@@ -40,6 +40,8 @@ async function start() {
 
   let adding = false;
   let draft = null;
+  // Student ids whose wellbeing question was put off with "Not now" in this visit.
+  const wellbeingLater = new Set();
   // What is unfolded and which year is in view. Kept only while the app is open.
   const ui = { open: new Set(), years: new Map(), topic: null, tab: {} };
 
@@ -89,6 +91,24 @@ async function start() {
       }, "Student removed."),
     setSixthForm: (value) =>
       change(() => store.saveStudent({ ...activeStudent(), pathway: { sixthForm: value } })),
+    // Entries of the student shown now: tasks, effort, wellbeing checks, viva reviews.
+    saveEntry: (kind, entry, success) =>
+      change(() => store.saveEntry(activeStudent().id, kind, entry), success),
+    removeEntry: (kind, id, success) =>
+      change(() => store.removeEntry(activeStudent().id, kind, id), success),
+    askWellbeing: () => {
+      const id = activeStudent().id;
+      settings.set("wellbeingAskedAt", { ...settings.get("wellbeingAskedAt"), [id]: new Date().toISOString() });
+      wellbeingLater.delete(id);
+      render();
+      notify("success", "The question will show in the student view.");
+    },
+    answerWellbeing: (check) =>
+      change(() => store.saveEntry(activeStudent().id, "wellbeingChecks", check), "Thank you. Saved."),
+    wellbeingNotNow: () => {
+      wellbeingLater.add(activeStudent().id);
+      render();
+    },
     setUniversities: (lists) =>
       change(() => store.saveStudent({ ...activeStudent(), ...lists }), "University list saved."),
     // Starter answers, strength guesses and term plans, from either view.
@@ -190,8 +210,22 @@ async function start() {
     document.querySelector('meta[name="theme-color"]').content = THEME_COLOURS[theme];
     const view =
       mode === "student"
-        ? studentView({ student, ui, onSave: actions.saveTerm })
-        : parentView({ ...actions, store, student, adding, ui });
+        ? studentView({
+            ...actions,
+            student,
+            ui,
+            onSave: actions.saveTerm,
+            wellbeingAskedAt: student ? settings.get("wellbeingAskedAt")[student.id] ?? null : null,
+            wellbeingLater: student ? wellbeingLater.has(student.id) : false,
+          })
+        : parentView({
+            ...actions,
+            store,
+            student,
+            adding,
+            ui,
+            wellbeingAskedAt: student ? settings.get("wellbeingAskedAt")[student.id] ?? null : null,
+          });
     root.replaceChildren(
       header(student),
       view,

@@ -1,4 +1,6 @@
-import { h, tabs } from "../dom.js";
+import { banner, h, tabs } from "../dom.js";
+import { createWellbeingCheck, currentTask, live, wellbeingDue } from "../entries.js";
+import { STRESS_LABELS } from "./guardrails-view.js";
 import { prepareSection } from "./prepare-view.js";
 import { studentPath } from "./student-path.js";
 import { chosenUniversities, studentUniversities } from "./university-view.js";
@@ -32,6 +34,74 @@ function taskCard(task) {
   );
 }
 
+// The termly question. Answering is optional, and "Not now" puts it off.
+function wellbeingCard({ answerWellbeing, wellbeingNotNow }) {
+  const words = h("textarea", { id: "w-stop", class: "control textarea", rows: "3", maxlength: "20000" });
+  let stress = null;
+  const buttons = STRESS_LABELS.map((label, i) =>
+    h("button", {
+      type: "button",
+      class: "toggle",
+      "aria-pressed": "false",
+      onclick: (event) => {
+        stress = stress === i + 1 ? null : i + 1;
+        for (const b of buttons) b.setAttribute("aria-pressed", String(b === event.currentTarget && stress !== null));
+      },
+    }, label),
+  );
+  const problem = h("div", { role: "alert" });
+  async function submit(event) {
+    event.preventDefault();
+    problem.replaceChildren();
+    try {
+      await answerWellbeing(createWellbeingCheck({ stopDoing: words.value.trim(), stress }));
+    } catch (err) {
+      problem.append(banner("error", err.message));
+    }
+  }
+  // Folded at first, so the question waits calmly until the student opens it.
+  const form = h(
+    "form",
+    { class: "stack", onsubmit: submit, "aria-label": "Check-in" },
+    h("label", { class: "section-title", for: words.id }, "Is there anything you want to stop doing?"),
+    h("p", { class: "hint" }, "Anything at all, big or small. It's fine to leave it empty. Your parent will read what you write."),
+    words,
+    h(
+      "div",
+      { class: "field" },
+      h("p", { class: "field-label", id: "w-stress-label" }, "How do things feel right now? (optional)"),
+      h("div", { class: "toggle-group", role: "group", "aria-labelledby": "w-stress-label" }, buttons),
+    ),
+    problem,
+    h(
+      "div",
+      { class: "actions" },
+      h("button", { type: "submit", class: "btn btn-primary" }, "Save my answer"),
+      h("button", { type: "button", class: "btn", onclick: wellbeingNotNow }, "Not now"),
+    ),
+  );
+  const card = h(
+    "section",
+    { class: "card stack wellbeing", "aria-label": "A quick check-in" },
+    h("span", { class: "mono" }, "A quick check-in"),
+    h("p", {}, "There's one question for you this term."),
+    h(
+      "div",
+      { class: "actions" },
+      h("button", {
+        type: "button",
+        class: "btn btn-primary",
+        onclick: () => {
+          card.replaceChildren(h("span", { class: "mono" }, "A quick check-in"), form);
+          words.focus();
+        },
+      }, "Answer it"),
+      h("button", { type: "button", class: "btn", onclick: wellbeingNotNow }, "Not now"),
+    ),
+  );
+  return card;
+}
+
 function reflectionCard(entry) {
   return h(
     "article",
@@ -51,7 +121,8 @@ function reflectionCard(entry) {
   );
 }
 
-export function studentView({ student, ui, onSave }) {
+export function studentView(app) {
+  const { student, ui, onSave } = app;
   if (!student) {
     return h(
       "main",
@@ -59,8 +130,9 @@ export function studentView({ student, ui, onSave }) {
       h("section", { class: "card stack" }, h("p", {}, "Ask a parent to set up your profile first.")),
     );
   }
-  const task = student.tasks.find((t) => !t.deletedAt && t.status === "assigned");
-  const entries = student.reflections.filter((r) => !r.deletedAt);
+  const task = currentTask(student);
+  const entries = live(student.reflections);
+  const askWellbeing = !app.wellbeingLater && wellbeingDue(student, new Date(), undefined, app.wellbeingAskedAt);
   const portfolio = h(
     "section",
     { class: "stack" },
@@ -89,5 +161,5 @@ export function studentView({ student, ui, onSave }) {
       content: h("div", { class: "stack" }, !task && taskCard(task), portfolio),
     },
   ].filter(Boolean);
-  return h("main", { class: "student" }, tabs(ui, "student", items));
+  return h("main", { class: "student" }, askWellbeing && wellbeingCard(app), tabs(ui, "student", items));
 }

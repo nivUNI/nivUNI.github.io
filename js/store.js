@@ -3,6 +3,7 @@
 import { createFamily, nowIso, tombstoneStudent, validateStudent } from "./schema.js";
 import { planMerge } from "./merge.js";
 import { buildBackup } from "./backup.js";
+import { removeEntry, upsertEntry } from "./entries.js";
 
 // onChange runs after records are changed or deleted on this device.
 export async function createStore(db, { onChange = () => {} } = {}) {
@@ -43,6 +44,19 @@ export async function createStore(db, { onChange = () => {} } = {}) {
       records.set(clean.id, clean);
       onChange();
       return clean;
+    },
+
+    // Adds or replaces one entry (task, effort, wellbeing check, viva review...).
+    async saveEntry(studentId, kind, entry) {
+      const student = this.get(studentId);
+      if (!student) throw new Error("That student is no longer on this device. Reload the page.");
+      return this.saveStudent(upsertEntry(student, kind, entry));
+    },
+
+    async removeEntry(studentId, kind, id) {
+      const student = this.get(studentId);
+      if (!student) throw new Error("That student is no longer on this device. Reload the page.");
+      return this.saveStudent(removeEntry(student, kind, id));
     },
 
     async removeStudent(id) {
