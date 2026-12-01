@@ -3,6 +3,7 @@
 
 import { newId, nowIso } from "./schema.js";
 import { currentTask } from "./entries.js";
+import { claimFromReflection } from "./profile.js";
 
 export const QUESTIONS = [
   { key: "q1", label: "What did I actually do?" },
@@ -62,11 +63,14 @@ export async function buildSubmission(draft, task, audio) {
 }
 
 // Returns a new student with the reflection first in the portfolio and its
-// task, if any, marked done.
+// task, if any, marked done. A task for a project's next rung also claims that
+// rung, for a parent to confirm.
 export function addReflection(student, reflection) {
   const now = reflection.updatedAt ?? nowIso();
+  const claim = claimFromReflection(student, reflection);
   return {
     ...student,
+    profileEvents: claim ? [claim, ...student.profileEvents] : student.profileEvents,
     reflections: [reflection, ...student.reflections.filter((r) => r.id !== reflection.id)],
     tasks: student.tasks.map((t) =>
       reflection.taskId && t.id === reflection.taskId && t.status === "assigned"

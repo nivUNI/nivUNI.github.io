@@ -8,6 +8,7 @@ import { studentTerm } from "./term-view.js";
 import { formatClock } from "../recorder.js";
 import { QUESTIONS } from "../reflection.js";
 import { agreePanel } from "./agree-view.js";
+import { studentProfile, taskProjectLine } from "./record-view.js";
 
 // One playable address per recording while the app is open.
 const playable = new Map();
@@ -59,7 +60,7 @@ function playButton(entry, getAudio) {
 const dateText = (iso) =>
   new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
-function taskCard(task) {
+function taskCard(task, student) {
   if (!task) {
     return h(
       "section",
@@ -73,6 +74,7 @@ function taskCard(task) {
     { class: "card stack" },
     h("span", { class: "mono" }, task.durationMin ? `Your challenge · ${task.durationMin} minutes` : "Your challenge"),
     h("h2", { class: "section-title" }, task.title),
+    taskProjectLine(student, task),
     h("p", { class: "prompt" }, task.prompt),
     task.hints.length > 0 &&
       h(
@@ -189,11 +191,12 @@ export function studentView(app) {
   );
   const items = [
     { key: "term", label: "This term", content: studentTerm(student, { ui, onSave }) },
+    { key: "record", label: "My profile", content: studentProfile(student, app) },
     {
       key: "path",
       label: "My path",
       // A challenge that is waiting comes first.
-      content: h("div", { class: "stack" }, task && taskCard(task), studentPath(student, ui)),
+      content: h("div", { class: "stack" }, task && taskCard(task, student), studentPath(student, ui)),
     },
     { key: "start", label: "Start now", content: prepareSection(student, ui) },
     {
@@ -209,7 +212,7 @@ export function studentView(app) {
     {
       key: "portfolio",
       label: "Portfolio",
-      content: h("div", { class: "stack" }, !task && taskCard(task), composer && composer.node(), portfolio),
+      content: h("div", { class: "stack" }, !task && taskCard(task, student), composer && composer.node(), portfolio),
     },
   ].filter(Boolean);
   return h("main", { class: "student" }, askWellbeing && wellbeingCard(app), tabs(ui, "student", items));

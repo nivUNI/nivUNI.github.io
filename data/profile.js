@@ -1,0 +1,190 @@
+// The student's profile: a dated, evidence-backed record of real work, and the
+// stretch nudges that help it grow. Edit freely. Text is written for any child,
+// with nothing about one family. A new rung or part also needs its key in
+// RUNG_KEYS or PROFILE_PART_KEYS in js/schema.js.
+//
+// Drafted by Claude from the checked facts in PATHWAY_INFO.md (sections 7 and 8,
+// checked 30 Nov to 1 Dec 2026). Not yet reviewed by a teacher or counsellor.
+
+export const PROFILE_REVIEW_NOTE = "Draft nudges, not yet checked by a teacher or counsellor.";
+
+export const PROFILE_INTRO =
+  "A dated record of real work. Each part fills only from work your child logged and you confirmed, so nothing is claimed without proof.";
+
+// The rules that pick the next nudge. Days and weeks, editable.
+export const PROFILE_RULES = {
+  depthWeeks: 12, // a project kept going this long counts as depth
+  quietDays: 21, // no activity this long: ask whether to keep going, change or stop
+  voiceDays: 90, // no recording this long: ask for one
+  teacherDays: 365, // no teacher has seen the work this long: suggest showing one
+  teacherAfterWeeks: 8, // ...once the project has run this long
+  beyondAfterWeeks: 4, // suggest work beyond school once the project has run this long
+  skipDays: 30, // "Not this one" hides a nudge this long
+};
+
+// The five rungs every project can climb. `child` nudges are questions that say
+// what to aim for, never how to do it. `parent` says how to support without doing it.
+export const RUNGS = [
+  {
+    key: "try",
+    label: "Try",
+    stretch: "Do it once, for yourself or your family.",
+    child: ["What is one small version of this you could do this week?"],
+    parent: "Let them choose the first version, even if you can see a better one.",
+  },
+  {
+    key: "measure",
+    label: "Measure",
+    stretch: "Collect evidence: a before and after, numbers or photos.",
+    child: ["You've tried it. How would you show it worked?", "What could you count or measure, before and after?"],
+    parent: "Ask how they will know it worked. Don't suggest the measure.",
+  },
+  {
+    key: "use",
+    label: "Use",
+    stretch: "Someone outside the family uses it or benefits from it.",
+    child: ["Who outside your home has this same problem?", "What would you change so ten people could try it?"],
+    parent: "Ask who else could use it. Arrange and attend any outside contact, but let them lead it.",
+  },
+  {
+    key: "prove",
+    label: "Prove",
+    stretch: "Put it in front of people who can judge it.",
+    child: ["Who could judge this work fairly?", "Is there a competition, showcase or expert who would look at it?"],
+    parent: "Help find a fair outside judge: a school group, a competition or an expert. Check entry rules together.",
+  },
+  {
+    key: "last",
+    label: "Last",
+    stretch: "Keep it going for months and hand it on.",
+    child: ["How could this keep going without you doing everything?", "Who could you teach to run it?"],
+    parent: "Ask what would keep it going for a whole year. Stopping is also fine.",
+  },
+];
+
+// One example per theme per rung, shown under the nudge as "For example". Keys
+// match THEMES in guidance.js.
+export const THEME_EXAMPLES = {
+  sustainability: {
+    try: "Cut one kind of waste at home for two weeks.",
+    measure: "Weigh or count that waste every day for four weeks, before and after.",
+    use: "Try the change with ten households or one class.",
+    prove: "Show your results to the school eco group, or enter a science competition.",
+    last: "Run it for a school year and teach younger students to run it.",
+  },
+  helping: {
+    try: "Make or do one thing that helps someone you know.",
+    measure: "Ask them before and after: what got easier, and by how much?",
+    use: "Offer it to five people outside your family, with an adult.",
+    prove: "Ask the people who use it, or a charity or teacher, to judge if it helps.",
+    last: "Keep it going for a year and train someone to carry it on.",
+  },
+  science: {
+    try: "Ask one question and run one simple test.",
+    measure: "Repeat the test and record every result, including the odd ones.",
+    use: "Find someone who needs the answer, and share it with them.",
+    prove: "Show your method to a science teacher, or enter a science fair.",
+    last: "Turn it into a longer investigation, or start a club that runs tests.",
+  },
+  art: {
+    try: "Design one thing for a real person.",
+    measure: "Watch them use it and note what works and what doesn't.",
+    use: "Make a version that other people use or see.",
+    prove: "Enter a showcase or competition, or ask a designer for feedback.",
+    last: "Build a body of work over a year, and show how it changed.",
+  },
+  business: {
+    try: "Make one product and work out what it costs.",
+    measure: "Track costs, price and sales for a month.",
+    use: "Sell or offer it to customers outside the family, with an adult handling money.",
+    prove: "Pitch it to a business teacher or an enterprise competition.",
+    last: "Keep it running for a year, or hand it to a school club.",
+  },
+  own: {
+    try: "Do the first small version of your idea.",
+    measure: "Decide what would show it worked, then check.",
+    use: "Find people outside your family who would use it.",
+    prove: "Find someone fair who can judge it.",
+    last: "Keep it going and teach someone else.",
+  },
+};
+
+// The six parts of the profile, from what universities say they look for.
+export const PROFILE_PARTS = [
+  {
+    key: "depth",
+    label: "Depth",
+    fills: "One or two projects kept going for months, not many short ones.",
+    why: "Stanford: depth in one or two activities shows more than joining five or six clubs. Making Caring Common: two or three activities with depth.",
+  },
+  {
+    key: "beyond",
+    label: "Beyond school",
+    fills: "Reading, talks or tests past the syllabus, and what was learned.",
+    why: "Cambridge: what you learned matters more than how many things you did. UCAS names super-curricular work.",
+  },
+  {
+    key: "impact",
+    label: "Real impact",
+    fills: "Something used by people outside the family.",
+    why: "Stanford looks for impact beyond lessons. Yale looks for contribution to the community.",
+  },
+  {
+    key: "proof",
+    label: "Outside proof",
+    fills: "A competition entry, a showcase, or feedback from someone expert.",
+    why: "UCAS names competitions as things to mention. NTU looks for exceptional achievements.",
+  },
+  {
+    key: "voice",
+    label: "Own voice",
+    fills: "Recordings of your child explaining the work without notes.",
+    why: "LSE: write it yourself. Oxford and Cambridge interview many applicants.",
+  },
+  {
+    key: "teacher",
+    label: "A teacher who knows the work",
+    fills: "A teacher has seen the project or given feedback.",
+    why: "Yale and MIT ask for letters from two teachers who know the applicant.",
+  },
+];
+
+// Evidence that can be added by hand, beside rung moves and recordings.
+export const EVIDENCE_KINDS = [
+  { key: "beyond", label: "Beyond school", prompt: "What did you read, watch or test, and what did you learn?" },
+  { key: "proof", label: "Outside proof", prompt: "What was it, and what did they say?" },
+  { key: "teacher", label: "A teacher saw it", prompt: "What did the teacher see or say?" },
+];
+
+// Nudges for gaps that are not about the next rung.
+export const GAP_NUDGES = {
+  start: {
+    child: "Is there one thing you'd like to keep going for months?",
+    example: "Start from this term's theme, or something you already do without being asked.",
+    parent: "No project yet. Let your child pick one they would keep going with. A term's experiment is a good start.",
+  },
+  quiet: {
+    child: "Your project has gone quiet. Keep going, change it, or stop?",
+    example: "Stopping is fine. It's recorded honestly.",
+    parent: "The project has gone quiet. Ask whether to keep going, change it or stop, and accept the answer.",
+  },
+  voice: {
+    child: "Can you explain your project in two minutes, with no notes?",
+    example: "Record it in your Portfolio. It shows you know your own work.",
+    parent: "No recording of your child explaining their work lately. Ask them to record two minutes, with no notes.",
+  },
+  teacher: {
+    child: "Which teacher would find this project interesting?",
+    example: "Show them what you made, or ask one question about it.",
+    parent: "No teacher has seen this project. Encourage your child to show one; teachers write the references later.",
+  },
+  beyond: {
+    child: "What could you read, watch or test that goes past what school teaches on this?",
+    example: "Then say what you learned in a line or two.",
+    parent: "Nothing yet beyond school. Ask what they would like to find out, and let them choose where to look.",
+  },
+};
+
+// Shown to the parent with the profile.
+export const PROFILE_GUARDRAILS =
+  "A rung counts only with dated work and your tap to confirm it. Don't pay for research programmes or placements to fill a gap. An adult arranges any outside contact. A stopped project is not a failure.";

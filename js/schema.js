@@ -1,4 +1,4 @@
-// Schema version 3: constructors and strict validation.
+// Schema version 4: constructors and strict validation.
 // Every record is rebuilt from known fields only, so unknown data (including
 // anything resembling an API key) never enters storage or an export.
 
@@ -19,7 +19,7 @@ export const REFLECTION_SOURCES = [
 ];
 export const SCORE_KEYS = ["reasoning", "transparency", "counterArgs", "iteration"];
 export const ALLOCATION_KEYS = ["stem", "humanities", "inquiry", "viva", "rest"];
-export const COLLECTIONS = ["effort", "wellbeingChecks", "tasks", "reflections", "vivaReviews", "strengths", "terms", "doneSteps", "agreeAnswers"];
+export const COLLECTIONS = ["effort", "wellbeingChecks", "tasks", "reflections", "vivaReviews", "strengths", "terms", "doneSteps", "agreeAnswers", "projects", "profileEvents", "skippedNudges"];
 export const STARTER_KEYS = {
   parent: ["unprompted", "strength", "worry", "success"],
   child: ["absorbed", "better", "wantToTry"],
@@ -27,6 +27,9 @@ export const STARTER_KEYS = {
 export const STRENGTH_KEYS = ["focus", "making", "curiosity", "persistence", "own"];
 export const STRENGTH_STATUSES = ["guess", "kept", "changed", "dropped"];
 export const THEME_KEYS = ["sustainability", "helping", "science", "art", "business", "own"];
+export const RUNG_KEYS = ["try", "measure", "use", "prove", "last"];
+export const PROJECT_STATUSES = ["going", "paused", "stopped"];
+export const EVIDENCE_KINDS = ["rung", "beyond", "proof", "teacher"];
 const MAX_ANSWER = 2000;
 
 const MAX_SHORT = 200;
@@ -87,6 +90,9 @@ export function createStudent(fields = {}) {
     terms: [],
     doneSteps: [],
     agreeAnswers: [],
+    projects: [],
+    profileEvents: [],
+    skippedNudges: [],
     starter: createStarter(),
     createdAt: now,
     updatedAt: now,
@@ -192,6 +198,39 @@ function stamps(r) {
 }
 
 const ENTRY_BUILDERS = {
+  // A project the student keeps going over months. date is the start.
+  projects(r, source, path, errors) {
+    const name = r.shortText("name");
+    if (!name.trim()) errors.push(`${path}.name is missing.`);
+    return {
+      id: r.id("id"),
+      date: r.iso("date"),
+      name,
+      theme: r.oneOf("theme", THEME_KEYS),
+      status: r.oneOf("status", PROJECT_STATUSES),
+    };
+  },
+  // Evidence for the profile: a rung reached, work beyond school, outside proof,
+  // or a teacher who saw the work. Counts only once confirmed by a parent.
+  profileEvents(r) {
+    const kind = r.oneOf("kind", EVIDENCE_KINDS);
+    const rung = r.nullableOneOf("rung", RUNG_KEYS);
+    return {
+      id: r.id("id"),
+      date: r.iso("date"),
+      projectId: r.optionalId("projectId"),
+      kind,
+      rung: kind === "rung" ? rung ?? RUNG_KEYS[0] : null,
+      text: r.text("text", MAX_ANSWER),
+      who: r.shortText("who"),
+      by: r.oneOf("by", ["student", "parent"]),
+      confirmed: r.nullableBoolean("confirmed") ?? false,
+    };
+  },
+  // A nudge put off with "Not this one", so it is not shown again for a while.
+  skippedNudges(r) {
+    return { id: r.id("id"), date: r.iso("date"), key: r.shortText("key") };
+  },
   // "Do we agree?" answers of one side: question key -> option key.
   agreeAnswers(r, source, path, errors) {
     const answers = {};
@@ -263,6 +302,8 @@ const ENTRY_BUILDERS = {
       // The starter task this was copied from (app/data/task-bank.js), if any.
       bankId: r.shortText("bankId"),
       status: r.oneOf("status", ["assigned", "done", "archived"]),
+      projectId: r.optionalId("projectId"),
+      rung: r.nullableOneOf("rung", RUNG_KEYS),
     };
   },
   reflections(r, source, path, errors) {

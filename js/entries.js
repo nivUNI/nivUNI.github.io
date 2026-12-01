@@ -54,6 +54,8 @@ export function createTask(fields = {}) {
     vivaQuestions: [],
     bankId: "",
     status: "assigned",
+    projectId: null,
+    rung: null,
     updatedAt: now,
     deletedAt: null,
     ...fields,

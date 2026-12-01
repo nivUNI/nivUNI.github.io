@@ -2,6 +2,8 @@
 
 import { banner, field, h } from "../dom.js";
 import { assignedTasks, createTask, currentTask, lines, live } from "../entries.js";
+import { projectById, rungFor } from "../profile.js";
+import { stretchPicker } from "./record-view.js";
 import { bankIdsUsed, bankTasks, taskFromBank } from "../task-bank.js";
 
 function taskForm(student, task, { onSave, onCancel }) {
@@ -69,7 +71,7 @@ function taskForm(student, task, { onSave, onCancel }) {
   );
 }
 
-function taskRow(task, { isCurrent, onEdit, onArchive, onRestore, onDelete }) {
+function taskRow(student, task, { isCurrent, onEdit, onArchive, onRestore, onDelete }) {
   const confirmArea = h("div", { class: "confirm-area" });
   const askDelete = () =>
     confirmArea.replaceChildren(
@@ -97,6 +99,8 @@ function taskRow(task, { isCurrent, onEdit, onArchive, onRestore, onDelete }) {
       { class: "row-meta" },
       statusTag,
       task.durationMin && h("span", { class: "mono" }, `${task.durationMin} min`),
+      task.projectId && projectById(student, task.projectId) &&
+        h("span", { class: "mono" }, `${projectById(student, task.projectId).name}${task.rung ? ` · ${rungFor(task.rung).label}` : ""}`),
     ),
     h("p", { class: "row-title" }, task.title),
     h("p", { class: "row-detail prompt" }, task.prompt),
@@ -174,6 +178,15 @@ export function tasksPanel(student, { saveEntry, removeEntry }) {
       }),
     );
   showNewForm();
+  const stretches = stretchPicker(student, (task) => {
+    formArea.replaceChildren(
+      taskForm(student, task, {
+        onSave: (next) => saveEntry("tasks", next, `Task assigned to ${student.nickname}.`),
+        onCancel: showNewForm,
+      }),
+    );
+    formArea.querySelector("input")?.focus();
+  });
 
   const starters = starterTasks(student, {
     onSet: (item) => saveEntry("tasks", taskFromBank(item), `“${item.title}” set for ${student.nickname}.`),
@@ -195,7 +208,7 @@ export function tasksPanel(student, { saveEntry, removeEntry }) {
   const finished = live(student.tasks).filter((t) => t.status !== "assigned");
 
   const row = (task) =>
-    taskRow(task, {
+    taskRow(student, task, {
       isCurrent: task.id === current?.id,
       onEdit: () => {
         formArea.replaceChildren(
@@ -219,6 +232,7 @@ export function tasksPanel(student, { saveEntry, removeEntry }) {
     open.length === 0
       ? h("p", {}, `No task is set for ${student.nickname} right now.`)
       : h("ul", { class: "task-list", "aria-label": "Tasks set" }, open.map(row)),
+    stretches,
     starters,
     formArea,
     finished.length > 0 &&

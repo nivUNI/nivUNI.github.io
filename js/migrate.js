@@ -233,8 +233,15 @@ function migrateV2(data, report) {
   return { ...data, schemaVersion: 3 };
 }
 
+// Version 4 adds projects and profile evidence, which begin empty, and links
+// from tasks to projects, which begin unset.
+function migrateV3(data, report) {
+  report.changes.push("Upgraded from version 3 to version 4. Projects and the profile are new.");
+  return { ...data, schemaVersion: 4 };
+}
+
 // Keyed by the version each step upgrades FROM.
-const MIGRATIONS = { 1: migrateV1, 2: migrateV2 };
+const MIGRATIONS = { 1: migrateV1, 2: migrateV2, 3: migrateV3 };
 
 export function migrateToCurrent(data) {
   let version = detectVersion(data);

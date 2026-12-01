@@ -1,0 +1,348 @@
+// The profile, in both views: projects climbing the five rungs, the evidence
+// for each part, the one nudge to show next, and the parent's confirmations.
+
+import { banner, field, flap, h, select } from "../dom.js";
+import { THEMES } from "../../data/guidance.js";
+import {
+  EVIDENCE_KINDS, PROFILE_GUARDRAILS, PROFILE_INTRO, PROFILE_REVIEW_NOTE, RUNGS,
+} from "../../data/profile.js";
+import { live } from "../entries.js";
+import {
+  activeProject, claimRung, confirm, createEvidence, createProject, createSkip, nextNudge,
+  pendingClaim, profileParts, projectById, projects, rungFor, rungsReached, stretchTask, weeksKeptGoing,
+} from "../profile.js";
+import { themeFor } from "../terms.js";
+
+const dateText = (iso) =>
+  new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+
+const STATUS_LABELS = { going: "Going", paused: "Paused", stopped: "Stopped" };
+const weeksText = (n) => `${n} ${n === 1 ? "week" : "weeks"}`;
+
+// The five rungs as a row of steps: done, waiting to confirm, next, or later.
+function ladder(student, project) {
+  const reached = rungsReached(student, project.id);
+  const waiting = pendingClaim(student, project.id);
+  return h(
+    "ol",
+    { class: "ladder", "aria-label": `Rungs reached: ${reached} of ${RUNGS.length}` },
+    RUNGS.map((rung, i) => {
+      let state = "later";
+      if (i < reached) state = "done";
+      else if (waiting?.rung === rung.key) state = "waiting";
+      else if (i === reached) state = "next";
+      return h("li", { class: `rung rung-${state}`, "data-rung": rung.key, "data-state": state }, rung.label);
+    }),
+  );
+}
+
+function projectCard(student, project, { forParent, onStatus }) {
+  const theme = themeFor(project.theme);
+  const waiting = pendingClaim(student, project.id);
+  const weeks = weeksKeptGoing(student, project);
+  return h(
+    "article",
+    { class: "card stack project-card", "data-project": project.id },
+    h("div", { class: "row-meta" },
+      h("span", { class: "tag" }, STATUS_LABELS[project.status]),
+      h("span", { class: "mono" }, `${theme.icon} ${theme.label} · since ${dateText(project.date)}`)),
+    h("h3", { class: "subhead" }, project.name),
+    ladder(student, project),
+    h("p", { class: "hint" }, weeks > 0 ? `Kept going for ${weeksText(weeks)}.` : "Just started."),
+    waiting && h("p", { class: "hint" },
+      forParent
+        ? `Waiting for you to confirm: ${rungFor(waiting.rung).label}.`
+        : `Waiting for your parent to confirm: ${rungFor(waiting.rung).label}.`),
+    onStatus && h("div", { class: "actions" },
+      project.status !== "going" &&
+        h("button", { type: "button", class: "btn", onclick: () => onStatus(project, "going") }, "Keep going"),
+      project.status === "going" &&
+        h("button", { type: "button", class: "btn", onclick: () => onStatus(project, "paused") }, "Pause"),
+      project.status !== "stopped" &&
+        h("button", { type: "button", class: "btn", onclick: () => onStatus(project, "stopped") }, "Stop")),
+  );
+}
+
+// Name and theme for a new project.
+function projectForm(prefix, onSave, { suggestedTheme } = {}) {
+  const name = h("input", {
+    id: `${prefix}-project-name`, class: "control", maxlength: "200", autocomplete: "off",
+  });
+  const theme = select(`${prefix}-project-theme`, suggestedTheme ?? THEMES[0].key,
+    THEMES.map((t) => [t.key, `${t.icon} ${t.label}`]));
+  const problem = h("div", { role: "alert" });
+  return h(
+    "form",
+    {
+      class: "form stack",
+      "aria-label": "New project",
+      novalidate: "",
+      onsubmit: (event) => {
+        event.preventDefault();
+        problem.replaceChildren();
+        if (!name.value.trim()) {
+          problem.append(banner("error", "Give the project a short name."));
+          name.focus();
+          return;
+        }
+        onSave(createProject({ name: name.value, theme: theme.value }));
+      },
+    },
+    h("div", { class: "form-grid" }, field("Project name", name), field("Theme", theme)),
+    problem,
+    h("div", { class: "actions" }, h("button", { type: "submit", class: "btn btn-primary" }, "Start project")),
+  );
+}
+
+// A short "What did you do?" box that saves one piece of evidence.
+function evidenceBox(label, onSave) {
+  const text = h("textarea", { id: "nudge-did", class: "control textarea", rows: "3", maxlength: "2000" });
+  const problem = h("div", { role: "alert" });
+  return h(
+    "form",
+    {
+      class: "stack",
+      "aria-label": "What I did",
+      onsubmit: (event) => {
+        event.preventDefault();
+        problem.replaceChildren();
+        if (!text.value.trim()) {
+          problem.append(banner("error", "Say what you did in a line or two."));
+          text.focus();
+          return;
+        }
+        onSave(text.value.trim());
+      },
+    },
+    field(label, text),
+    problem,
+    h("div", { class: "actions" }, h("button", { type: "submit", class: "btn btn-primary" }, "Send to confirm")),
+  );
+}
+
+// The one nudge, with what the student can do about it.
+function nudgeCard(student, nudge, app) {
+  const project = nudge?.projectId ? projectById(student, nudge.projectId) : null;
+  if (!nudge) {
+    return h("section", { class: "card stack nudge-card" },
+      h("span", { class: "mono" }, "Your next stretch"),
+      h("p", {}, "Nothing new right now. Keep going with what you're doing."));
+  }
+  const area = h("div", { class: "stack" });
+  const skip = h("button", {
+    type: "button", class: "btn",
+    onclick: () => app.saveEntry("skippedNudges", createSkip(nudge.key), "OK. You'll see a different one."),
+  }, "Not this one");
+  const setStatus = (status, message) =>
+    app.saveEntry("projects", { ...project, status }, message);
+
+  let actions;
+  if (nudge.kind === "start") {
+    actions = [projectForm("child", (p) => app.saveEntry("projects", p, "Project started."))];
+  } else if (nudge.kind === "quiet") {
+    actions = [h("div", { class: "actions" },
+      h("button", {
+        type: "button", class: "btn btn-primary",
+        onclick: () => app.saveEntry("skippedNudges", createSkip(nudge.key), "Good. Keep going."),
+      }, "Keep going"),
+      h("button", { type: "button", class: "btn", onclick: () => setStatus("paused", "Project paused.") }, "Pause it"),
+      h("button", { type: "button", class: "btn", onclick: () => setStatus("stopped", "Project stopped. That's fine.") }, "Stop it"))];
+  } else if (nudge.kind === "voice") {
+    actions = [h("div", { class: "actions" },
+      h("button", {
+        type: "button", class: "btn btn-primary",
+        onclick: () => {
+          app.ui.tab.student = "portfolio";
+          app.redraw();
+        },
+      }, "Record it"),
+      skip)];
+  } else {
+    const kind = nudge.kind === "rung" ? null : EVIDENCE_KINDS.find((k) => k.key === nudge.kind);
+    const save = (text) =>
+      nudge.kind === "rung"
+        ? app.saveEntry("profileEvents", claimRung(project, nudge.rung, text), "Sent to your parent to confirm.")
+        : app.saveEntry("profileEvents",
+          createEvidence({ projectId: project.id, kind: nudge.kind, text, by: "student", confirmed: false }),
+          "Sent to your parent to confirm.");
+    actions = [h("div", { class: "actions" },
+      h("button", {
+        type: "button", class: "btn btn-primary",
+        onclick: () => {
+          area.replaceChildren(evidenceBox(kind?.prompt ?? "What did you do?", save));
+          area.querySelector("textarea").focus();
+        },
+      }, "I did this"),
+      skip)];
+  }
+
+  return h(
+    "section",
+    { class: "card stack nudge-card", "data-nudge": nudge.kind },
+    h("span", { class: "mono" },
+      project ? `Your next stretch · ${project.name}${nudge.rung ? ` · ${rungFor(nudge.rung).label}` : ""}` : "Your next stretch"),
+    h("h2", { class: "step-task" }, nudge.child),
+    nudge.example && h("p", { class: "hint" }, nudge.kind === "rung" ? `For example: ${nudge.example}` : nudge.example),
+    actions,
+    area,
+  );
+}
+
+// Student: "My profile" tab.
+export function studentProfile(student, app) {
+  const nudge = nextNudge(student);
+  const list = projects(student);
+  const onStatus = (project, status) => app.saveEntry("projects", { ...project, status }, "Saved.");
+  return h(
+    "div",
+    { class: "stack" },
+    h("h2", { class: "section-title" }, "My profile"),
+    nudgeCard(student, nudge, app),
+    list.map((p) => projectCard(student, p, { forParent: false, onStatus })),
+    activeProject(student) &&
+      flap(app.ui.open, "child-new-project", "Start another project",
+        projectForm("child-more", (p) => app.saveEntry("projects", p, "Project started."))),
+  );
+}
+
+// Student: the project line on a task card.
+export function taskProjectLine(student, task) {
+  const project = task.projectId ? projectById(student, task.projectId) : null;
+  if (!project) return null;
+  return h("p", { class: "mono" }, `Part of ${project.name}${task.rung ? ` · ${rungFor(task.rung).label}` : ""}`);
+}
+
+// Parent: evidence waiting for a tap to confirm.
+function toConfirm(student, app) {
+  const waiting = live(student.profileEvents).filter((e) => !e.confirmed);
+  if (waiting.length === 0) return null;
+  return h(
+    "section",
+    { class: "card stack", "aria-label": "To confirm" },
+    h("h3", { class: "subhead" }, `To confirm (${waiting.length})`),
+    h("p", { class: "hint" }, "Confirm only what you have seen done. \"Not yet\" removes it, and your child can send it again."),
+    h("ul", { class: "task-list" }, waiting.map((e) => {
+      const project = e.projectId ? projectById(student, e.projectId) : null;
+      const what = e.kind === "rung" ? `Reached ${rungFor(e.rung).label}` : EVIDENCE_KINDS.find((k) => k.key === e.kind)?.label;
+      return h(
+        "li",
+        { class: "task-row", "data-event": e.id },
+        h("div", { class: "row-meta" },
+          h("span", { class: "tag" }, what),
+          h("span", { class: "mono" }, `${project ? `${project.name} · ` : ""}${dateText(e.date)}`)),
+        h("p", { class: "row-detail" }, e.text || "No words given."),
+        h("div", { class: "actions" },
+          h("button", { type: "button", class: "btn btn-primary", onclick: () => app.saveEntry("profileEvents", confirm(e), "Confirmed.") }, "Confirm"),
+          h("button", { type: "button", class: "btn", onclick: () => app.removeEntry("profileEvents", e.id, "Removed.") }, "Not yet")),
+      );
+    })),
+  );
+}
+
+// Parent: add evidence by hand (work beyond school, outside proof, a teacher).
+function evidenceForm(student, app) {
+  const kind = select("ev-kind", EVIDENCE_KINDS[0].key, EVIDENCE_KINDS.map((k) => [k.key, k.label]));
+  const project = select("ev-project", activeProject(student)?.id ?? "",
+    [["", "No project"], ...projects(student).map((p) => [p.id, p.name])]);
+  const text = h("textarea", { id: "ev-text", class: "control textarea", rows: "3", maxlength: "2000" });
+  const who = h("input", { id: "ev-who", class: "control", maxlength: "200", autocomplete: "off" });
+  const day = h("input", { id: "ev-date", class: "control", type: "date", value: new Date().toISOString().slice(0, 10) });
+  const problem = h("div", { role: "alert" });
+  return h(
+    "form",
+    {
+      class: "form stack",
+      "aria-label": "Add evidence",
+      novalidate: "",
+      onsubmit: (event) => {
+        event.preventDefault();
+        problem.replaceChildren();
+        if (!text.value.trim()) {
+          problem.append(banner("error", "Say what was done."));
+          text.focus();
+          return;
+        }
+        if (!day.value || day.value > new Date().toISOString().slice(0, 10)) {
+          problem.append(banner("error", "Enter the date it happened, today or earlier."));
+          day.focus();
+          return;
+        }
+        app.saveEntry("profileEvents", createEvidence({
+          kind: kind.value,
+          projectId: project.value || null,
+          text: text.value.trim(),
+          who: who.value.trim(),
+          date: `${day.value}T00:00:00.000Z`,
+          by: "parent",
+        }), "Evidence added.");
+      },
+    },
+    h("div", { class: "form-grid" }, field("Kind", kind), field("Project", project)),
+    field("What was done", text),
+    h("div", { class: "form-grid" },
+      field("Who (a role, not a name)", who, "For example \"science teacher\" or \"competition judges\"."),
+      field("Date", day)),
+    problem,
+    h("div", { class: "actions" }, h("button", { type: "submit", class: "btn btn-primary" }, "Add evidence")),
+  );
+}
+
+function partCard(part) {
+  const count = part.evidence.length;
+  return h(
+    "article",
+    { class: "card stack part-card", "data-part": part.key },
+    h("div", { class: "row-meta" },
+      h("span", { class: `tag ${count ? "tag-verified" : ""}` }, count ? `${count} ${count === 1 ? "item" : "items"}` : "Nothing yet")),
+    h("h3", { class: "subhead" }, part.label),
+    h("p", { class: "hint" }, part.fills),
+    count > 0 && h("ul", { class: "plain-list evidence-list" },
+      part.evidence.slice(0, 5).map((e) => h("li", {}, h("span", { class: "mono" }, `${dateText(e.date)} · `), e.text))),
+    h("p", { class: "hint why" }, part.why),
+  );
+}
+
+// Parent: "Profile" tab.
+export function parentProfile(student, app) {
+  const nudge = nextNudge(student);
+  const list = projects(student);
+  const onStatus = (project, status) => app.saveEntry("projects", { ...project, status }, "Project updated.");
+  return h(
+    "div",
+    { class: "stack profile-record" },
+    h("p", {}, PROFILE_INTRO),
+    banner("info", h("p", {}, PROFILE_GUARDRAILS), h("p", { class: "hint" }, PROFILE_REVIEW_NOTE)),
+    toConfirm(student, app),
+    nudge && h(
+      "section",
+      { class: "card stack", "aria-label": "The next gap" },
+      h("h3", { class: "subhead" }, "The next gap"),
+      h("p", {}, nudge.parent),
+      h("p", { class: "hint" }, `${student.nickname} sees: "${nudge.child}"`),
+    ),
+    h("h3", { class: "section-title" }, "The six parts"),
+    h("div", { class: "row-grid" }, profileParts(student).map(partCard)),
+    h("h3", { class: "section-title" }, "Projects"),
+    list.length === 0
+      ? h("p", {}, `No project yet. ${student.nickname} can start one in "My profile", or you can start one here.`)
+      : h("div", { class: "row-grid" }, list.map((p) => projectCard(student, p, { forParent: true, onStatus }))),
+    flap(app.ui.open, "parent-new-project", "Start a project",
+      projectForm("parent", (p) => app.saveEntry("projects", p, "Project started."))),
+    flap(app.ui.open, "parent-evidence", "Add evidence", evidenceForm(student, app)),
+  );
+}
+
+// Parent, Tasks tab: one button per project going, to start a task from its next rung.
+export function stretchPicker(student, onPick) {
+  const going = projects(student).filter((p) => p.status === "going" && rungsReached(student, p.id) < RUNGS.length);
+  if (going.length === 0) return null;
+  return h(
+    "div",
+    { class: "stack" },
+    h("p", { class: "field-label" }, "Start from a stretch"),
+    h("div", { class: "actions" },
+      going.map((p) => h("button", {
+        type: "button", class: "btn", "data-stretch": p.id, onclick: () => onPick(stretchTask(student, p)),
+      }, `${p.name}: ${RUNGS[rungsReached(student, p.id)].label}`))),
+  );
+}

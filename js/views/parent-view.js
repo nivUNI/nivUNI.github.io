@@ -14,6 +14,7 @@ import { comingUpPanel } from "./coming-up-view.js";
 import { moneyPanel } from "./money-view.js";
 import { agreePanel } from "./agree-view.js";
 import { live } from "../entries.js";
+import { parentProfile } from "./record-view.js";
 
 function block(title, ...children) {
   return h("section", { class: "stack" }, h("h2", { class: "section-title" }, title), children);
@@ -73,6 +74,7 @@ export function parentView(app) {
     { class: "parent" },
     tabs(ui, "parent", [
       { key: "term", label: "This term", content: parentTerm(student, { ui, onSave: app.saveTerm }) },
+      { key: "record", label: "Profile", content: block("Profile", parentProfile(student, app)) },
       { key: "coming", label: "Coming up", content: block("Coming up", comingUpPanel(student, app)) },
       {
         key: "tasks",
@@ -100,7 +102,7 @@ export function parentView(app) {
       },
       {
         key: "profile",
-        label: "Profile",
+        label: "Settings",
         content: h("div", { class: "split split-wide-first" }, profile, balancer),
       },
       { key: "data", label: "Data", content: h("div", { class: "split" }, backup, privacy) },
