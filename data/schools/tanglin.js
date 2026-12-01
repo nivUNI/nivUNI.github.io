@@ -1,6 +1,7 @@
 // Tanglin Trust School, Singapore. Facts mirror PATHWAY_INFO.md.
 
 const checked = { status: "verified", lastVerified: "2026-11-30" };
+const toCheck = { status: "unverified", lastVerified: null };
 const branches = ["ns", "direct", "unset"];
 
 export default {
@@ -45,6 +46,46 @@ export default {
       title: "Sixth Form: A Levels or IB Diploma",
       detail: "Both are offered. The IB Diploma has run since 2009.",
       source: "Tanglin school pages",
+      ...checked,
+    },
+    {
+      id: "tts-sat-timing",
+      branches,
+      region: "US",
+      when: { schoolYear: 12, months: [12, 3] },
+      title: "School advice: first SAT or ACT in December or March at the earliest",
+      detail: "The school advises 2–3 attempts at most, with 20–40 hours of preparation over 2–3 months. The page has some outdated parts, so confirm with a counsellor.",
+      source: "Tanglin counselling site",
+      ...toCheck,
+    },
+    {
+      id: "tts-statement-draft",
+      branches,
+      region: "UK",
+      when: { schoolYear: 12, months: [6] },
+      title: "First draft of the UK personal statement",
+      detail: "Due before the summer break.",
+      source: "Tanglin counselling site",
+      ...checked,
+    },
+    {
+      id: "tts-recommenders",
+      branches,
+      region: "US",
+      when: { schoolYear: 12, months: [6] },
+      title: "Choose two teachers for US recommendations",
+      detail: "Chosen at the end of Year 12. The page has some outdated parts, so confirm with a counsellor.",
+      source: "Tanglin counselling site",
+      ...toCheck,
+    },
+    {
+      id: "tts-uk-early-internal",
+      branches,
+      region: "UK",
+      when: { schoolYear: 13, months: [9] },
+      title: "School deadline: Oxford, Cambridge and medicine applications",
+      detail: "The school's own deadline comes before the UCAS one and is listed under September. Ask for the exact date.",
+      source: "Tanglin counselling site",
       ...checked,
     },
   ],

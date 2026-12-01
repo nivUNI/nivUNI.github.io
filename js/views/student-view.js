@@ -1,4 +1,8 @@
-import { h } from "../dom.js";
+import { h, tabs } from "../dom.js";
+import { prepareSection } from "./prepare-view.js";
+import { studentPath } from "./student-path.js";
+import { chosenUniversities, studentUniversities } from "./university-view.js";
+import { studentTerm } from "./term-view.js";
 
 const dateText = (iso) =>
   new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
@@ -47,7 +51,7 @@ function reflectionCard(entry) {
   );
 }
 
-export function studentView({ student }) {
+export function studentView({ student, ui, onSave }) {
   if (!student) {
     return h(
       "main",
@@ -57,15 +61,33 @@ export function studentView({ student }) {
   }
   const task = student.tasks.find((t) => !t.deletedAt && t.status === "assigned");
   const entries = student.reflections.filter((r) => !r.deletedAt);
-  return h(
-    "main",
-    { class: "student" },
-    taskCard(task),
-    h(
-      "section",
-      { class: "stack" },
-      h("h2", { class: "section-title" }, "Your portfolio"),
-      entries.length === 0 ? h("p", { class: "hint" }, "Nothing saved yet.") : entries.map(reflectionCard),
-    ),
+  const portfolio = h(
+    "section",
+    { class: "stack" },
+    h("h2", { class: "section-title" }, "Your portfolio"),
+    entries.length === 0
+      ? h("p", { class: "hint" }, "Nothing saved yet.")
+      : h("div", { class: "split" }, entries.map(reflectionCard)),
   );
+  const items = [
+    { key: "term", label: "This term", content: studentTerm(student, { ui, onSave }) },
+    {
+      key: "path",
+      label: "My path",
+      // A challenge that is waiting comes first.
+      content: h("div", { class: "stack" }, task && taskCard(task), studentPath(student, ui)),
+    },
+    { key: "start", label: "Start now", content: prepareSection(student, ui) },
+    chosenUniversities(student).length > 0 && {
+      key: "universities",
+      label: "Universities",
+      content: studentUniversities(student, ui),
+    },
+    {
+      key: "portfolio",
+      label: "Portfolio",
+      content: h("div", { class: "stack" }, !task && taskCard(task), portfolio),
+    },
+  ].filter(Boolean);
+  return h("main", { class: "student" }, tabs(ui, "student", items));
 }

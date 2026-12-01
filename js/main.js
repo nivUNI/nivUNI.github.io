@@ -1,6 +1,7 @@
 import { banner, h } from "./dom.js";
 import { openDatabase } from "./db.js";
 import { createSettings } from "./settings.js";
+import { loadLogos } from "./logos.js";
 import { createStore } from "./store.js";
 import { createStudent } from "./schema.js";
 import { startOfflineSupport } from "./pwa.js";
@@ -11,6 +12,8 @@ import { studentView } from "./views/student-view.js";
 const demo = new URLSearchParams(location.search).get("demo") === "1";
 const root = document.getElementById("app");
 const messages = document.getElementById("messages");
+// The browser's own bars match each theme's page colour in styles.css.
+const THEME_COLOURS = { parent: "#ffffff", student: "#0e0e10" };
 
 function notify(kind, text) {
   messages.replaceChildren(banner(kind, text));
@@ -37,6 +40,8 @@ async function start() {
 
   let adding = false;
   let draft = null;
+  // What is unfolded and which year is in view. Kept only while the app is open.
+  const ui = { open: new Set(), years: new Map(), topic: null, tab: {} };
 
   function activeStudent() {
     return store.get(settings.get("activeStudentId")) ?? store.students()[0] ?? null;
@@ -63,6 +68,8 @@ async function start() {
     draft: () => (draft ??= createStudent()),
     saveStudent: (student) =>
       change(async () => {
+        // A new student starts on this term.
+        if (!store.get(student.id)) ui.tab.parent = "term";
         const saved = await store.saveStudent(student);
         settings.set("activeStudentId", saved.id);
         adding = false;
@@ -78,9 +85,15 @@ async function start() {
       change(async () => {
         await store.removeStudent(id);
         settings.set("activeStudentId", null);
+        ui.tab.parent = "term";
       }, "Student removed."),
     setSixthForm: (value) =>
       change(() => store.saveStudent({ ...activeStudent(), pathway: { sixthForm: value } })),
+    setUniversities: (lists) =>
+      change(() => store.saveStudent({ ...activeStudent(), ...lists }), "University list saved."),
+    // Starter answers, strength guesses and term plans, from either view.
+    saveTerm: (fields) =>
+      change(() => store.saveStudent({ ...activeStudent(), ...fields }), "Saved."),
     imported: (applied) => {
       adding = false;
       draft = null;
@@ -116,63 +129,69 @@ async function start() {
     const title =
       mode === "student"
         ? student ? `Hi, ${student.nickname}` : "Hi"
-        : "Pathway & Voice Portfolio";
+        : "Pathway Hub";
     const students = store.students();
+
+    const cohort =
+      mode === "parent" &&
+      students.length > 0 &&
+      h(
+        "nav",
+        { class: "cohort", "aria-label": "Students" },
+        students.map((s) =>
+          h(
+            "button",
+            {
+              type: "button",
+              class: "chip",
+              "aria-pressed": String(!adding && s.id === student?.id),
+              onclick: () => {
+                settings.set("activeStudentId", s.id);
+                adding = false;
+                messages.replaceChildren();
+                render();
+              },
+            },
+            s.nickname,
+          ),
+        ),
+        h("button", {
+          type: "button",
+          class: "chip chip-add",
+          onclick: () => {
+            adding = true;
+            draft = null;
+            render();
+          },
+        }, "+ Add student"),
+      );
 
     return h(
       "header",
       { class: "masthead" },
-      demo && banner("warning", "Demo mode: sample profiles, kept apart from real data."),
+      demo && h("p", { class: "demo-note" }, "Demo mode: sample profiles, kept apart from real data."),
       h(
         "div",
-        { class: "masthead-row" },
+        { class: "app-bar" },
         h("h1", { class: "display" }, title),
-        h("div", { class: "toggle-group", role: "group", "aria-label": "View" },
+        cohort,
+        h("div", { class: "toggle-group mode", role: "group", "aria-label": "View" },
           modeButton("parent", "Parent"),
           modeButton("student", "Student")),
       ),
-      mode === "parent" &&
-        students.length > 0 &&
-        h(
-          "nav",
-          { class: "cohort", "aria-label": "Students" },
-          students.map((s) =>
-            h(
-              "button",
-              {
-                type: "button",
-                class: "chip",
-                "aria-pressed": String(!adding && s.id === student?.id),
-                onclick: () => {
-                  settings.set("activeStudentId", s.id);
-                  adding = false;
-                  messages.replaceChildren();
-                  render();
-                },
-              },
-              s.nickname,
-            ),
-          ),
-          h("button", {
-            type: "button",
-            class: "chip chip-add",
-            onclick: () => {
-              adding = true;
-              draft = null;
-              render();
-            },
-          }, "+ Add student"),
-        ),
     );
   }
 
   function render() {
     const student = activeStudent();
     const mode = settings.get("mode");
+    const theme = mode === "student" ? "student" : "parent";
+    document.documentElement.dataset.theme = theme;
+    document.querySelector('meta[name="theme-color"]').content = THEME_COLOURS[theme];
     const view =
       mode === "student"
-        ? studentView({ student })
-        : parentView({ ...actions, store, student, adding });
+        ? studentView({ student, ui, onSave: actions.saveTerm })
+        : parentView({ ...actions, store, student, adding, ui });
     root.replaceChildren(
       header(student),
       view,
@@ -180,6 +199,7 @@ async function start() {
     );
   }
 
+  await loadLogos();
   render();
   if (store.damaged.length) {
     notify(

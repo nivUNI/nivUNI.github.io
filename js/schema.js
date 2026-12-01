@@ -1,4 +1,4 @@
-// Schema version 2: constructors and strict validation.
+// Schema version 3: constructors and strict validation.
 // Every record is rebuilt from known fields only, so unknown data (including
 // anything resembling an API key) never enters storage or an export.
 
@@ -9,6 +9,7 @@ export const RESIDENCIES = ["citizen_or_PR", "other"];
 export const REGIONS = ["UK", "US", "SG"];
 export const SIXTH_FORMS = ["IB", "ALevel"];
 export const SCHOOL_IDS = ["tanglin", "other"];
+export const CUSTOM_COUNTRIES = ["US", "UK"];
 export const SCHOOL_YEARS = [7, 8, 9, 10, 11, 12, 13];
 export const REFLECTION_SOURCES = [
   "typed",
@@ -18,7 +19,15 @@ export const REFLECTION_SOURCES = [
 ];
 export const SCORE_KEYS = ["reasoning", "transparency", "counterArgs", "iteration"];
 export const ALLOCATION_KEYS = ["stem", "humanities", "inquiry", "viva", "rest"];
-export const COLLECTIONS = ["effort", "wellbeingChecks", "tasks", "reflections", "vivaReviews"];
+export const COLLECTIONS = ["effort", "wellbeingChecks", "tasks", "reflections", "vivaReviews", "strengths", "terms"];
+export const STARTER_KEYS = {
+  parent: ["unprompted", "strength", "worry", "success"],
+  child: ["absorbed", "better", "wantToTry"],
+};
+export const STRENGTH_KEYS = ["focus", "making", "curiosity", "persistence", "own"];
+export const STRENGTH_STATUSES = ["guess", "kept", "changed", "dropped"];
+export const THEME_KEYS = ["sustainability", "helping", "science", "art", "business", "own"];
+const MAX_ANSWER = 2000;
 
 const MAX_SHORT = 200;
 const MAX_LONG = 20000;
@@ -47,6 +56,11 @@ export function createFamily() {
   return { id: newId("fam"), createdAt: nowIso() };
 }
 
+export function createStarter() {
+  const blank = (keys) => Object.fromEntries(keys.map((key) => [key, ""]));
+  return { parent: blank(STARTER_KEYS.parent), child: blank(STARTER_KEYS.child) };
+}
+
 export function createStudent(fields = {}) {
   const now = nowIso();
   return {
@@ -61,12 +75,17 @@ export function createStudent(fields = {}) {
     schoolYearSetFor: null,
     targetRegions: [...REGIONS],
     pathway: { sixthForm: null },
+    universities: [],
+    customUniversities: [],
     allocation: null,
     effort: [],
     wellbeingChecks: [],
     tasks: [],
     reflections: [],
     vivaReviews: [],
+    strengths: [],
+    terms: [],
+    starter: createStarter(),
     createdAt: now,
     updatedAt: now,
     deletedAt: null,
@@ -171,6 +190,27 @@ function stamps(r) {
 }
 
 const ENTRY_BUILDERS = {
+  // One term's plan: a theme, up to two experiments, weekly time and an end date.
+  terms(r) {
+    return {
+      id: r.id("id"),
+      date: r.iso("date"),
+      endDate: r.iso("endDate"),
+      theme: r.oneOf("theme", THEME_KEYS),
+      experiments: r.textList("experiments", 2),
+      weeklyMinutes: r.number("weeklyMinutes", 0, 3000),
+    };
+  },
+  // A first guess about a strength, later kept, changed or dropped.
+  strengths(r) {
+    return {
+      id: r.id("id"),
+      date: r.iso("date"),
+      key: r.oneOf("key", STRENGTH_KEYS),
+      label: r.shortText("label"),
+      status: r.oneOf("status", STRENGTH_STATUSES),
+    };
+  },
   effort(r) {
     return {
       id: r.id("id"),
@@ -288,6 +328,46 @@ function buildAllocation(value, path, errors) {
   return Object.fromEntries(ALLOCATION_KEYS.map((key) => [key, r.number(key, 0, 100)]));
 }
 
+// Universities a parent typed in. Only secure web links are accepted.
+function buildCustomUniversities(list, path, errors) {
+  if (list === undefined) return [];
+  if (!Array.isArray(list) || list.length > 20 || !list.every(isObject)) {
+    errors.push(`${path} must be a list of at most 20 universities.`);
+    return [];
+  }
+  return list.map((item, i) => {
+    const r = reader(item, `${path}[${i}]`, errors);
+    const entry = {
+      id: r.id("id"),
+      name: r.text("name", 100),
+      country: r.oneOf("country", CUSTOM_COUNTRIES),
+      url: r.text("url", 300),
+      need: r.text("need", 1000),
+      look: r.text("look", 1000),
+      standOut: r.text("standOut", 1000),
+    };
+    if (!entry.name.trim()) errors.push(`${path}[${i}].name is missing.`);
+    if (entry.url && !/^https:\/\/\S+$/.test(entry.url)) {
+      errors.push(`${path}[${i}].url must start with https://.`);
+    }
+    return entry;
+  });
+}
+
+function buildStarter(value, path, errors) {
+  if (value === undefined || value === null) return createStarter();
+  if (!isObject(value)) {
+    errors.push(`${path} must be an object or empty.`);
+    return createStarter();
+  }
+  return Object.fromEntries(
+    Object.entries(STARTER_KEYS).map(([who, keys]) => {
+      const r = reader(isObject(value[who]) ? value[who] : {}, `${path}.${who}`, errors);
+      return [who, Object.fromEntries(keys.map((key) => [key, r.text(key, MAX_ANSWER)]))];
+    }),
+  );
+}
+
 function buildStudent(source, path, errors) {
   if (!isObject(source)) {
     errors.push(`${path} must be an object.`);
@@ -308,6 +388,11 @@ function buildStudent(source, path, errors) {
     errors.push(`${path}.targetRegions must be a list drawn from ${REGIONS.join(", ")}.`);
   }
 
+  const universities = source.universities ?? [];
+  const validIds = Array.isArray(universities) && universities.length <= 50 &&
+    universities.every((id) => typeof id === "string" && ID_PATTERN.test(id));
+  if (!validIds) errors.push(`${path}.universities must be a list of university ids.`);
+
   const pathway = reader(isObject(source.pathway) ? source.pathway : {}, `${path}.pathway`, errors);
 
   const student = {
@@ -323,7 +408,12 @@ function buildStudent(source, path, errors) {
     targetRegions,
     pathway: { sixthForm: pathway.nullableOneOf("sixthForm", SIXTH_FORMS) },
     allocation: buildAllocation(source.allocation, `${path}.allocation`, errors),
+    universities: validIds ? [...new Set(universities)] : [],
+    customUniversities: buildCustomUniversities(
+      source.customUniversities, `${path}.customUniversities`, errors,
+    ),
   };
+  student.starter = buildStarter(source.starter, `${path}.starter`, errors);
   for (const kind of COLLECTIONS) {
     student[kind] = buildEntries(kind, source[kind], `${path}.${kind}`, errors);
   }

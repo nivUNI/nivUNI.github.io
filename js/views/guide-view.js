@@ -1,0 +1,106 @@
+// Parent guide tab: this year first, everything else folded away.
+
+import { flap, h } from "../dom.js";
+import {
+  GUIDE_BEYOND, GUIDE_CHECKED, GUIDE_COMPETITIONS, GUIDE_LEAD, GUIDE_MONEY, GUIDE_NOTE,
+  GUIDE_REWARDS, GUIDE_STAND_OUT, GUIDE_YEARS,
+} from "../../data/parent-guide.js";
+import { currentSchoolYear, deriveBranch, startYearOfSchoolYear } from "../branch.js";
+import { schoolYearLabel } from "../roadmap.js";
+
+// Whether an entry applies to this student's countries and NS branch.
+function applies(entry, student) {
+  if (entry.ns && deriveBranch(student) !== "ns") return false;
+  // A profile with no chosen countries sees all of them.
+  return !entry.region || student.targetRegions.length === 0 || student.targetRegions.includes(entry.region);
+}
+
+function sourceLine(source) {
+  if (!source) return null;
+  return h(
+    "div",
+    { class: "row-meta" },
+    source.checked
+      ? h("span", { class: "tag tag-verified" }, `Checked ${GUIDE_CHECKED}`)
+      : h("span", { class: "tag tag-unverified" }, "To check"),
+    h("a", { href: source.url, target: "_blank", rel: "noopener noreferrer" }, source.label),
+  );
+}
+
+const pairs = (rows) =>
+  h("dl", { class: "answers" }, rows.map(([term, text]) => [h("dt", {}, term), h("dd", {}, text)]));
+
+const list = (tag, rows) => h(tag, { class: "plain-list" }, rows.map((text) => h("li", {}, text)));
+
+function yearBody(entry, student) {
+  return pairs(entry.lines.filter((l) => applies(l, student)).map((l) => [l.who, l.text]));
+}
+
+function yearTitle(entry, student) {
+  const start = startYearOfSchoolYear(student, entry.year);
+  return [`Year ${entry.year}`, entry.focus, start === null ? entry.ages : schoolYearLabel(start)].join(" · ");
+}
+
+function cards(items, student) {
+  return h(
+    "div",
+    { class: "row-grid" },
+    items.filter((item) => applies(item, student)).map((item) =>
+      h(
+        "article",
+        { class: "note" },
+        h("h4", { class: "row-title" }, item.title),
+        item.worth && h("p", { class: "mono" }, `Worth: ${item.worth}`),
+        item.detail && h("p", { class: "row-detail" }, item.detail),
+        item.lines && list("ul", item.lines),
+        sourceLine(item.source),
+      )),
+  );
+}
+
+export function parentGuide(student, { ui, today = new Date() }) {
+  const current = currentSchoolYear(student, today);
+  const now = GUIDE_YEARS.find((y) => y.year === current);
+  const others = GUIDE_YEARS.filter((y) => y !== now);
+  const fold = (key, title, ...children) => flap(ui.open, `${student.id}-guide-${key}`, title, ...children);
+  const standOut = GUIDE_STAND_OUT;
+
+  return h(
+    "div",
+    { class: "stack guide" },
+    h("h2", { class: "section-title" }, "Parent guide"),
+    h("p", { class: "explain" }, GUIDE_LEAD),
+    now &&
+      h(
+        "section",
+        { class: "card stack", "data-guide-now": String(now.year) },
+        h("p", { class: "mono" }, "This year"),
+        h("h3", { class: "subhead" }, yearTitle(now, student)),
+        yearBody(now, student),
+      ),
+    h("h3", { class: "subhead" }, now ? "Other years" : "Year by year"),
+    others.map((entry) => fold(`year-${entry.year}`, yearTitle(entry, student), yearBody(entry, student))),
+    h("h3", { class: "subhead" }, "Get ahead"),
+    fold(
+      "stand-out",
+      "How to help your child stand out",
+      h("p", {}, standOut.intro),
+      pairs(standOut.steps),
+      h("h4", { class: "row-title" }, "Examples that are not apps"),
+      pairs(standOut.examples),
+      h("h4", { class: "row-title" }, "Your role"),
+      list("ul", standOut.role),
+      h("h4", { class: "row-title" }, "Three tests before saying yes"),
+      list("ol", standOut.tests),
+      sourceLine(standOut.source),
+    ),
+    fold("beyond", "Press, awards, endorsements and service",
+      h("p", {}, GUIDE_BEYOND.intro), cards(GUIDE_BEYOND.items, student)),
+    fold("competitions", "Competitions and awards from age 12",
+      h("p", {}, GUIDE_COMPETITIONS.intro), cards(GUIDE_COMPETITIONS.items, student)),
+    fold("rewards", "What each country rewards",
+      h("p", {}, GUIDE_REWARDS.intro), cards(GUIDE_REWARDS.cards, student)),
+    fold("money", "Money", h("p", {}, GUIDE_MONEY.intro), cards(GUIDE_MONEY.items, student)),
+    h("p", { class: "hint" }, GUIDE_NOTE),
+  );
+}

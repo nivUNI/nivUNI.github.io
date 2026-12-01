@@ -9,7 +9,7 @@
 // It stores only the app's own files. Family data lives in IndexedDB and
 // localStorage and is never touched here.
 
-const BUILD = "a5b7869cf44665c6";
+const BUILD = "c2f69dbd1ef2e7be";
 const PREFIX = "pathway-hub-app-";
 const CACHE = PREFIX + BUILD;
 
@@ -22,7 +22,12 @@ const FILES = [
   "icons/apple-touch-icon.png",
   "icons/icon-192.png",
   "icons/icon-512.png",
+  "data/decisions.js",
+  "data/guidance.js",
+  "data/parent-guide.js",
   "data/pathway.js",
+  "data/prepare.js",
+  "data/universities.js",
   "data/schools/index.js",
   "data/schools/other.js",
   "data/schools/tanglin.js",
@@ -31,6 +36,8 @@ const FILES = [
   "js/db.js",
   "js/demo.js",
   "js/dom.js",
+  "js/focus.js",
+  "js/logos.js",
   "js/main.js",
   "js/merge.js",
   "js/migrate.js",
@@ -39,13 +46,21 @@ const FILES = [
   "js/schema.js",
   "js/settings.js",
   "js/store.js",
+  "js/strengths.js",
+  "js/terms.js",
   "js/version.js",
   "js/views/backup-view.js",
+  "js/views/guide-view.js",
   "js/views/parent-view.js",
+  "js/views/prepare-view.js",
   "js/views/privacy-view.js",
   "js/views/profile-view.js",
   "js/views/roadmap-view.js",
+  "js/views/student-path.js",
   "js/views/student-view.js",
+  "js/views/term-view.js",
+  "js/views/university-view.js",
+  "js/views/year-path.js",
   "vendor/chart.umd.min.js",
   "vendor/fonts/geist-mono-latin-wght-normal.woff2",
   "vendor/fonts/plus-jakarta-sans-latin-wght-normal.woff2",
@@ -118,5 +133,11 @@ self.addEventListener("fetch", (event) => {
   // Only the app's own files. Anything else goes straight to the network.
   if (url.origin !== self.location.origin) return;
   if (!url.pathname.startsWith(new URL(self.registration.scope).pathname)) return;
+  // Logos are never published, so a published copy answers "none" itself,
+  // online or off.
+  if (BUILD !== "dev" && url.pathname.endsWith("/logos/index.json")) {
+    event.respondWith(new Response("{}", { headers: { "Content-Type": "application/json" } }));
+    return;
+  }
   event.respondWith(BUILD === "dev" ? networkFirst(request) : cacheFirst(request));
 });

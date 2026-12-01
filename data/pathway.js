@@ -39,6 +39,15 @@ export const ROADMAP_ITEMS = [
     ...toCheck,
   },
   {
+    id: "apply-shortlist",
+    branches: everyone,
+    when: { schoolYear: 13, months: [9] },
+    title: "Settle the list of universities and courses",
+    detail: "Planned for the start of Year 13, ahead of the first application deadlines. Deadlines differ by country and course.",
+    source: "Plan",
+    ...toCheck,
+  },
+  {
     id: "uk-early",
     branches: everyone,
     region: "UK",

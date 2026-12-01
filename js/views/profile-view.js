@@ -121,8 +121,8 @@ export function profileForm(student, { isNew, onSave, onCancel, onRemove }) {
       "div",
       { class: "form-grid" },
       field("First name or nickname", nickname, "No surname, ID number or photo."),
-      field("Sex", sex),
-      field("Residency in Singapore", residency, "Sex and residency decide whether National Service applies."),
+      field("Gender", sex),
+      field("Residency in Singapore", residency, "Gender and residency decide whether National Service applies."),
       h(
         "div",
         { class: "field" },

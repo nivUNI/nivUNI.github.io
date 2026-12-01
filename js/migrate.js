@@ -81,9 +81,9 @@ function migrateV1Profile(key, profile, when, report) {
   if (fullName && fullName !== nickname) {
     notes.push(`Name shortened to "${nickname}"; surnames are not stored.`);
   }
-  notes.push("Sex and residency are not set. Set them in the profile to show the right roadmap.");
+  notes.push("Gender and residency are not set. Set them in the profile to show the right roadmap.");
   if (profile.nsTrack !== undefined) {
-    notes.push("The manual NS track toggle was removed. NS rows now follow sex and residency.");
+    notes.push("The manual NS track toggle was removed. NS rows now follow gender and residency.");
   }
   if (profile.targetMajor) notes.push("Target course of study was not carried over.");
   if (profile.benchmark || profile.regionFilter) {
@@ -227,8 +227,14 @@ function migrateV1(data, report) {
   };
 }
 
+// Version 3 adds starter answers and strength guesses, which begin empty.
+function migrateV2(data, report) {
+  report.changes.push("Upgraded from version 2 to version 3. The starter questions are new.");
+  return { ...data, schemaVersion: 3 };
+}
+
 // Keyed by the version each step upgrades FROM.
-const MIGRATIONS = { 1: migrateV1 };
+const MIGRATIONS = { 1: migrateV1, 2: migrateV2 };
 
 export function migrateToCurrent(data) {
   let version = detectVersion(data);

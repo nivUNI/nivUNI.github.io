@@ -1,0 +1,119 @@
+// "Your path": the student's own, shorter view of the roadmap.
+import { flap, h, icon } from "../dom.js";
+import { buildRoadmap } from "../roadmap.js";
+import { buildFocus, whenText } from "../focus.js";
+import { yearPath } from "./year-path.js";
+
+function statusTag(row) {
+  return row.status === "verified"
+    ? h("span", { class: "tag tag-verified" }, "Verified")
+    : h("span", { class: "tag tag-unverified" }, "Unverified");
+}
+
+function decisionCard({ row, kind, student: words }) {
+  return h(
+    "article",
+    { class: "decision", "data-item": row.id },
+    h(
+      "div",
+      { class: "decision-head" },
+      h("span", { class: "decision-icon" }, icon(kind)),
+      h(
+        "div",
+        {},
+        h("span", { class: "mono" }, `${kind === "decide" ? "You choose" : "Coming up"} · ${row.timing}`),
+        h("h4", { class: "decision-title" }, words.heading),
+      ),
+    ),
+    h("p", { class: "explain" }, words.what),
+    h("p", { class: "explain" }, h("strong", {}, "Why it matters: "), words.why),
+    words.unchecked &&
+      h("p", { class: "row-meta" },
+        h("span", { class: "tag tag-unverified" }, "Unverified"),
+        h("span", { class: "hint" }, words.unchecked)),
+    h("p", { class: "hint" }, "Think about:"),
+    h("ol", { class: "questions" }, words.questions.map((q) => h("li", {}, q))),
+    h("div", { class: "row-meta" }, statusTag(row)),
+  );
+}
+
+function yearPanel(year, { currentYear, openKeys, studentId }) {
+  const when = whenText(year.key, currentYear);
+  return h(
+    "div",
+    { class: `year-panel phase-${year.phase.id}`, "data-year": String(year.key) },
+    h(
+      "div",
+      { class: "year-banner" },
+      icon(year.phase.id),
+      h(
+        "div",
+        {},
+        h("h3", { class: "year-title" }, year.title),
+        h("p", { class: "mono" }, [year.calendar, when].filter(Boolean).join(" · ")),
+      ),
+    ),
+    year.phase.student && h("p", { class: "big-answer phase-line" }, year.phase.student),
+    year.decisions.length === 0
+      ? h("p", { class: "calm" }, "Nothing to decide this year.")
+      : h("div", { class: "decisions" }, year.decisions.map(decisionCard)),
+    year.others.length > 0 &&
+      flap(
+        openKeys,
+        `you-${studentId}-${year.key}`,
+        `Also this year (${year.others.length})`,
+        h("div", { class: "row-grid" }, year.others.map((row) =>
+          h(
+            "div",
+            { class: "row", "data-item": row.id },
+            h("span", { class: "mono row-when" }, row.timing),
+            h("span", { class: "row-title" }, row.title),
+            h("p", { class: "row-detail" }, row.detail),
+            h("div", { class: "row-meta" }, statusTag(row)),
+          ),
+        )),
+      ),
+  );
+}
+
+export function studentPath(student, ui) {
+  const roadmap = buildRoadmap(student);
+  const focus = buildFocus(roadmap);
+  const context = { currentYear: roadmap.currentYear, openKeys: ui.open, studentId: student.id };
+  const panels = focus.years.map((year) => yearPanel(year, context));
+  const key = `you-${student.id}`;
+  const next = h("div", { class: "next" });
+  const path = yearPath(focus.years, panels, {
+    nowLabel: "You",
+    onSelect: (year) => {
+      ui.years.set(key, year);
+      // Points to the following year with something to think about.
+      const index = focus.years.findIndex((y) => y.key === year);
+      const following = focus.upcoming.find((y) => focus.years.indexOf(y) > index);
+      next.replaceChildren(
+        ...(following
+          ? [h(
+              "button",
+              { type: "button", class: "btn btn-primary next-button", onclick: () => path.choose(following.key) },
+              `Next up: ${following.title}, ${following.decisions.map((d) => d.short).join(", ")} →`,
+            )]
+          : []),
+      );
+    },
+  });
+
+  // Opens on the year the student is in.
+  const current = focus.years.find((y) => y.isCurrent)?.key;
+  const saved = ui.years.get(key);
+  path.choose(focus.years.some((y) => y.key === saved) ? saved : (current ?? focus.startYear));
+
+  return h(
+    "section",
+    { class: "stack" },
+    h("h2", { class: "section-title" }, "Your path"),
+    h("p", { class: "hint" }, "Tap a year to look ahead."),
+    path.element,
+    panels,
+    next,
+  );
+}
