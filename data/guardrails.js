@@ -8,11 +8,4 @@ export default {
   effortWindowDays: 28,
   // The wellbeing question comes back after this many days (about one term).
   wellbeingIntervalDays: 84,
-  // Kinds of task a parent can set.
-  taskDomains: [
-    ["maths", "Maths puzzle"],
-    ["reading", "Taster reading"],
-    ["argument", "Find the error in an argument"],
-    ["other", "Other"],
-  ],
 };

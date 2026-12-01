@@ -8,12 +8,19 @@ import { universityPicker } from "./university-view.js";
 import { parentTerm } from "./term-view.js";
 import { parentGuide } from "./guide-view.js";
 import { tasksPanel } from "./tasks-view.js";
-import { vivaPanel } from "./viva-view.js";
+import { reflectionCard } from "./student-view.js";
 import { guardrailsPanel } from "./guardrails-view.js";
-import { reviewQueue } from "../entries.js";
+import { live } from "../entries.js";
 
 function block(title, ...children) {
   return h("section", { class: "stack" }, h("h2", { class: "section-title" }, title), children);
+}
+
+// What the student has submitted, newest first, to read and listen to.
+function submittedWork(student, getAudio) {
+  const entries = live(student.reflections);
+  if (entries.length === 0) return h("p", {}, `Nothing submitted by ${student.nickname} yet.`);
+  return h("div", { class: "split" }, entries.map((entry) => reflectionCard(entry, getAudio)));
 }
 
 export function parentView(app) {
@@ -39,7 +46,6 @@ export function parentView(app) {
   }
 
   const school = getSchool(student.schoolId);
-  const waiting = reviewQueue(student).waiting.length;
   const chosen = student.universities.length + student.customUniversities.length;
   const profile = block(
     "Student profile",
@@ -66,17 +72,17 @@ export function parentView(app) {
       { key: "term", label: "This term", content: parentTerm(student, { ui, onSave: app.saveTerm }) },
       {
         key: "tasks",
-        label: waiting ? `Tasks (${waiting} to review)` : "Tasks",
+        label: "Tasks",
         content: h(
           "div",
           { class: "stack" },
-          block("Viva review", vivaPanel(student, app)),
           h(
             "div",
             { class: "split" },
             block("Tasks", tasksPanel(student, app)),
             block("Effort and wellbeing", guardrailsPanel(student, app)),
           ),
+          block("Submitted work", submittedWork(student, app.getAudio)),
         ),
       },
       { key: "plan", label: "Plan", content: roadmapSection(student, { ui, onSixthForm: app.setSixthForm }) },

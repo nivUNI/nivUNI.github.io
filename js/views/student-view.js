@@ -151,7 +151,7 @@ function wellbeingCard({ answerWellbeing, wellbeingNotNow }) {
   return card;
 }
 
-function reflectionCard(entry, getAudio) {
+export function reflectionCard(entry, getAudio) {
   return h(
     "article",
     { class: "card stack" },

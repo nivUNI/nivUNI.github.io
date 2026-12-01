@@ -258,6 +258,7 @@ async function start() {
         : parentView({
             ...actions,
             store,
+            getAudio: (key) => store.getAudio(key),
             student,
             adding,
             ui,

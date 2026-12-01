@@ -1,17 +1,13 @@
 // Parent: set tasks for the student, and edit, archive or delete them.
 
-import { banner, field, h, select } from "../dom.js";
+import { banner, field, h } from "../dom.js";
 import { assignedTasks, createTask, currentTask, lines, live } from "../entries.js";
-import guardrails from "../../data/guardrails.js";
-
-const domainName = (id) => guardrails.taskDomains.find(([v]) => v === id)?.[1] ?? "Other";
 
 function taskForm(student, task, { onSave, onCancel }) {
   const isNew = !live(student.tasks).some((t) => t.id === task.id);
   const title = h("input", {
     id: "t-title", class: "control", type: "text", maxlength: "200", value: task.title, autocomplete: "off",
   });
-  const domain = select("t-domain", task.domain, guardrails.taskDomains);
   const duration = h("input", {
     id: "t-duration", class: "control", type: "number", inputmode: "numeric", min: "1", max: "600",
     value: task.durationMin ?? "",
@@ -20,8 +16,6 @@ function taskForm(student, task, { onSave, onCancel }) {
   prompt.value = task.prompt;
   const hints = h("textarea", { id: "t-hints", class: "control textarea", rows: "3" });
   hints.value = task.hints.join("\n");
-  const questions = h("textarea", { id: "t-questions", class: "control textarea", rows: "3" });
-  questions.value = task.vivaQuestions.join("\n");
   const guardrail = h("textarea", { id: "t-guardrail", class: "control textarea", rows: "2", maxlength: "20000" });
   guardrail.value = task.parentGuardrail;
   const problem = h("div", { role: "alert" });
@@ -44,11 +38,9 @@ function taskForm(student, task, { onSave, onCancel }) {
     await onSave({
       ...task,
       title: title.value.trim(),
-      domain: domain.value,
       durationMin: minutes,
       prompt: prompt.value.trim(),
       hints: lines(hints.value),
-      vivaQuestions: lines(questions.value),
       parentGuardrail: guardrail.value.trim(),
     });
   }
@@ -61,12 +53,10 @@ function taskForm(student, task, { onSave, onCancel }) {
       "div",
       { class: "form-grid" },
       field("Task title", title),
-      field("Kind of task", domain),
       field("Suggested time in minutes (optional)", duration),
     ),
     field("What to do", prompt, "This is what the student sees. Keep it to the task itself, with no personal details."),
     field("Starting hints (optional, one per line)", hints, "Hidden until the student asks for one."),
-    field("Viva questions (one per line)", questions, "Shown to you during the viva review, not to the student."),
     field("Note to yourself (optional)", guardrail, "For example, how you will step back while they work. Not shown to the student."),
     problem,
     h(
@@ -105,7 +95,6 @@ function taskRow(task, { isCurrent, onEdit, onArchive, onRestore, onDelete }) {
       "div",
       { class: "row-meta" },
       statusTag,
-      h("span", { class: "mono" }, domainName(task.domain)),
       task.durationMin && h("span", { class: "mono" }, `${task.durationMin} min`),
     ),
     h("p", { class: "row-title" }, task.title),
@@ -158,7 +147,7 @@ export function tasksPanel(student, { saveEntry, removeEntry }) {
     "div",
     { class: "stack" },
     h("p", { class: "hint" },
-      `${student.nickname} sees one task at a time, the oldest one still set. The next one appears when it is submitted or archived.`),
+      `${student.nickname} sees one task at a time: the newest one set. When it is submitted or archived, the next newest appears.`),
     open.length === 0
       ? h("p", {}, `No task is set for ${student.nickname} right now.`)
       : h("ul", { class: "task-list", "aria-label": "Tasks set" }, open.map(row)),

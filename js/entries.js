@@ -1,7 +1,7 @@
 // Pure helpers for a student's entries (tasks, effort, wellbeing checks,
-// reflections, viva reviews). Nothing here touches storage.
+// reflections). Nothing here touches storage.
 
-import { COLLECTIONS, SCORE_KEYS, newId, nowIso } from "./schema.js";
+import { COLLECTIONS, newId, nowIso } from "./schema.js";
 import { academicYearStart } from "./branch.js";
 import guardrails from "../data/guardrails.js";
 
@@ -68,61 +68,14 @@ export function lines(text) {
     .slice(0, 20);
 }
 
-// Tasks oldest first, so the student works through them in the order set.
+// Tasks newest first, so a task the parent has just set shows straight away.
+// Older open tasks wait behind it until it is submitted or archived.
 export function assignedTasks(student) {
-  return live(student.tasks).filter((t) => t.status === "assigned").reverse();
+  return live(student.tasks).filter((t) => t.status === "assigned");
 }
 
 export function currentTask(student) {
   return assignedTasks(student)[0] ?? null;
-}
-
-// ---- Viva reviews ----
-
-export function createVivaReview(reflectionId, fields = {}) {
-  const now = nowIso();
-  return {
-    id: newId("viva"),
-    reflectionId,
-    date: now,
-    scores: Object.fromEntries(SCORE_KEYS.map((k) => [k, null])),
-    checks: { explainsWithoutNotes: null, findsErrors: null },
-    notes: "",
-    updatedAt: now,
-    deletedAt: null,
-    ...fields,
-  };
-}
-
-export function reviewFor(student, reflectionId) {
-  return live(student.vivaReviews).find((v) => v.reflectionId === reflectionId) ?? null;
-}
-
-// Average of the scores given so far, or null when none are given.
-export function vivaAverage(review) {
-  if (!review) return null;
-  const given = SCORE_KEYS.map((k) => review.scores[k]).filter((v) => typeof v === "number");
-  if (!given.length) return null;
-  return Math.round((given.reduce((a, b) => a + b, 0) / given.length) * 10) / 10;
-}
-
-export function isReviewComplete(review) {
-  return Boolean(review) &&
-    SCORE_KEYS.every((k) => typeof review.scores[k] === "number") &&
-    typeof review.checks.explainsWithoutNotes === "boolean" &&
-    typeof review.checks.findsErrors === "boolean";
-}
-
-// Reflections waiting for a parent review, and those already reviewed.
-export function reviewQueue(student) {
-  const reflections = live(student.reflections).sort(byDateDesc);
-  const waiting = [];
-  const reviewed = [];
-  for (const reflection of reflections) {
-    const review = reviewFor(student, reflection.id);
-    (isReviewComplete(review) ? reviewed : waiting).push({ reflection, review });
-  }
-  return { waiting, reviewed };
 }
 
 // ---- Parent effort ----

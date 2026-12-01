@@ -264,11 +264,27 @@ export function createComposer({ getTask, onSubmit }) {
     renderForm();
   }
 
+  // The challenge itself, so the student can see what to talk and write about.
+  const briefArea = h("div", {});
+  function renderBrief(task) {
+    fill(
+      briefArea,
+      task &&
+        h(
+          "div",
+          { class: "brief stack" },
+          h("span", { class: "mono" }, "Your challenge"),
+          h("h3", { class: "subhead" }, task.title),
+          h("p", { class: "prompt" }, task.prompt),
+        ),
+    );
+  }
+
   function renderForm() {
     const task = getTask();
+    renderBrief(task);
     fill(
       formArea,
-      task && h("p", { class: "mono" }, `For your challenge: ${task.title}`),
       !task &&
         h(
           "div",
@@ -293,6 +309,7 @@ export function createComposer({ getTask, onSubmit }) {
     "section",
     { class: "card stack composer", "aria-labelledby": "composer-title" },
     h("h2", { class: "section-title", id: "composer-title" }, "Your reflection"),
+    briefArea,
     voicePanel,
     h(
       "form",
