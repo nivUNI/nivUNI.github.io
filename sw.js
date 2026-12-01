@@ -1,0 +1,122 @@
+// Service worker: keeps a copy of the app on the device so it opens offline.
+//
+// BUILD is replaced with a hash of the published files when the app is
+// published (scripts/stamp-build.js), so every published change makes a new
+// worker and the app offers "Update now". While it is "dev" (running from
+// this repo on localhost), pages come from the network first so edits show
+// at once, and the saved copy is used only when the network fails.
+//
+// It stores only the app's own files. Family data lives in IndexedDB and
+// localStorage and is never touched here.
+
+const BUILD = "a5b7869cf44665c6";
+const PREFIX = "pathway-hub-app-";
+const CACHE = PREFIX + BUILD;
+
+// Every file in app/ except this one. tests/pwa.test.js checks the list.
+const FILES = [
+  "./",
+  "index.html",
+  "manifest.webmanifest",
+  "styles.css",
+  "icons/apple-touch-icon.png",
+  "icons/icon-192.png",
+  "icons/icon-512.png",
+  "data/pathway.js",
+  "data/schools/index.js",
+  "data/schools/other.js",
+  "data/schools/tanglin.js",
+  "js/backup.js",
+  "js/branch.js",
+  "js/db.js",
+  "js/demo.js",
+  "js/dom.js",
+  "js/main.js",
+  "js/merge.js",
+  "js/migrate.js",
+  "js/pwa.js",
+  "js/roadmap.js",
+  "js/schema.js",
+  "js/settings.js",
+  "js/store.js",
+  "js/version.js",
+  "js/views/backup-view.js",
+  "js/views/parent-view.js",
+  "js/views/privacy-view.js",
+  "js/views/profile-view.js",
+  "js/views/roadmap-view.js",
+  "js/views/student-view.js",
+  "vendor/chart.umd.min.js",
+  "vendor/fonts/geist-mono-latin-wght-normal.woff2",
+  "vendor/fonts/plus-jakarta-sans-latin-wght-normal.woff2",
+  "vendor/fonts/source-serif-4-latin-wght-italic.woff2",
+  "vendor/fonts/source-serif-4-latin-wght-normal.woff2",
+];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches.open(CACHE).then((cache) =>
+      // "reload" skips the browser's HTTP cache, so a new version never
+      // saves an old copy of a file.
+      cache.addAll(FILES.map((path) => new Request(path, { cache: "reload" }))),
+    ),
+  );
+  // The first install takes over at once. A later one waits until the
+  // user taps "Update now", so a page never runs old and new files together.
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    (async () => {
+      const names = await caches.keys();
+      await Promise.all(
+        names.filter((name) => name.startsWith(PREFIX) && name !== CACHE).map((name) => caches.delete(name)),
+      );
+      await self.clients.claim();
+    })(),
+  );
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data === "update-now") self.skipWaiting();
+});
+
+async function fromCache(request) {
+  const cache = await caches.open(CACHE);
+  if (request.mode === "navigate") {
+    // Any page address (including ?demo=1) opens the one app page.
+    return (await cache.match("index.html")) ?? (await cache.match("./"));
+  }
+  return cache.match(request, { ignoreSearch: true });
+}
+
+async function cacheFirst(request) {
+  const saved = await fromCache(request);
+  if (saved) return saved;
+  return fetch(request);
+}
+
+async function networkFirst(request) {
+  try {
+    const response = await fetch(request);
+    if (response.ok) {
+      const cache = await caches.open(CACHE);
+      await cache.put(request.mode === "navigate" ? "index.html" : request, response.clone());
+    }
+    return response;
+  } catch (err) {
+    const saved = await fromCache(request);
+    if (saved) return saved;
+    throw err;
+  }
+}
+
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  if (request.method !== "GET") return;
+  const url = new URL(request.url);
+  // Only the app's own files. Anything else goes straight to the network.
+  if (url.origin !== self.location.origin) return;
+  if (!url.pathname.startsWith(new URL(self.registration.scope).pathname)) return;
+  event.respondWith(BUILD === "dev" ? networkFirst(request) : cacheFirst(request));
+});

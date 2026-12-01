@@ -1,0 +1,378 @@
+// Schema version 2: constructors and strict validation.
+// Every record is rebuilt from known fields only, so unknown data (including
+// anything resembling an API key) never enters storage or an export.
+
+import { APP_ID, SCHEMA_VERSION } from "./version.js";
+
+export const SEXES = ["male", "female"];
+export const RESIDENCIES = ["citizen_or_PR", "other"];
+export const REGIONS = ["UK", "US", "SG"];
+export const SIXTH_FORMS = ["IB", "ALevel"];
+export const SCHOOL_IDS = ["tanglin", "other"];
+export const SCHOOL_YEARS = [7, 8, 9, 10, 11, 12, 13];
+export const REFLECTION_SOURCES = [
+  "typed",
+  "spoken_typed_by_student",
+  "api_transcribed_then_edited",
+  "imported_v1",
+];
+export const SCORE_KEYS = ["reasoning", "transparency", "counterArgs", "iteration"];
+export const ALLOCATION_KEYS = ["stem", "humanities", "inquiry", "viva", "rest"];
+export const COLLECTIONS = ["effort", "wellbeingChecks", "tasks", "reflections", "vivaReviews"];
+
+const MAX_SHORT = 200;
+const MAX_LONG = 20000;
+const ID_PATTERN = /^[A-Za-z0-9_-]{1,80}$/;
+
+export class ValidationError extends Error {
+  constructor(errors) {
+    super(errors.join(" "));
+    this.name = "ValidationError";
+    this.errors = errors;
+  }
+}
+
+export function newId(prefix) {
+  const bytes = new Uint8Array(12);
+  globalThis.crypto.getRandomValues(bytes);
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  return `${prefix}-${hex}`;
+}
+
+export function nowIso() {
+  return new Date().toISOString();
+}
+
+export function createFamily() {
+  return { id: newId("fam"), createdAt: nowIso() };
+}
+
+export function createStudent(fields = {}) {
+  const now = nowIso();
+  return {
+    id: newId("stu"),
+    nickname: "",
+    sex: null,
+    residency: null,
+    birthMonth: null,
+    schoolId: "tanglin",
+    schoolName: "",
+    schoolYear: null,
+    schoolYearSetFor: null,
+    targetRegions: [...REGIONS],
+    pathway: { sixthForm: null },
+    allocation: null,
+    effort: [],
+    wellbeingChecks: [],
+    tasks: [],
+    reflections: [],
+    vivaReviews: [],
+    createdAt: now,
+    updatedAt: now,
+    deletedAt: null,
+    ...fields,
+  };
+}
+
+// A deleted student keeps only what a later sync needs to propagate the removal.
+export function tombstoneStudent(student) {
+  const now = nowIso();
+  return {
+    ...createStudent(),
+    id: student.id,
+    targetRegions: [],
+    createdAt: student.createdAt,
+    updatedAt: now,
+    deletedAt: now,
+  };
+}
+
+function isObject(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isIso(value) {
+  return typeof value === "string" && value.length <= 40 && !Number.isNaN(Date.parse(value));
+}
+
+// Collects errors against a path so one import reports every problem at once.
+function reader(source, path, errors) {
+  const fail = (key, message) => {
+    errors.push(`${path}.${key} ${message}.`);
+  };
+  const missing = (key) => source[key] === undefined || source[key] === null;
+
+  return {
+    id(key) {
+      const v = source[key];
+      if (typeof v === "string" && ID_PATTERN.test(v)) return v;
+      fail(key, "must be an id (letters, numbers, - or _)");
+      return "";
+    },
+    optionalId(key) {
+      return missing(key) ? null : this.id(key);
+    },
+    text(key, max = MAX_LONG) {
+      if (missing(key)) return "";
+      const v = source[key];
+      if (typeof v === "string" && v.length <= max) return v;
+      fail(key, `must be text of at most ${max} characters`);
+      return "";
+    },
+    shortText(key) {
+      return this.text(key, MAX_SHORT);
+    },
+    oneOf(key, allowed) {
+      const v = source[key];
+      if (allowed.includes(v)) return v;
+      fail(key, `must be one of: ${allowed.join(", ")}`);
+      return allowed[0];
+    },
+    nullableOneOf(key, allowed) {
+      return missing(key) ? null : this.oneOf(key, allowed);
+    },
+    number(key, min, max) {
+      const v = source[key];
+      if (typeof v === "number" && Number.isFinite(v) && v >= min && v <= max) return v;
+      fail(key, `must be a number from ${min} to ${max}`);
+      return min;
+    },
+    nullableNumber(key, min, max) {
+      return missing(key) ? null : this.number(key, min, max);
+    },
+    nullableBoolean(key) {
+      if (missing(key)) return null;
+      if (typeof source[key] === "boolean") return source[key];
+      fail(key, "must be true, false or empty");
+      return null;
+    },
+    iso(key) {
+      if (isIso(source[key])) return source[key];
+      fail(key, "must be a date and time");
+      return new Date(0).toISOString();
+    },
+    nullableIso(key) {
+      return missing(key) ? null : this.iso(key);
+    },
+    textList(key, maxItems = 20) {
+      if (missing(key)) return [];
+      const v = source[key];
+      if (Array.isArray(v) && v.length <= maxItems && v.every((s) => typeof s === "string" && s.length <= MAX_LONG)) {
+        return [...v];
+      }
+      fail(key, "must be a list of text");
+      return [];
+    },
+  };
+}
+
+function stamps(r) {
+  return { updatedAt: r.iso("updatedAt"), deletedAt: r.nullableIso("deletedAt") };
+}
+
+const ENTRY_BUILDERS = {
+  effort(r) {
+    return {
+      id: r.id("id"),
+      date: r.iso("date"),
+      parentMins: r.number("parentMins", 0, 10000),
+      studentMins: r.number("studentMins", 0, 10000),
+      source: r.shortText("source"),
+    };
+  },
+  wellbeingChecks(r) {
+    return {
+      id: r.id("id"),
+      date: r.iso("date"),
+      term: r.shortText("term"),
+      stopDoing: r.text("stopDoing"),
+      stress: r.nullableNumber("stress", 1, 5),
+    };
+  },
+  tasks(r) {
+    return {
+      id: r.id("id"),
+      title: r.shortText("title"),
+      prompt: r.text("prompt"),
+      domain: r.shortText("domain"),
+      testSeed: r.shortText("testSeed"),
+      durationMin: r.nullableNumber("durationMin", 0, 600),
+      hints: r.textList("hints"),
+      parentGuardrail: r.text("parentGuardrail"),
+      vivaQuestions: r.textList("vivaQuestions"),
+      status: r.oneOf("status", ["assigned", "done", "archived"]),
+    };
+  },
+  reflections(r, source, path, errors) {
+    return {
+      id: r.id("id"),
+      taskId: r.optionalId("taskId"),
+      taskTitle: r.shortText("taskTitle"),
+      date: r.iso("date"),
+      durationSec: r.nullableNumber("durationSec", 0, 86400),
+      audioRef: buildAudioRef(source.audioRef, `${path}.audioRef`, errors),
+      q1: r.text("q1"),
+      q2: r.text("q2"),
+      q3: r.text("q3"),
+      source: r.oneOf("source", REFLECTION_SOURCES),
+      edited: r.nullableBoolean("edited") ?? false,
+    };
+  },
+  vivaReviews(r, source, path, errors) {
+    const scores = {};
+    const checks = isObject(source.checks) ? source.checks : {};
+    if (!isObject(source.scores)) {
+      errors.push(`${path}.scores is missing.`);
+    } else {
+      const s = reader(source.scores, `${path}.scores`, errors);
+      for (const key of SCORE_KEYS) scores[key] = s.nullableNumber(key, 1, 5);
+    }
+    const c = reader(checks, `${path}.checks`, errors);
+    return {
+      id: r.id("id"),
+      reflectionId: r.optionalId("reflectionId"),
+      date: r.iso("date"),
+      scores,
+      checks: {
+        explainsWithoutNotes: c.nullableBoolean("explainsWithoutNotes"),
+        findsErrors: c.nullableBoolean("findsErrors"),
+      },
+      notes: r.text("notes"),
+    };
+  },
+};
+
+function buildAudioRef(value, path, errors) {
+  if (value === undefined || value === null) return null;
+  if (!isObject(value)) {
+    errors.push(`${path} must be an audio reference or empty.`);
+    return null;
+  }
+  const r = reader(value, path, errors);
+  return {
+    store: r.oneOf("store", ["idb"]),
+    key: r.id("key"),
+    mimeType: r.shortText("mimeType"),
+    bytes: r.number("bytes", 0, 1e10),
+  };
+}
+
+function buildEntries(kind, list, path, errors) {
+  if (list === undefined) return [];
+  if (!Array.isArray(list)) {
+    errors.push(`${path} must be a list.`);
+    return [];
+  }
+  const seen = new Set();
+  return list.map((item, i) => {
+    const at = `${path}[${i}]`;
+    if (!isObject(item)) {
+      errors.push(`${at} must be an object.`);
+      return null;
+    }
+    const r = reader(item, at, errors);
+    const entry = { ...ENTRY_BUILDERS[kind](r, item, at, errors), ...stamps(r) };
+    if (seen.has(entry.id)) errors.push(`${at}.id is used twice.`);
+    seen.add(entry.id);
+    return entry;
+  });
+}
+
+function buildAllocation(value, path, errors) {
+  if (value === undefined || value === null) return null;
+  if (!isObject(value)) {
+    errors.push(`${path} must be an object or empty.`);
+    return null;
+  }
+  const r = reader(value, path, errors);
+  return Object.fromEntries(ALLOCATION_KEYS.map((key) => [key, r.number(key, 0, 100)]));
+}
+
+function buildStudent(source, path, errors) {
+  if (!isObject(source)) {
+    errors.push(`${path} must be an object.`);
+    return null;
+  }
+  const r = reader(source, path, errors);
+
+  let birthMonth = source.birthMonth ?? null;
+  if (birthMonth !== null && !/^(19|20)\d{2}-(0[1-9]|1[0-2])$/.test(birthMonth)) {
+    errors.push(`${path}.birthMonth must look like 2015-03.`);
+    birthMonth = null;
+  }
+
+  let targetRegions = [];
+  if (Array.isArray(source.targetRegions) && source.targetRegions.every((x) => REGIONS.includes(x))) {
+    targetRegions = REGIONS.filter((x) => source.targetRegions.includes(x));
+  } else {
+    errors.push(`${path}.targetRegions must be a list drawn from ${REGIONS.join(", ")}.`);
+  }
+
+  const pathway = reader(isObject(source.pathway) ? source.pathway : {}, `${path}.pathway`, errors);
+
+  const student = {
+    id: r.id("id"),
+    nickname: r.text("nickname", 40),
+    sex: r.nullableOneOf("sex", SEXES),
+    residency: r.nullableOneOf("residency", RESIDENCIES),
+    birthMonth,
+    schoolId: r.oneOf("schoolId", SCHOOL_IDS),
+    schoolName: r.shortText("schoolName"),
+    schoolYear: r.nullableOneOf("schoolYear", SCHOOL_YEARS),
+    schoolYearSetFor: r.nullableNumber("schoolYearSetFor", 2000, 2200),
+    targetRegions,
+    pathway: { sixthForm: pathway.nullableOneOf("sixthForm", SIXTH_FORMS) },
+    allocation: buildAllocation(source.allocation, `${path}.allocation`, errors),
+  };
+  for (const kind of COLLECTIONS) {
+    student[kind] = buildEntries(kind, source[kind], `${path}.${kind}`, errors);
+  }
+  student.createdAt = r.iso("createdAt");
+  Object.assign(student, stamps(r));
+  return student;
+}
+
+export function validateStudent(source) {
+  const errors = [];
+  const student = buildStudent(source, "student", errors);
+  if (errors.length) throw new ValidationError(errors);
+  return student;
+}
+
+export function validateBackup(source) {
+  const errors = [];
+  if (!isObject(source)) throw new ValidationError(["The file does not contain a backup."]);
+  if (source.schemaVersion !== SCHEMA_VERSION) {
+    throw new ValidationError([`Expected schema version ${SCHEMA_VERSION}.`]);
+  }
+
+  let family = null;
+  if (isObject(source.family)) {
+    const f = reader(source.family, "family", errors);
+    family = { id: f.id("id"), createdAt: f.iso("createdAt") };
+  } else {
+    errors.push("family is missing.");
+  }
+
+  let students = [];
+  if (Array.isArray(source.students) && source.students.length <= 50) {
+    students = source.students.map((s, i) => buildStudent(s, `students[${i}]`, errors));
+    const ids = students.filter(Boolean).map((s) => s.id);
+    if (new Set(ids).size !== ids.length) errors.push("Two students share the same id.");
+  } else {
+    errors.push("students must be a list of at most 50.");
+  }
+
+  const r = reader(source, "backup", errors);
+  const backup = {
+    app: APP_ID,
+    schemaVersion: SCHEMA_VERSION,
+    exportedAt: r.iso("exportedAt"),
+    appVersion: r.shortText("appVersion"),
+    family,
+    students,
+    settings: {},
+  };
+  if (errors.length) throw new ValidationError(errors);
+  return backup;
+}
