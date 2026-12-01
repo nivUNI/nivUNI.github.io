@@ -148,6 +148,12 @@ async function start() {
     // Starter answers, strength guesses and term plans, from either view.
     saveTerm: (fields) =>
       change(() => store.saveStudent({ ...activeStudent(), ...fields }), "Saved."),
+    redraw: () => render(),
+    saveMoneySettings: (next) => {
+      settings.set("moneyPlan", next);
+      render();
+      notify("success", "Totals updated.");
+    },
     imported: (applied) => {
       adding = false;
       draft = null;
@@ -262,6 +268,7 @@ async function start() {
             student,
             adding,
             ui,
+            moneySettings: settings.get("moneyPlan"),
             wellbeingAskedAt: student ? settings.get("wellbeingAskedAt")[student.id] ?? null : null,
           });
     root.replaceChildren(

@@ -7,6 +7,7 @@ import { chosenUniversities, studentUniversities } from "./university-view.js";
 import { studentTerm } from "./term-view.js";
 import { formatClock } from "../recorder.js";
 import { QUESTIONS } from "../reflection.js";
+import { agreePanel } from "./agree-view.js";
 
 // One playable address per recording while the app is open.
 const playable = new Map();
@@ -195,6 +196,11 @@ export function studentView(app) {
       content: h("div", { class: "stack" }, task && taskCard(task), studentPath(student, ui)),
     },
     { key: "start", label: "Start now", content: prepareSection(student, ui) },
+    {
+      key: "agree",
+      label: "Do we agree?",
+      content: h("section", { class: "stack" }, h("h2", { class: "section-title" }, "Do we agree?"), agreePanel(student, app, "student")),
+    },
     chosenUniversities(student).length > 0 && {
       key: "universities",
       label: "Universities",

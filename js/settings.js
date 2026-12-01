@@ -1,7 +1,7 @@
 // Device settings only. localStorage may be unavailable, so every call is
 // guarded and the app keeps working with defaults.
 
-const DEFAULTS = { mode: "parent", activeStudentId: null, wellbeingAskedAt: {} };
+const DEFAULTS = { mode: "parent", activeStudentId: null, wellbeingAskedAt: {}, moneyPlan: null };
 const ID = /^[A-Za-z0-9_-]{1,80}$/;
 
 export function createSettings(prefix) {
@@ -19,6 +19,8 @@ export function createSettings(prefix) {
         ),
       );
     }
+    // Money planner assumptions; checked again where they are used (js/money.js).
+    if (stored.moneyPlan && typeof stored.moneyPlan === "object") values.moneyPlan = stored.moneyPlan;
   } catch {
     values = { ...DEFAULTS };
   }

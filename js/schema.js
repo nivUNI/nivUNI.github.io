@@ -19,7 +19,7 @@ export const REFLECTION_SOURCES = [
 ];
 export const SCORE_KEYS = ["reasoning", "transparency", "counterArgs", "iteration"];
 export const ALLOCATION_KEYS = ["stem", "humanities", "inquiry", "viva", "rest"];
-export const COLLECTIONS = ["effort", "wellbeingChecks", "tasks", "reflections", "vivaReviews", "strengths", "terms"];
+export const COLLECTIONS = ["effort", "wellbeingChecks", "tasks", "reflections", "vivaReviews", "strengths", "terms", "doneSteps", "agreeAnswers"];
 export const STARTER_KEYS = {
   parent: ["unprompted", "strength", "worry", "success"],
   child: ["absorbed", "better", "wantToTry"],
@@ -85,6 +85,8 @@ export function createStudent(fields = {}) {
     vivaReviews: [],
     strengths: [],
     terms: [],
+    doneSteps: [],
+    agreeAnswers: [],
     starter: createStarter(),
     createdAt: now,
     updatedAt: now,
@@ -190,6 +192,24 @@ function stamps(r) {
 }
 
 const ENTRY_BUILDERS = {
+  // "Do we agree?" answers of one side: question key -> option key.
+  agreeAnswers(r, source, path, errors) {
+    const answers = {};
+    const given = source.answers;
+    if (!isObject(given) || Object.keys(given).length > 20) {
+      errors.push(`${path}.answers must be a list of at most 20 answers.`);
+    } else {
+      for (const [key, value] of Object.entries(given)) {
+        if (ID_PATTERN.test(key) && typeof value === "string" && ID_PATTERN.test(value)) answers[key] = value;
+        else errors.push(`${path}.answers.${key} is not a valid answer.`);
+      }
+    }
+    return { id: r.id("id"), who: r.oneOf("who", ["parent", "student"]), date: r.iso("date"), answers };
+  },
+  // A "Coming up" step the parent ticked. The id is the step's id in the data files.
+  doneSteps(r) {
+    return { id: r.id("id"), date: r.iso("date") };
+  },
   // One term's plan: a theme, up to two experiments, weekly time and an end date.
   terms(r) {
     return {

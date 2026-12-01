@@ -2,7 +2,8 @@
 
 import { flap, h } from "../dom.js";
 import {
-  GUIDE_BEYOND, GUIDE_CHECKED, GUIDE_COMPETITIONS, GUIDE_LEAD, GUIDE_MONEY, GUIDE_NOTE,
+  GUIDE_AI, GUIDE_BEYOND, GUIDE_CHECKED, GUIDE_COMPETITIONS, GUIDE_COUNSELLOR, GUIDE_LEAD, GUIDE_MONEY,
+  GUIDE_NOTE, GUIDE_YOU,
   GUIDE_REWARDS, GUIDE_STAND_OUT, GUIDE_YEARS,
 } from "../../data/parent-guide.js";
 import { currentSchoolYear, deriveBranch, startYearOfSchoolYear } from "../branch.js";
@@ -21,7 +22,7 @@ function sourceLine(source) {
     "div",
     { class: "row-meta" },
     source.checked
-      ? h("span", { class: "tag tag-verified" }, `Checked ${GUIDE_CHECKED}`)
+      ? h("span", { class: "tag tag-verified" }, `Checked ${source.date ?? GUIDE_CHECKED}`)
       : h("span", { class: "tag tag-unverified" }, "To check"),
     h("a", { href: source.url, target: "_blank", rel: "noopener noreferrer" }, source.label),
   );
@@ -56,6 +57,19 @@ function cards(items, student) {
         sourceLine(item.source),
       )),
   );
+}
+
+// Counsellor questions from this school year on, merged by year.
+function counsellorQuestions(student, current) {
+  const byYear = new Map();
+  for (const entry of GUIDE_COUNSELLOR.years.filter((e) => applies(e, student))) {
+    if (current !== null && entry.year < current) continue;
+    byYear.set(entry.year, [...(byYear.get(entry.year) ?? []), ...entry.questions]);
+  }
+  return h("div", { class: "stack" }, [...byYear].map(([year, questions]) => [
+    h("h4", { class: "row-title" }, year === current ? `Year ${year} (this year)` : `Year ${year}`),
+    list("ul", questions),
+  ]));
 }
 
 export function parentGuide(student, { ui, today = new Date() }) {
@@ -101,6 +115,11 @@ export function parentGuide(student, { ui, today = new Date() }) {
     fold("rewards", "What each country rewards",
       h("p", {}, GUIDE_REWARDS.intro), cards(GUIDE_REWARDS.cards, student)),
     fold("money", "Money", h("p", {}, GUIDE_MONEY.intro), cards(GUIDE_MONEY.items, student)),
+    fold("ai", "AI and applications", h("p", {}, GUIDE_AI.intro), cards(GUIDE_AI.items, student)),
+    fold("counsellor", "Questions for the school counsellor",
+      h("p", {}, GUIDE_COUNSELLOR.intro), counsellorQuestions(student, current)),
+    fold("you", "Looking after yourself",
+      h("p", {}, GUIDE_YOU.intro), list("ul", GUIDE_YOU.lines), sourceLine(GUIDE_YOU.source)),
     h("p", { class: "hint" }, GUIDE_NOTE),
   );
 }

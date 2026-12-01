@@ -10,6 +10,9 @@ import { parentGuide } from "./guide-view.js";
 import { tasksPanel } from "./tasks-view.js";
 import { reflectionCard } from "./student-view.js";
 import { guardrailsPanel } from "./guardrails-view.js";
+import { comingUpPanel } from "./coming-up-view.js";
+import { moneyPanel } from "./money-view.js";
+import { agreePanel } from "./agree-view.js";
 import { live } from "../entries.js";
 
 function block(title, ...children) {
@@ -70,6 +73,7 @@ export function parentView(app) {
     { class: "parent" },
     tabs(ui, "parent", [
       { key: "term", label: "This term", content: parentTerm(student, { ui, onSave: app.saveTerm }) },
+      { key: "coming", label: "Coming up", content: block("Coming up", comingUpPanel(student, app)) },
       {
         key: "tasks",
         label: "Tasks",
@@ -86,6 +90,8 @@ export function parentView(app) {
         ),
       },
       { key: "plan", label: "Plan", content: roadmapSection(student, { ui, onSixthForm: app.setSixthForm }) },
+      { key: "money", label: "Money", content: block("Money planner", moneyPanel(student, app)) },
+      { key: "agree", label: "Do we agree?", content: block("Do we agree?", agreePanel(student, app, "parent")) },
       { key: "guide", label: "Guide", content: parentGuide(student, { ui }) },
       {
         key: "universities",

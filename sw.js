@@ -9,7 +9,7 @@
 // It stores only the app's own files. Family data lives in IndexedDB and
 // localStorage and is never touched here.
 
-const BUILD = "a53720a81da9887e";
+const BUILD = "263fd8d938e47fcf";
 const PREFIX = "pathway-hub-app-";
 const CACHE = PREFIX + BUILD;
 
@@ -23,6 +23,8 @@ const FILES = [
   "icons/icon-192.png",
   "icons/icon-512.png",
   "data/guardrails.js",
+  "data/agree.js",
+  "data/costs.js",
   "data/decisions.js",
   "data/guidance.js",
   "data/parent-guide.js",
@@ -32,8 +34,11 @@ const FILES = [
   "data/schools/index.js",
   "data/schools/other.js",
   "data/schools/tanglin.js",
+  "js/agree.js",
   "js/backup.js",
   "js/branch.js",
+  "js/calendar.js",
+  "js/coming-up.js",
   "js/db.js",
   "js/demo.js",
   "js/dom.js",
@@ -43,6 +48,7 @@ const FILES = [
   "js/main.js",
   "js/merge.js",
   "js/migrate.js",
+  "js/money.js",
   "js/pwa.js",
   "js/recorder.js",
   "js/reflection.js",
@@ -53,10 +59,13 @@ const FILES = [
   "js/strengths.js",
   "js/terms.js",
   "js/version.js",
+  "js/views/agree-view.js",
   "js/views/backup-view.js",
+  "js/views/coming-up-view.js",
   "js/views/composer-view.js",
   "js/views/guardrails-view.js",
   "js/views/guide-view.js",
+  "js/views/money-view.js",
   "js/views/parent-view.js",
   "js/views/prepare-view.js",
   "js/views/privacy-view.js",

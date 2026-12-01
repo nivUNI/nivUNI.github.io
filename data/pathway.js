@@ -10,6 +10,8 @@
 // branches     which derived branches show the row
 // cases        optional: PATHWAY_INFO cases A, B1, B2
 // region       optional: shown only when the student targets that region
+// action       optional: true lists a dated step or deadline in the parent's
+//              "Coming up" list. Rows in data/decisions.js are listed too.
 
 export const DATA_UPDATED = "2026-11-30";
 
@@ -20,6 +22,7 @@ const everyone = ["ns", "direct", "unset"];
 export const ROADMAP_ITEMS = [
   {
     id: "us-first-test",
+    action: true,
     branches: everyone,
     region: "US",
     when: { schoolYear: 12 },
@@ -49,6 +52,7 @@ export const ROADMAP_ITEMS = [
   },
   {
     id: "uk-early",
+    action: true,
     branches: everyone,
     region: "UK",
     when: { schoolYear: 13, months: [10] },
@@ -59,6 +63,7 @@ export const ROADMAP_ITEMS = [
   },
   {
     id: "uk-tests",
+    action: true,
     branches: everyone,
     region: "UK",
     when: { schoolYear: 13, months: [10, 1] },
@@ -69,6 +74,7 @@ export const ROADMAP_ITEMS = [
   },
   {
     id: "uk-main",
+    action: true,
     branches: everyone,
     region: "UK",
     when: { schoolYear: 13, months: [1] },
@@ -79,6 +85,7 @@ export const ROADMAP_ITEMS = [
   },
   {
     id: "us-rounds",
+    action: true,
     branches: everyone,
     region: "US",
     when: { schoolYear: 13, months: [11, 1] },
@@ -89,6 +96,7 @@ export const ROADMAP_ITEMS = [
   },
   {
     id: "sg-window",
+    action: true,
     branches: everyone,
     region: "SG",
     when: { schoolYear: 13, months: [10, 3] },

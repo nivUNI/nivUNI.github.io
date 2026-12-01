@@ -7,6 +7,8 @@
 //
 // region: "US" | "UK" | "SG" shows an entry only to families targeting it.
 // ns: true shows an entry only on the National Service branch.
+// step: "id" also lists a line in the parent's "Coming up" list (js/coming-up.js),
+// with months: [m] when it falls in a particular month of that school year.
 
 export const GUIDE_CHECKED = "2026-11-30";
 
@@ -25,7 +27,7 @@ export const GUIDE_YEARS = [
     ages: "Age 12–13",
     focus: "Explore",
     lines: [
-      line("You", "Confirm citizenship or PR status. Start a money plan. Read the school's option booklets."),
+      line("You", "Confirm citizenship or PR status. Start a money plan. Read the school's option booklets.", { step: "guide-y8-start" }),
       line("Your child", "Reads for pleasure most days, keeps maths solid and tries three or four new things."),
       line("Together", "Once a term ask: “What did you enjoy, and what do you want to stop?”"),
       line("Skip", "Admissions consultants, test preparation and paid research programmes."),
@@ -46,8 +48,8 @@ export const GUIDE_YEARS = [
     ages: "Age 14–15",
     focus: "The record starts",
     lines: [
-      line("You", "Get to know the university counsellor."),
-      line("You", "Ask CMPB about deferment for your school's Sixth Form.", { ns: true }),
+      line("You", "Get to know the university counsellor.", { step: "guide-y10-counsellor" }),
+      line("You", "Ask CMPB about deferment for your school's Sixth Form.", { ns: true, step: "guide-y10-cmpb" }),
       line("Your child", "Goes deeper in one or two things and takes real responsibility in one."),
       line("Why now", "US applications list honours from this year (grade 9) and ask about high-school activities.", { region: "US" }),
     ],
@@ -59,7 +61,7 @@ export const GUIDE_YEARS = [
     lines: [
       line("You", "Choose A Levels or IB. Check entry requirements for likely courses and which tests each university wants."),
       line("Your child", "(I)GCSE exams first. In the summer, one solid block of time on their own interest."),
-      line("Together", "Draft a wide university list, by subject rather than rank."),
+      line("Together", "Draft a wide university list, by subject rather than rank.", { step: "guide-y11-list" }),
     ],
   },
   {
@@ -68,10 +70,10 @@ export const GUIDE_YEARS = [
     focus: "Depth and evidence",
     lines: [
       line("You", "Register for National Service at 16½ and apply for deferment for Sixth Form.", { ns: true }),
-      line("You", "Work out the cost of each option. Visit if you can."),
+      line("You", "Work out the cost of each option. Visit if you can.", { step: "guide-y12-cost" }),
       line("Your child", "Sits the SAT or ACT for the first time.", { region: "US" }),
       line("Your child", "Reads and works beyond the syllabus, and gets to know two teachers well."),
-      line("Together", "Shortlist by June, with safer choices in every country."),
+      line("Together", "Shortlist by June, with safer choices in every country.", { step: "guide-y12-shortlist", months: [6] }),
     ],
   },
   {
@@ -91,7 +93,8 @@ export const GUIDE_YEARS = [
   },
 ];
 
-const source = (label, url, checked = false) => ({ label, url, checked });
+// date: when a checked source was opened, if not GUIDE_CHECKED.
+const source = (label, url, checked = false, date = null) => ({ label, url, checked, date });
 
 const MIT_LETTERS = source("MIT", "https://mitadmissions.org/apply/firstyear/letters-of-recommendation/", true);
 const MCC = source(
@@ -200,4 +203,65 @@ export const GUIDE_MONEY = {
     { region: "US", title: "US financial aid", detail: "A few colleges, reportedly including MIT, Harvard, Yale, Princeton and Amherst, ignore ability to pay for international applicants. Many others consider it.", source: source("Summary list", "https://orieladmissions.com/need-blind-need-aware-international-students/") },
     { region: "SG", title: "Singapore Tuition Grant", detail: "Fees depend on citizenship or PR status. PRs and foreigners who take the grant owe a 3-year work bond.", source: source("NUS", "https://www.nus.edu.sg/oam") },
   ],
+};
+
+const DEC1 = "2026-12-01";
+
+export const GUIDE_AI = {
+  intro: "Universities accept AI as a helper, not as the writer. Teach your child to use it to question and explain, never to write what they hand in.",
+  items: [
+    {
+      region: "UK",
+      title: "UCAS personal statement",
+      detail: "Copying AI text “could be considered cheating”. Using it to “inspire, clarify and articulate your own ideas” is fine.",
+      source: source("UCAS guide to AI", "https://www.ucas.com/applying/applying-university/writing-your-personal-statement/guide-using-ai-and-chatgpt-your-personal-statement", true, DEC1),
+    },
+    {
+      region: "US",
+      title: "US applications",
+      detail: "The Common App counts submitting AI-written content as fraud. Yale says checking grammar or asking for general advice is fine; AI-written answers can lead to an offer being withdrawn.",
+      source: source("Yale AI policy", "https://admissions.yale.edu/ai-policy", true, DEC1),
+    },
+    {
+      title: "Few universities allow it",
+      detail: "In a 2025 survey of 200+ admissions officers, only 2% of colleges explicitly allowed AI to write essays, and half of officers viewed it unfavourably.",
+      source: source("Kaplan survey, reported", "https://universitybusiness.com/do-your-college-applicants-know-if-they-can-use-ai"),
+    },
+    {
+      title: "What helps now",
+      lines: [
+        "Ask your child to say which tools they used. The reflection form in this app already asks.",
+        "Keep drafts and notes, so the work can be shown to be theirs.",
+        "Follow the school's own honesty rules, which usually cover AI.",
+      ],
+    },
+  ],
+};
+
+// Questions to take to the school's university counsellor. Drafted by Claude.
+export const GUIDE_COUNSELLOR = {
+  intro: "Counselling is free at most international schools but little used. These questions are a start; take the ones that fit.",
+  years: [
+    { year: 8, questions: ["Which subject choices keep the most university courses open?", "When are options chosen, and who helps us?"] },
+    { year: 9, questions: ["Which (I)GCSE mix suits a child who is unsure what to study?", "Is there anything we should do before options are final?"] },
+    { year: 10, questions: ["When do we first meet you, and how often after that?", "How do you support applications to more than one country?", "What do you think about outside tutors or agents, and must we tell you about them?"] },
+    { year: 10, ns: true, questions: ["How does the school handle National Service deferment for Sixth Form?"] },
+    { year: 11, questions: ["Which subjects and grades do the courses we are looking at need?", "IB or A Levels for these courses?", "Which admissions tests should we plan for?"] },
+    { year: 12, questions: ["What are the school's own deadlines?", "How are predicted grades set?", "Who writes the references, and what helps them?"] },
+    { year: 12, ns: true, questions: ["Should my child apply in Year 13 and defer, or apply during National Service?"] },
+    { year: 13, questions: ["What do you need from us, and by when?", "How many applications can my child make?"] },
+  ],
+};
+
+// For the parent. Drafted by Claude; the figure is from the parent surveys.
+export const GUIDE_YOU = {
+  intro: "Most families find this stressful. In one 2026 survey, 73% of applicants and parents reported high stress, and cost was the top worry.",
+  lines: [
+    "In Year 8 almost nothing is urgent. Reading, maths, sleep and trying things matter most.",
+    "Keep dates in the Coming up list, not in your head.",
+    "Agree who does what. The choices and the writing belong to your child; time, money and the calendar belong to you.",
+    "When you disagree with a choice, first ask what your child knows that you don't.",
+    "Talk to other parents and the school counsellor. Paid advisers are optional.",
+  ],
+  source: source("Princeton Review 2026, self-selected", "https://www.princetonreview.com/press/college-hopes-worries-press-release-2026"),
 };

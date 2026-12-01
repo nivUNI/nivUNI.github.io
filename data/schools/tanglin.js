@@ -1,4 +1,5 @@
 // Tanglin Trust School, Singapore. Facts mirror PATHWAY_INFO.md.
+// Item fields are described at the top of data/pathway.js.
 
 const checked = { status: "verified", lastVerified: "2026-11-30" };
 const toCheck = { status: "unverified", lastVerified: null };
@@ -50,6 +51,7 @@ export default {
     },
     {
       id: "tts-sat-timing",
+      action: true,
       branches,
       region: "US",
       when: { schoolYear: 12, months: [12, 3] },
@@ -60,6 +62,7 @@ export default {
     },
     {
       id: "tts-statement-draft",
+      action: true,
       branches,
       region: "UK",
       when: { schoolYear: 12, months: [6] },
@@ -70,6 +73,7 @@ export default {
     },
     {
       id: "tts-recommenders",
+      action: true,
       branches,
       region: "US",
       when: { schoolYear: 12, months: [6] },
@@ -80,6 +84,7 @@ export default {
     },
     {
       id: "tts-uk-early-internal",
+      action: true,
       branches,
       region: "UK",
       when: { schoolYear: 13, months: [9] },
