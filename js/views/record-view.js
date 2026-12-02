@@ -16,7 +16,7 @@ import { currentTerm, dayText, themeFor } from "../terms.js";
 import { themePicker } from "./term-view.js";
 import { exampleCard } from "./example-view.js";
 import { recentActivity, waitingCount } from "../activity.js";
-import { logoFor } from "../logos.js";
+import { badge } from "./university-view.js";
 import { THEME_EXAMPLES_SOURCED } from "../../data/examples.js";
 
 const THEME_HAS_EXAMPLE = (key) => Boolean(THEME_EXAMPLES_SOURCED[key]);
@@ -450,21 +450,38 @@ function partCard(part, thisTerm, student, app, { forParent }) {
         h("span", { class: "part-state", "data-count": String(count) }, state)),
       ring),
     h("p", { class: "part-fills" }, forParent ? part.fills : (part.fillsChild ?? part.fills)),
-    count > 0 && h("ul", { class: "plain-list evidence-list" },
-      part.evidence.slice(0, 5).map((e) => h("li", {}, h("span", { class: "mono" }, `${dateText(e.date)} · `), e.text))),
+    partEvidence(part, { limit: 5, dated: true }),
     fresh !== null && h("span", { class: `part-term${fresh ? " has-new" : ""}`, "data-this-term": String(fresh) },
       fresh ? `+${fresh} this term` : "Nothing new this term"),
-    h("details", { class: "part-why" }, h("summary", {}, "Why this matters"), h("p", { class: "hint why" }, part.why)),
+    h("details", { class: "part-why" }, h("summary", {}, "Why this matters"), h("p", { class: "hint why" }, part.why),
+      h("div", { class: "part-sources" }, ...partSources(part))),
   );
 }
 
-// A university's logo if this computer has it (logos are never published),
-// else a short letter badge, as on the Universities tab.
-function uniMark(q) {
-  const logo = logoFor(q.uni);
-  return logo
-    ? h("span", { class: "uni-logo", "aria-hidden": "true" }, h("img", { src: logo, alt: "" }))
-    : h("span", { class: "uni-badge", "aria-hidden": "true" }, q.uni.slice(0, 3).toUpperCase());
+// The evidence list for one part. One function for both views; only the length
+// and whether each line starts with its date differ.
+function partEvidence(part, { limit, dated = false }) {
+  if (!part.evidence.length) return null;
+  return h("ul", { class: "plain-list evidence-list" },
+    part.evidence.slice(0, limit).map((e) => h("li", {}, dated && h("span", { class: "mono" }, `${dateText(e.date)} · `), e.text)));
+}
+
+// The real examples and word-for-word university quotes for one part. Shared by
+// the student's detail panel and the parent's card, so both show the same lines.
+function partSources(part, { whyFallback = false } = {}) {
+  const examples = part.examples?.length > 0 && h("div", { class: "part-examples" },
+        h("h4", { class: "subhead" }, "Real examples of what counts"),
+        h("ul", { class: "plain-list" }, part.examples.map((e) => h("li", {},
+          e.summary ? `${e.text} ` : `“${e.text}” `,
+          h("a", { href: e.url, target: "_blank", rel: "noopener", "aria-label": `${e.who}: open the page (new tab)` }, `${e.who} ↗`)))));
+  const said = part.said?.length
+    ? h("div", { class: "part-said" },
+          h("h4", { class: "subhead" }, "What universities say"),
+          part.said.map((q) => h("figure", { class: "said" },
+            h("blockquote", {}, `“${q.quote}”`),
+            h("figcaption", {}, badge({ id: q.uni, letters: q.uni.slice(0, 3).toUpperCase() }), h("span", {}, `${q.who} · `), h("a", { href: q.url, target: "_blank", rel: "noopener", "aria-label": `${q.who}: open the page (new tab)` }, `${new URL(q.url).hostname.replace(/^www3?\./, "")} ↗`)))))
+    : whyFallback && h("details", { class: "part-why" }, h("summary", {}, "Why universities care"), h("p", { class: "hint why" }, part.why));
+  return [examples, said];
 }
 
 // The six parts as cards, for either view.
@@ -517,21 +534,8 @@ function partTiles(parts, thisTerm, app) {
     fresh > 0 && h("span", { class: "tile-new" }, `+${fresh}`));
     const panel = h("div", { class: `part-detail part-${part.key}`, id: panelId, "data-part": part.key, hidden: true },
       h("p", { class: "part-fills" }, part.fillsChild ?? part.fills),
-      count > 0
-        ? h("ul", { class: "plain-list evidence-list" }, part.evidence.slice(0, 3).map((e) => h("li", {}, e.text)))
-        : h("p", { class: "part-first-step" }, part.firstStep ?? "Nothing here yet."),
-      part.examples?.length > 0 && h("div", { class: "part-examples" },
-        h("h4", { class: "subhead" }, "Real examples of what counts"),
-        h("ul", { class: "plain-list" }, part.examples.map((e) => h("li", {},
-          e.summary ? `${e.text} ` : `“${e.text}” `,
-          h("a", { href: e.url, target: "_blank", rel: "noopener", "aria-label": `${e.who}: open the page (new tab)` }, `${e.who} ↗`))))),
-      part.said?.length
-        ? h("div", { class: "part-said" },
-          h("h4", { class: "subhead" }, "What universities say"),
-          part.said.map((q) => h("figure", { class: "said" },
-            h("blockquote", {}, `“${q.quote}”`),
-            h("figcaption", {}, uniMark(q), h("span", {}, `${q.who} · `), h("a", { href: q.url, target: "_blank", rel: "noopener", "aria-label": `${q.who}: open the page (new tab)` }, `${new URL(q.url).hostname.replace(/^www3?\./, "")} ↗`)))))
-        : h("details", { class: "part-why" }, h("summary", {}, "Why universities care"), h("p", { class: "hint why" }, part.why)));
+      partEvidence(part, { limit: 3 }) ?? h("p", { class: "part-first-step" }, part.firstStep ?? "Nothing here yet."),
+      ...partSources(part, { whyFallback: true }));
     tile.addEventListener("click", () => select(tile.getAttribute("aria-expanded") === "true" ? null : part));
     tiles.push(tile);
     panels.push(panel);

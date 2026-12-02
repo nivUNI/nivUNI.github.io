@@ -716,3 +716,6 @@ button.film-row { cursor: pointer; touch-action: manipulation; }
 .part-examples .subhead { margin: 0; font-size: 0.875rem; color: var(--ink-soft); }
 .part-examples ul { display: grid; gap: 0.5rem; font-size: 0.9375rem; line-height: 1.4; }
 .part-examples a { color: var(--accent); font-weight: 600; white-space: nowrap; }
+.part-sources { display: grid; gap: 0.75rem; padding-bottom: 0.5rem; }
+.part-sources:empty { display: none; }
+.part-card .part-said { grid-template-columns: 1fr; }

@@ -48,11 +48,12 @@ function monogram(name) {
 }
 
 // The university's name is always written beside this, so the image is decorative.
-function badge(u) {
+// Also used by the six parts (record-view.js); `letters` overrides the monogram.
+export function badge(u) {
   const logo = logoFor(u.id);
   return logo
     ? h("span", { class: "uni-logo", "aria-hidden": "true" }, h("img", { src: logo, alt: "" }))
-    : h("span", { class: "uni-badge", "aria-hidden": "true" }, monogram(u.name));
+    : h("span", { class: "uni-badge", "aria-hidden": "true" }, u.letters ?? monogram(u.name));
 }
 
 function part(title, items, family) {
