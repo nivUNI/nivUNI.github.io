@@ -161,6 +161,7 @@ export const PROFILE_PARTS = [
     key: "teacher",
     icon: "🧑‍🏫",
     label: "An adult who knows the work",
+    short: "Adult",
     fills: "A teacher first, or a coach or mentor, has seen the work and said what they saw. Never family.",
     fillsChild: "A teacher, coach or mentor who has seen your work and told you what they think.",
     why: "Yale and MIT ask for letters from teachers who know the applicant. NTU asks for appraisals from someone who is not family.",

@@ -15,7 +15,7 @@ const demo = new URLSearchParams(location.search).get("demo") === "1";
 const root = document.getElementById("app");
 const messages = document.getElementById("messages");
 // The browser's own bars match each theme's page colour in styles.css.
-const THEME_COLOURS = { parent: "#ffffff", student: "#0e1030" };
+const THEME_COLOURS = { parent: "#ffffff", student: "#0e0e10" };
 
 function notify(kind, text) {
   messages.replaceChildren(banner(kind, text));
@@ -204,12 +204,15 @@ async function start() {
         },
         label,
       );
-    // The parent sees the NivUNI logo; the student sees the N mark and a hello.
+    // The parent sees the NivUNI logo. The student sees the N mark with the
+    // name under it, then a hello.
     const title =
       mode === "student"
-        ? [h("img", { class: "logo-mark", src: "icons/logo-mark.png", alt: "", width: "44", height: "40" }),
-            student ? `Hi, ${student.nickname}` : "Hi"]
+        ? student ? `Hi, ${student.nickname}` : "Hi"
         : h("img", { class: "logo", src: "icons/logo.png", alt: "NivUNI", width: "143", height: "40" });
+    const brand = mode === "student" && h("div", { class: "brand" },
+      h("img", { class: "logo-mark", src: "icons/logo-mark.png", alt: "", width: "44", height: "40" }),
+      h("span", { class: "brand-name" }, "Niv", h("span", {}, "UNI")));
     const students = store.students();
 
     const cohort =
@@ -253,7 +256,7 @@ async function start() {
       h(
         "div",
         { class: "app-bar" },
-        h("h1", { class: "display" }, title),
+        h("div", { class: "app-title" }, brand, h("h1", { class: "display" }, title)),
         cohort,
         h("div", { class: "toggle-group mode", role: "group", "aria-label": "View" },
           modeButton("parent", "Parent"),

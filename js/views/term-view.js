@@ -2,7 +2,7 @@
 
 import { field, flap, h, select } from "../dom.js";
 import {
-  CAVEAT, CHILD_QUESTIONS, CONTACT_NOTE, GOOD_SIGNS, MILESTONES, PARENT_QUESTIONS, REVIEW_NOTE,
+  CAVEAT, CHILD_QUESTIONS, GOOD_SIGNS, MILESTONES, PARENT_QUESTIONS, REVIEW_NOTE,
   STRENGTHS, THEMES, WHEN_STUCK, WHEN_TO_STOP,
 } from "../../data/guidance.js";
 import { chooseStrength, currentStrength, guideFor, guideWeek } from "../strengths.js";
@@ -136,78 +136,18 @@ function themeCards(selected, onChoose) {
   return { choose: () => choose(selected), nodes: [h("div", { class: "theme-grid" }, cards), idea] };
 }
 
-export function parentPlanForm(student, { ui, onSave, now = new Date() }) {
-  const term = currentTerm(student);
-  const draft = term ?? planTerm(student, { theme: THEMES[0].key, experiments: [] }, now).at(-1);
-  let chosen = term?.theme ?? null;
-  const inputs = [0, 1].map((i) => h("input", {
-    id: `term-experiment-${i}`, class: "control", maxlength: "200", value: draft.experiments[i] ?? "",
-  }));
-  const hours = h("input", {
-    id: "term-hours", class: "control", type: "number", min: "0.5", max: "20", step: "0.5",
-    value: String(draft.weeklyMinutes / 60),
-  });
-  const end = h("input", { id: "term-end", class: "control", type: "date", value: draft.endDate.slice(0, 10) });
-  const problem = h("p", { class: "banner banner-error", role: "alert", hidden: "" });
-  const details = h(
-    "div",
-    { class: "stack" },
-    field("First experiment", inputs[0]),
-    flap(ui.open, "term-details", "Second experiment, time and end date",
-      field("Second experiment (optional)", inputs[1]),
-      h("div", { class: "form-grid" }, field("Hours a week", hours), field("End date", end))),
-    h("p", { class: "hint" }, CONTACT_NOTE),
-    problem,
-    h("div", { class: "actions" }, h("button", { type: "submit", class: "btn btn-primary" }, "Save term plan")),
-  );
-  const picker = themeCards(chosen, (key) => {
-    chosen = key;
-    details.hidden = !key;
-  });
-  picker.choose();
-  const refuse = (text) => {
-    problem.textContent = text;
-    problem.hidden = false;
-  };
-  return h(
-    "form",
-    {
-      class: "form",
-      novalidate: "",
-      onsubmit: (event) => {
-        event.preventDefault();
-        if (!chosen) return undefined;
-        const minutes = Math.round(Number(hours.value) * 60);
-        if (!(minutes >= 30 && minutes <= 1200)) return refuse("Enter between 0.5 and 20 hours a week.");
-        if (!end.value) return refuse("Enter an end date.");
-        if (end.value < draft.date.slice(0, 10)) return refuse("The end date is before the term starts.");
-        return onSave({
-          terms: planTerm(student, {
-            theme: chosen,
-            experiments: inputs.map((i) => i.value),
-            weeklyMinutes: minutes,
-            endDate: `${end.value}T00:00:00.000Z`,
-          }),
-        });
-      },
-    },
-    picker.nodes,
-    details,
-  );
-}
-
-// The theme is chosen in one place only, the Child tab. Home shows one line
-// about it, with a way there.
+// The student picks the theme (in their own view); the parent sees it here as
+// one line, with a way to the Child tab.
 function themeLine(student, term, app) {
   const theme = term && themeFor(term.theme);
   return h("section", { class: "card theme-line", "aria-label": "This term's theme" },
     h("p", {}, term
       ? [h("span", { "aria-hidden": "true" }, `${theme.icon} `), h("strong", {}, theme.label),
         term.experiments[0] ? ` · ${term.experiments[0]}` : ""]
-      : `No theme picked yet. Choose one with ${student.nickname} in Child.`),
+      : `No theme yet. ${student.nickname} picks one in their own view.`),
     app && h("button", {
       type: "button", class: "btn", onclick: () => app.openParent("record"),
-    }, term ? "See it in Child" : "Pick a theme"));
+    }, "See it in Child"));
 }
 
 export function parentTerm(student, { ui, onSave, app, now = new Date() }) {
@@ -229,11 +169,11 @@ export function parentTerm(student, { ui, onSave, app, now = new Date() }) {
 }
 
 // The child picks a theme from cards and says what they will try.
-function themePicker(student, onSave) {
+export function themePicker(student, onSave, prefix = "child") {
   const term = currentTerm(student);
   let chosen = term?.theme ?? null;
   const trying = h("input", {
-    id: "child-experiment", class: "control", maxlength: "200", value: term?.experiments[0] ?? "",
+    id: `${prefix}-experiment`, class: "control", maxlength: "200", value: term?.experiments[0] ?? "",
   });
   const problem = h("p", { class: "banner banner-error", role: "alert", hidden: "" });
   const details = h(
