@@ -529,14 +529,10 @@ textarea.control { resize: vertical; }
 /* The six parts: an icon tile, a ring that fills, a colour per part (from the
    logo palette), and the university reason folded away. */
 .part-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: 0.875rem; align-items: start; }
-.part-depth { --part: #5a2bcc; --part-soft: #f1ecfc; }
-.part-beyond { --part: #3a5fe0; --part-soft: #eaf0ff; }
-.part-impact { --part: #4d7a00; --part-soft: #f0f9d4; }
-.part-proof { --part: #a34a07; --part-soft: #fdf0d5; }
-.part-voice { --part: #7a3fe0; --part-soft: #f3ecff; }
-.part-teacher { --part: #061b5b; --part-soft: #e8ebf6; }
-.part-card { display: grid; gap: 0.625rem; align-content: start; padding: 1rem; border-radius: var(--card-radius); background: var(--surface); border: 1px solid var(--rule); border-top: 5px solid var(--part); box-shadow: var(--shadow); }
-.part-card.is-empty { background: linear-gradient(180deg, var(--part-soft), var(--surface) 70%); }
+/* One accent for every part (the theme accent); the icon and name tell them
+   apart, not six colours. */
+[class*="part-"] { --part: var(--accent); --part-soft: var(--accent-soft); }
+.part-card { display: grid; gap: 0.625rem; align-content: start; padding: 1rem; border-radius: var(--card-radius); background: var(--surface); border: 1px solid var(--rule); box-shadow: var(--shadow); }
 .part-head { display: flex; align-items: center; gap: 0.75rem; }
 .part-icon { display: grid; place-items: center; width: 3rem; height: 3rem; flex: none; border-radius: 0.875rem; background: var(--part-soft, var(--accent-soft)); font-size: 1.6rem; line-height: 1; }
 .part-title { display: grid; gap: 0.125rem; flex: 1; min-width: 0; }
@@ -555,10 +551,10 @@ textarea.control { resize: vertical; }
    are told apart by their icon and name, not by colour. */
 :root[data-theme="student"] [class*="part-"] { --part: var(--accent); --part-soft: var(--surface); }
 :root[data-theme="student"] .part-tile { background: var(--surface); border-color: var(--rule); }
-:root[data-theme="student"] .part-tile[open] { border-color: var(--rule-strong); }
+:root[data-theme="student"] .part-tile[open] { border-color: var(--rule); }
 :root[data-theme="student"] .level-dots > span { border-color: var(--rule-strong); }
 :root[data-theme="student"] .level-dots > span.on { border-color: var(--accent); background: var(--accent); }
-:root[data-theme="student"] .part-tile .part-icon { background: var(--surface-2); }
+:root[data-theme="student"] .part-tile .part-icon { background: transparent; }
 .projects-empty { display: grid; gap: 0.625rem; justify-items: start; padding: 1.25rem; border: 2px dashed var(--accent); border-radius: var(--card-radius); background: var(--accent-soft); }
 .theme-strip { display: flex; flex-wrap: wrap; gap: 0.375rem; font-size: 1.5rem; }
 .theme-strip span { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 0.75rem; background: var(--surface); box-shadow: var(--shadow); }
