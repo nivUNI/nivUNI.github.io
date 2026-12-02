@@ -18,7 +18,7 @@ export const rungIndex = (key) => RUNG_KEYS.indexOf(key);
 
 // ---- Projects ----
 
-export function createProject({ name, theme, subject }, now = nowIso()) {
+export function createProject({ name, theme, subject, pack = null, starter = null }, now = nowIso()) {
   return {
     id: newId("proj"),
     date: now,
@@ -26,6 +26,8 @@ export function createProject({ name, theme, subject }, now = nowIso()) {
     theme,
     subject: String(subject ?? "").trim().slice(0, 200),
     status: "going",
+    pack: pack || null,
+    starter: starter || null,
     updatedAt: now,
     deletedAt: null,
   };

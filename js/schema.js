@@ -1,4 +1,4 @@
-// Schema version 4: constructors and strict validation.
+// Schema version 6: constructors and strict validation.
 // Every record is rebuilt from known fields only, so unknown data (including
 // anything resembling an API key) never enters storage or an export.
 
@@ -19,11 +19,16 @@ export const REFLECTION_SOURCES = [
 ];
 export const SCORE_KEYS = ["reasoning", "transparency", "counterArgs", "iteration"];
 export const ALLOCATION_KEYS = ["stem", "humanities", "inquiry", "viva", "rest"];
-export const COLLECTIONS = ["effort", "wellbeingChecks", "tasks", "reflections", "vivaReviews", "strengths", "terms", "doneSteps", "agreeAnswers", "projects", "profileEvents", "skippedNudges"];
+export const COLLECTIONS = ["effort", "wellbeingChecks", "tasks", "reflections", "vivaReviews", "strengths", "terms", "doneSteps", "agreeAnswers", "projects", "profileEvents", "skippedNudges", "interests"];
 export const STARTER_KEYS = {
   parent: ["unprompted", "strength", "worry", "success"],
   child: ["absorbed", "better", "wantToTry"],
 };
+// The five parent tap questions (docs/SPEC_DISCOVERY.md). "avoids" is for the
+// parent only and is never shown to the student.
+export const INTEREST_QUESTIONS = ["longTime", "makes", "helpWith", "avoids", "wantToTry"];
+export const INTEREST_WHO = ["parent", "student"];
+const TAG_PATTERN = /^[a-z0-9][a-z0-9:_-]{0,59}$/;
 export const STRENGTH_KEYS = ["focus", "making", "curiosity", "persistence", "own"];
 export const STRENGTH_STATUSES = ["guess", "kept", "changed", "dropped"];
 export const THEME_KEYS = ["sustainability", "helping", "science", "art", "business", "own"];
@@ -93,6 +98,7 @@ export function createStudent(fields = {}) {
     projects: [],
     profileEvents: [],
     skippedNudges: [],
+    interests: [],
     starter: createStarter(),
     createdAt: now,
     updatedAt: now,
@@ -209,6 +215,23 @@ const ENTRY_BUILDERS = {
       theme: r.oneOf("theme", THEME_KEYS),
       subject: r.shortText("subject"),
       status: r.oneOf("status", PROJECT_STATUSES),
+      // The pack (medium) and starter this project was made from, if any: ids
+      // from app/data/packs.js. A pack is a medium; the theme is the topic.
+      pack: r.optionalId("pack"),
+      starter: r.optionalId("starter"),
+    };
+  },
+  // One tag from an answer to a parent tap question. A tag with no evidence is a
+  // hypothesis the child can correct. date is when it was said; who said it.
+  interests(r, source, path, errors) {
+    const tag = r.shortText("tag");
+    if (!TAG_PATTERN.test(tag)) errors.push(`${path}.tag must be a lower-case tag such as film or format:funny.`);
+    return {
+      id: r.id("id"),
+      date: r.iso("date"),
+      tag,
+      question: r.oneOf("question", INTEREST_QUESTIONS),
+      who: r.oneOf("who", INTEREST_WHO),
     };
   },
   // Evidence for the profile: a rung reached, work beyond the syllabus, outside

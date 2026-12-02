@@ -247,8 +247,26 @@ function migrateV4(data, report) {
   return { ...data, schemaVersion: 5 };
 }
 
+// Version 6 adds interest tags from the parent's tap questions, which begin
+// empty, and an optional pack and starter on each project, which begin unset.
+function migrateV5(data, report) {
+  report.changes.push("Upgraded from version 5 to version 6. Interest tags and project packs are new.");
+  const students = Array.isArray(data.students)
+    ? data.students.map((s) => (isObject(s)
+      ? {
+        ...s,
+        interests: Array.isArray(s.interests) ? s.interests : [],
+        projects: Array.isArray(s.projects)
+          ? s.projects.map((p) => (isObject(p) ? { pack: null, starter: null, ...p } : p))
+          : s.projects,
+      }
+      : s))
+    : data.students;
+  return { ...data, students, schemaVersion: 6 };
+}
+
 // Keyed by the version each step upgrades FROM.
-const MIGRATIONS = { 1: migrateV1, 2: migrateV2, 3: migrateV3, 4: migrateV4 };
+const MIGRATIONS = { 1: migrateV1, 2: migrateV2, 3: migrateV3, 4: migrateV4, 5: migrateV5 };
 
 export function migrateToCurrent(data) {
   let version = detectVersion(data);
