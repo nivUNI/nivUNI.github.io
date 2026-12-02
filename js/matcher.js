@@ -85,7 +85,31 @@ export function shareCircle(shareTags = []) {
 }
 
 const RUNG_ORDER = { full: 0, light: 1 };
-const SHARE_WORDS = /\b(show|ask|let|play|perform|compare)\b/i;
+
+// Rungs 3 to 5 reach outside the family by nature (a clip for someone outside it, a
+// screening, teaching another child), so the parent's limit applies to every step in them.
+export const SHARING_RUNGS = ["use", "prove", "last"];
+export const NOBODY = CIRCLES[0][1];
+
+// Who a step says to show the work to, and whether it is held back. One rule for every step:
+// - not a sharing step: no audience.
+// - "nobody yet": held. The child keeps it to themselves until the parent says.
+// - a limited circle (family, a friend): an early step names the circle; a step in rungs 3 to
+//   5 is held, because it needs people beyond it.
+// - "avoids showing work" narrows further, and the narrower of the two always wins: the
+//   trusted person is chosen from inside the circle.
+// - a class or club, online, or no answer: no limit from the parent.
+export function audienceFor(step, { avoidTags = [], shareTags = [] } = {}) {
+  const outward = SHARING_RUNGS.includes(step.rung);
+  if (step.shares !== true && !outward) return { audience: null, held: false };
+  const circle = shareCircle(shareTags);
+  const shy = avoidTags.includes("avoid:showing")
+    ? (step.rung === "try" ? "one trusted person" : "one or two people they trust")
+    : null;
+  if (circle === NOBODY) return { audience: NOBODY, held: true };
+  if (circle) return { audience: shy ? `${shy} (${circle} only)` : circle, held: outward };
+  return { audience: shy, held: false };
+}
 
 // The starter's milestones with a pace and an audience. Nothing is removed.
 // - "avoids showing work": steps that put work in front of people start with one
@@ -94,8 +118,6 @@ const SHARE_WORDS = /\b(show|ask|let|play|perform|compare)\b/i;
 // - "who they will show" (parent-only): steps that show work stay inside the
 //   widest circle the parent named. Nothing goes outside the family without them.
 export function shapeMilestones(pack, starter, avoidTags = [], shareTags = []) {
-  const circle = shareCircle(shareTags);
-  const showsAvoided = avoidTags.includes("avoid:showing");
   const longAvoided = avoidTags.includes("avoid:long");
   const rungWeeks = (rung) => {
     const arc = pack.arc?.find((a) => a.rung === rung);
@@ -105,12 +127,7 @@ export function shapeMilestones(pack, starter, avoidTags = [], shareTags = []) {
     const sameRung = starter.milestones.filter((x) => x.rung === m.rung).length;
     let weeks = Math.max(1, Math.ceil(rungWeeks(m.rung) / sameRung));
     if (longAvoided) weeks = Math.min(weeks, 1);
-    let audience = null;
-    if (SHARE_WORDS.test(m.text)) {
-      if (showsAvoided) audience = m.rung === "try" ? "one trusted person" : "one or two people they trust";
-      else audience = circle;
-    }
-    return { ...m, weeks, audience };
+    return { ...m, weeks, ...audienceFor(m, { avoidTags, shareTags }) };
   });
 }
 

@@ -7,7 +7,7 @@ import { h, icon } from "../dom.js";
 import { activeProject } from "../profile.js";
 import { STATUS_CHOICES } from "../../data/packs.js";
 import {
-  beginReflection, chooseStarter, filmProject, filmQuiet, finishSmallBit, hasParentAnswers, journey, saveStatus,
+  audienceLine, beginReflection, chooseStarter, filmProject, filmQuiet, finishSmallBit, hasParentAnswers, journey, saveStatus,
   saveStuck, startProject, STUCK_CHIPS, suggestion, tickMilestone,
 } from "../film.js";
 import { live } from "../entries.js";
@@ -131,7 +131,7 @@ function progressCard(student, app, found) {
     body = [
       h("p", { class: "film-pitch" }, m.text),
       now.smaller && smallBit(student, app, now.smaller),
-      m.audience && h("p", { class: "hint" }, `Show it to ${m.audience}.`),
+      audienceLine(m) && h("p", { class: "hint" }, audienceLine(m)),
       h("button", {
         type: "button", class: "btn btn-primary film-start", "data-milestone": m.id,
         onclick: () => commit(app, m.kind === "tick"
@@ -210,7 +210,7 @@ function milestoneRow(m) {
     mark,
     h("span", { class: "film-row-text" },
       h("span", { class: "film-row-title" }, m.text),
-      m.audience && h("span", { class: "hint" }, `Show it to ${m.audience}.`),
+      audienceLine(m) && h("span", { class: "hint" }, audienceLine(m)),
       m.state === "done" ? null : h("span", { class: "hint" },
         m.weeks <= 1 ? "About a week or less" : `About ${m.weeks} weeks`)));
 }

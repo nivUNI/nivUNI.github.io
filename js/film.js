@@ -12,7 +12,7 @@ import packData, { QUIET_WEEKS, STUCK_STEPS } from "../data/packs.js";
 import { RUNGS } from "../data/profile.js";
 import { createTask, live, upsertEntry } from "./entries.js";
 import { setAnswer } from "./interests.js";
-import { matchPacks, shapeMilestones } from "./matcher.js";
+import { audienceFor, matchPacks, NOBODY, shapeMilestones } from "./matcher.js";
 import { activeProject, createProject, lastActive, pendingClaim, rungsReached } from "./profile.js";
 import { RUNG_KEYS } from "./schema.js";
 import { currentTerm } from "./terms.js";
@@ -112,8 +112,17 @@ function milestonesOf(pack, starter, rung, avoidTags, shareTags) {
   const arc = pack.arc.find((a) => a.rung === rung);
   const weeks = arc ? arc.weeks[1] - arc.weeks[0] + 1 : 2;
   return (arc?.steps ?? []).map((text, i) => ({
-    id: `${pack.id}-arc-${rung}-${i + 1}`, rung, text, weeks: Math.max(1, Math.ceil(weeks / arc.steps.length)), audience: null,
+    id: `${pack.id}-arc-${rung}-${i + 1}`, rung, text, weeks: Math.max(1, Math.ceil(weeks / arc.steps.length)),
+    ...audienceFor({ rung, text }, { avoidTags, shareTags }),
   }));
+}
+
+// The one line a step says about who sees the work, or null. Held steps say so.
+export function audienceLine(step) {
+  if (!step.audience) return null;
+  if (step.held && step.audience === NOBODY) return "On hold: keep this to yourself for now. Your parent says when.";
+  if (step.held) return `On hold: for now you can show it to ${step.audience}. Your parent says when to go wider.`;
+  return `Show it to ${step.audience}.`;
 }
 
 const avoidTagsOf = (student) => live(student.interests).filter((i) => i.question === "avoids").map((i) => i.tag);

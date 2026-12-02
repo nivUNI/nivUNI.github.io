@@ -21,8 +21,29 @@
 // - Light and fallback packs hold no cards and no claims.
 // - Nothing names a child, a school or a gender. Shared text says "they".
 
+// Steps that put the child's work in front of other people. The parent's "who are
+// they happy to show" answer limits who these steps say to show it to, and so does
+// "avoids showing work". Steps in rungs 3 to 5 reach outside the family by nature, so
+// they follow the same limit without being listed. Edit this list with the steps above.
+export const SHARING_STEPS = new Set([
+  "Show one person", "Ask three people which they remembered and why", "Ask someone to follow it",
+  "Ask the subject and one viewer what they would change", "Show two viewers", "Ask which felt better and why",
+  "Show it to three people", "Ask what they read first and what they missed",
+  "Ask the person who uses it what feels different", "Show it for five seconds, then ask people to draw it from memory",
+  "Let them try it", "Explain the fault to someone else",
+  "Ask two people to read it", "Ask where they got bored or confused", "Ask someone to explain it back",
+  "Have two people read it aloud",
+  "Play it for one person", "Ask a listener which was better and why", "Play it for three people",
+  "Ask which one people prefer",
+  "Watch three people play without helping", "Let a friend try it", "Explain it to someone",
+  "Ask three people what they noticed", "Perform it for one person", "Perform it again for a second person",
+  "Ask what they remembered", "Ask the others what worked and what did not",
+]);
+
 const ms = (starterId, rung, ...texts) =>
-  texts.map((text, i) => ({ id: `${starterId}-${rung}-${i + 1}`, rung, text }));
+  texts.map((text, i) => ({
+    id: `${starterId}-${rung}-${i + 1}`, rung, text, ...(SHARING_STEPS.has(text) ? { shares: true } : {}),
+  }));
 
 // `icon` is optional: a starter without one uses its pack's icon (names in js/dom.js).
 // `short` and `teaser` are optional: the choice screen uses them instead of title and pitch.
