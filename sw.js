@@ -9,7 +9,7 @@
 // It stores only the app's own files. Family data lives in IndexedDB and
 // localStorage and is never touched here.
 
-const BUILD = "4e737ce860233c0c";
+const BUILD = "03c2995f4fce324f";
 const PREFIX = "pathway-hub-app-";
 const CACHE = PREFIX + BUILD;
 
@@ -22,6 +22,10 @@ const FILES = [
   "icons/apple-touch-icon.png",
   "icons/icon-192.png",
   "icons/icon-512.png",
+  "icons/icon-maskable-512.png",
+  "icons/favicon-32.png",
+  "icons/logo.png",
+  "icons/logo-mark.png",
   "data/guardrails.js",
   "data/agree.js",
   "data/costs.js",

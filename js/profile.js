@@ -3,7 +3,7 @@
 // nothing here touches storage.
 
 import {
-  EVIDENCE_KINDS as EVIDENCE_TEXT, GAP_NUDGES, PROFILE_PARTS, PROFILE_RULES, RUNGS, THEME_EXAMPLES,
+  EVIDENCE_KINDS as EVIDENCE_TEXT, GAP_NUDGES, PART_IDEAS, PROFILE_PARTS, PROFILE_RULES, RUNGS, THEME_EXAMPLES,
 } from "../data/profile.js";
 import { createTask, live } from "./entries.js";
 import { newId, nowIso, RUNG_KEYS } from "./schema.js";
@@ -262,4 +262,27 @@ export function termLink(student, term) {
 // takes the term's theme.
 export function projectFromTerm(term, idea, now = nowIso()) {
   return createProject({ name: term.experiments[0] || idea, theme: term.theme }, now);
+}
+
+// ---- Quick ideas in each part ----
+
+// One or two ideas for a part under a theme, each with the rung it climbs.
+export function partIdeas(partKey, themeKey) {
+  const plan = PART_IDEAS[partKey];
+  if (!plan) return [];
+  const examples = THEME_EXAMPLES[themeKey] ?? THEME_EXAMPLES.own;
+  const then = plan.then ? GAP_NUDGES[plan.then].child : "";
+  return plan.rungs.map((rung) => ({ rung, text: examples[rung], then }));
+}
+
+// A task from an idea. It joins the going project with the same theme, if
+// there is one, so finishing it can climb that project's rung.
+export function taskFromIdea(student, { themeKey, themeLabel, partLabel, idea }) {
+  const project = projects(student).find((p) => p.status === "going" && p.theme === themeKey) ?? null;
+  return createTask({
+    title: `${themeLabel}: ${partLabel}`.slice(0, 200),
+    prompt: idea.then ? `${idea.text}\n\n${idea.then}` : idea.text,
+    projectId: project?.id ?? null,
+    rung: project ? idea.rung : null,
+  });
 }

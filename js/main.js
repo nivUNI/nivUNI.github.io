@@ -15,7 +15,7 @@ const demo = new URLSearchParams(location.search).get("demo") === "1";
 const root = document.getElementById("app");
 const messages = document.getElementById("messages");
 // The browser's own bars match each theme's page colour in styles.css.
-const THEME_COLOURS = { parent: "#ffffff", student: "#0e0e10" };
+const THEME_COLOURS = { parent: "#ffffff", student: "#0b0f26" };
 
 function notify(kind, text) {
   messages.replaceChildren(banner(kind, text));
@@ -204,10 +204,12 @@ async function start() {
         },
         label,
       );
+    // The parent sees the NivUNI logo; the student sees the N mark and a hello.
     const title =
       mode === "student"
-        ? student ? `Hi, ${student.nickname}` : "Hi"
-        : "Pathway Hub";
+        ? [h("img", { class: "logo-mark", src: "icons/logo-mark.png", alt: "", width: "44", height: "40" }),
+            student ? `Hi, ${student.nickname}` : "Hi"]
+        : h("img", { class: "logo", src: "icons/logo.png", alt: "NivUNI", width: "143", height: "40" });
     const students = store.students();
 
     const cohort =

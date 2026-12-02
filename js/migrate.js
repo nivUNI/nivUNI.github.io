@@ -246,7 +246,7 @@ const MIGRATIONS = { 1: migrateV1, 2: migrateV2, 3: migrateV3 };
 export function migrateToCurrent(data) {
   let version = detectVersion(data);
   if (version === null) {
-    throw new ImportError("This file is not a Pathway Hub backup.");
+    throw new ImportError("This file is not a NivUNI backup.");
   }
   if (version > SCHEMA_VERSION) {
     throw new ImportError(

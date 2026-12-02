@@ -110,44 +110,66 @@ export const THEME_EXAMPLES = {
 };
 
 // The six parts of the profile, from what universities say they look for.
+// `icon` shows on the part's card; PART_GOAL pieces of evidence make it strong.
+export const PART_GOAL = 3;
+export const PART_STATES = ["Not started", "Started", "Growing", "Strong"];
+
 export const PROFILE_PARTS = [
   {
     key: "depth",
+    icon: "🌱",
     label: "Depth",
     fills: "One or two projects kept going for months, not many short ones.",
     why: "Stanford: depth in one or two activities shows more than joining five or six clubs. Making Caring Common: two or three activities with depth.",
   },
   {
     key: "beyond",
+    icon: "📚",
     label: "Beyond school",
     fills: "Reading, talks or tests past the syllabus, and what was learned.",
     why: "Cambridge: what you learned matters more than how many things you did. UCAS names super-curricular work.",
   },
   {
     key: "impact",
+    icon: "🌍",
     label: "Real impact",
     fills: "Something used by people outside the family.",
     why: "Stanford looks for impact beyond lessons. Yale looks for contribution to the community.",
   },
   {
     key: "proof",
+    icon: "🏆",
     label: "Outside proof",
     fills: "A competition entry, a showcase, or feedback from someone expert.",
     why: "UCAS names competitions as things to mention. NTU looks for exceptional achievements.",
   },
   {
     key: "voice",
+    icon: "🎙️",
     label: "Own voice",
     fills: "Recordings of your child explaining the work without notes.",
     why: "LSE: write it yourself. Oxford and Cambridge interview many applicants.",
   },
   {
     key: "teacher",
+    icon: "🧑‍🏫",
     label: "A teacher who knows the work",
     fills: "A teacher has seen the project or given feedback.",
     why: "Yale and MIT ask for letters from two teachers who know the applicant.",
   },
 ];
+
+// Quick ideas inside each part, one theme at a time. Each idea reuses the
+// theme's example for a rung (THEME_EXAMPLES), and `then` adds the matching
+// gap question (GAP_NUDGES), so there is one source for the wording.
+export const PART_IDEAS = {
+  depth: { rungs: ["try", "last"] },
+  beyond: { rungs: ["measure"], then: "beyond" },
+  impact: { rungs: ["use"] },
+  proof: { rungs: ["prove"] },
+  voice: { rungs: ["try"], then: "voice" },
+  teacher: { rungs: ["measure"], then: "teacher" },
+};
 
 // Evidence that can be added by hand, beside rung moves and recordings.
 export const EVIDENCE_KINDS = [

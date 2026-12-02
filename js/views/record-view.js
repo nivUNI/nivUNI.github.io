@@ -4,12 +4,12 @@
 import { banner, field, flap, h, select } from "../dom.js";
 import { THEMES } from "../../data/guidance.js";
 import {
-  EVIDENCE_KINDS, PROFILE_GUARDRAILS, PROFILE_INTRO, PROFILE_REVIEW_NOTE, RUNGS,
+  EVIDENCE_KINDS, PART_GOAL, PART_STATES, PROFILE_GUARDRAILS, PROFILE_INTRO, PROFILE_REVIEW_NOTE, RUNGS,
 } from "../../data/profile.js";
 import { live } from "../entries.js";
 import {
   activeProject, claimRung, confirm, createEvidence, createProject, createSkip, nextNudge,
-  pendingClaim, profileParts, projectById, projectFromTerm, projects, rungFor, rungsReached, stretchTask, termLink,
+  partIdeas, pendingClaim, profileParts, projectById, projectFromTerm, taskFromIdea, projects, rungFor, rungsReached, stretchTask, termLink,
   weeksKeptGoing,
 } from "../profile.js";
 import { currentTerm, themeFor } from "../terms.js";
@@ -44,10 +44,12 @@ function projectCard(student, project, { forParent, onStatus }) {
   return h(
     "article",
     { class: "card stack project-card", "data-project": project.id },
-    h("div", { class: "row-meta" },
-      h("span", { class: "tag" }, STATUS_LABELS[project.status]),
-      h("span", { class: "mono" }, `${theme.icon} ${theme.label} · since ${dateText(project.date)}`)),
-    h("h3", { class: "subhead" }, project.name),
+    h("div", { class: "part-head" },
+      h("span", { class: "part-icon", "aria-hidden": "true" }, theme.icon),
+      h("div", { class: "part-title" },
+        h("h3", { class: "subhead" }, project.name),
+        h("span", { class: "mono" }, `${theme.label} · since ${dateText(project.date)}`)),
+      h("span", { class: "tag" }, STATUS_LABELS[project.status])),
     ladder(student, project),
     h("p", { class: "hint" }, weeks > 0 ? `Kept going for ${weeksText(weeks)}.` : "Just started."),
     waiting && h("p", { class: "hint" },
@@ -367,20 +369,92 @@ function evidenceForm(student, app) {
   );
 }
 
-function partCard(part, thisTerm) {
+// One part of the profile: an icon tile, a ring that fills as evidence comes
+// in (PART_GOAL pieces make it strong), the evidence itself, and why
+// universities care, folded away.
+// Theme chips inside a part. Tapping one shows its ideas, each with a button
+// to set it as a task, and one to start the theme as a project if none is going.
+function themeIdeas(student, app, part) {
+  const panel = h("div", { class: "idea-panel", "aria-live": "polite" });
+  const chips = THEMES.map((theme) => h("button", {
+    type: "button", class: "idea-chip", "aria-pressed": "false", "data-theme-key": theme.key,
+    onclick: () => show(theme),
+  }, h("span", { "aria-hidden": "true" }, theme.icon), theme.label));
+  function show(theme) {
+    const again = chips.find((c) => c.dataset.themeKey === theme.key).getAttribute("aria-pressed") === "true";
+    chips.forEach((c) => c.setAttribute("aria-pressed", String(!again && c.dataset.themeKey === theme.key)));
+    if (again) {
+      panel.replaceChildren();
+      return;
+    }
+    const going = projects(student).some((p) => p.status === "going" && p.theme === theme.key);
+    panel.replaceChildren(
+      h("ul", { class: "idea-list" }, partIdeas(part.key, theme.key).map((idea) => h("li", {},
+        h("p", {}, idea.text),
+        idea.then && h("p", { class: "hint" }, idea.then),
+        h("button", {
+          type: "button", class: "btn",
+          onclick: () => app.saveEntry("tasks",
+            taskFromIdea(student, { themeKey: theme.key, themeLabel: theme.label, partLabel: part.label, idea }),
+            `Task set for ${student.nickname}.`),
+        }, "Set as a task")))),
+      !going && h("button", {
+        type: "button", class: "btn btn-primary",
+        onclick: () => app.saveEntry("projects", createProject({ name: theme.idea, theme: theme.key }), "Project started."),
+      }, `Start a ${theme.label.toLowerCase()} project`),
+    );
+  }
+  return h("div", { class: "part-ideas" },
+    h("p", { class: "part-ideas-label" }, "Quick ideas"),
+    h("div", { class: "idea-chips", role: "group", "aria-label": `Quick ideas: ${part.label}` }, chips),
+    panel);
+}
+
+function partCard(part, thisTerm, student, app) {
   const count = part.evidence.length;
   const fresh = thisTerm?.[part.key] ?? null;
+  const state = PART_STATES[Math.min(count, PART_GOAL)];
+  const ring = h("span", {
+    class: "part-ring", role: "img", "aria-label": `${count} ${count === 1 ? "piece" : "pieces"} of evidence`,
+  }, h("span", {}, String(count)));
+  // Set through the style object: the page's security policy blocks style="" text.
+  ring.style.setProperty("--fill", String(Math.min(count, PART_GOAL) / PART_GOAL));
   return h(
     "article",
-    { class: "card stack part-card", "data-part": part.key },
-    h("div", { class: "row-meta" },
-      h("span", { class: `tag ${count ? "tag-verified" : ""}` }, count ? `${count} ${count === 1 ? "item" : "items"}` : "Nothing yet"),
-      fresh !== null && h("span", { class: "mono", "data-this-term": String(fresh) }, fresh ? `${fresh} this term` : "None this term")),
-    h("h3", { class: "subhead" }, part.label),
-    h("p", { class: "hint" }, part.fills),
+    { class: `part-card part-${part.key}${count ? "" : " is-empty"}`, "data-part": part.key },
+    h("div", { class: "part-head" },
+      h("span", { class: "part-icon", "aria-hidden": "true" }, part.icon),
+      h("div", { class: "part-title" },
+        h("h3", { class: "subhead" }, part.label),
+        h("span", { class: "part-state", "data-count": String(count) }, state)),
+      ring),
+    h("p", { class: "part-fills" }, part.fills),
     count > 0 && h("ul", { class: "plain-list evidence-list" },
       part.evidence.slice(0, 5).map((e) => h("li", {}, h("span", { class: "mono" }, `${dateText(e.date)} · `), e.text))),
-    h("p", { class: "hint why" }, part.why),
+    fresh !== null && h("span", { class: `part-term${fresh ? " has-new" : ""}`, "data-this-term": String(fresh) },
+      fresh ? `+${fresh} this term` : "Nothing new this term"),
+    themeIdeas(student, app, part),
+    h("details", { class: "part-why" }, h("summary", {}, "Why this matters"), h("p", { class: "hint why" }, part.why)),
+  );
+}
+
+// No project yet: an invitation, with the themes as a hint of what it could be.
+function projectsEmpty(student, app) {
+  return h(
+    "section",
+    { class: "projects-empty", "aria-label": "No project yet" },
+    h("div", { class: "theme-strip", "aria-hidden": "true" }, THEMES.map((t) => h("span", {}, t.icon))),
+    h("h4", { class: "subhead" }, "No project yet"),
+    h("p", {}, `Pick one thing ${student.nickname} would happily keep going for months. This term's experiment is a good start.`),
+    h("div", { class: "actions" },
+      h("button", {
+        type: "button", class: "btn btn-primary",
+        onclick: () => {
+          app.ui.open.add("parent-new-project");
+          app.redraw();
+          document.getElementById("parent-project-name")?.focus();
+        },
+      }, "Start a project")),
   );
 }
 
@@ -404,11 +478,12 @@ export function parentProfile(student, app) {
       h("p", { class: "hint" }, `${student.nickname} sees: "${nudge.child}"`),
     ),
     h("h3", { class: "section-title" }, "The six parts"),
-    h("div", { class: "row-grid" },
-      profileParts(student).map((part) => partCard(part, termLink(student, currentTerm(student))?.thisTerm))),
+    h("p", { class: "hint" }, `Each part fills as work is done and confirmed. ${PART_GOAL} pieces make a part strong.`),
+    h("div", { class: "part-grid" },
+      profileParts(student).map((part) => partCard(part, termLink(student, currentTerm(student))?.thisTerm, student, app))),
     h("h3", { class: "section-title" }, "Projects"),
     list.length === 0
-      ? h("p", {}, `No project yet. ${student.nickname} can start one in "My profile", or you can start one here.`)
+      ? projectsEmpty(student, app)
       : h("div", { class: "row-grid" }, list.map((p) => projectCard(student, p, { forParent: true, onStatus }))),
     flap(app.ui.open, "parent-new-project", "Start a project",
       projectForm("parent", (p) => app.saveEntry("projects", p, "Project started."), fromTerm(student))),
