@@ -115,7 +115,7 @@ export const THEME_EXAMPLES = {
 // counts pieces of evidence: the count only says when a part has enough to show.
 // `examples`: real things these universities name as counting, word for word from
 // the same kind of page (checked 2 Dec 2026). None of them is a whole applicant
-// profile: no university publishes one. Adult has none yet; do not invent one.
+// profile: no university publishes one. Adult has two (NTU, Harvard); do not invent more.
 // An example with `summary: true` is our own short summary, not a quote (shown without
 // quote marks). The Johns Hopkins ones were read twice by helper agents; the site blocks
 // scripted checks, so re-check them by hand in a browser.
@@ -225,6 +225,8 @@ export const PROFILE_PARTS = [
       { who: "NTU (older 2020 guide)", uni: "ntu", url: "https://www3.ntu.edu.sg/oad2/website_files/aba.pdf", quote: "not a family member or relative" },
     ],
     examples: [
+      { who: "NTU (older 2020 guide)", uni: "ntu", url: "https://www3.ntu.edu.sg/oad2/website_files/aba.pdf", text: "must not be a family member or relative and preferably, though not restricted to, co-curricular activities coaches and tutors, community people whom you have had interactions with" },
+      { who: "Harvard", uni: "harvard", url: "https://college.harvard.edu/admissions/apply/application-requirements", text: "Ask two teachers in different academic subjects who know you well to complete the Teacher Recommendation forms" },
     ],
     why: "Yale and MIT ask for letters from teachers who know the applicant. NTU asks for appraisals from someone who is not family.",
   },
