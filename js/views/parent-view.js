@@ -14,7 +14,7 @@ import { comingUpPanel } from "./coming-up-view.js";
 import { moneyPanel } from "./money-view.js";
 import { agreePanel } from "./agree-view.js";
 import { live } from "../entries.js";
-import { parentProfile } from "./record-view.js";
+import { needsYou, parentParts, parentProjects } from "./record-view.js";
 
 function block(title, ...children) {
   return h("section", { class: "stack" }, h("h2", { class: "section-title" }, title), children);
@@ -70,21 +70,18 @@ export function parentView(app) {
     );
 
   const sections = {
-    term: { key: "term", label: "This term", content: parentTerm(student, { ui, onSave: app.saveTerm, app }) },
+    term: { key: "term", label: "This term", content: h("div", { class: "stack" }, needsYou(student, app), parentTerm(student, { ui, onSave: app.saveTerm, app })) },
+    checkin: { key: "checkin", label: "Check-in", content: block("Effort and wellbeing", guardrailsPanel(student, app)) },
     coming: { key: "coming", label: "Coming up", content: block("Coming up", comingUpPanel(student, app)) },
     agree: { key: "agree", label: "Do we agree?", content: block("Do we agree?", agreePanel(student, app, "parent")) },
+    projects: { key: "projects", label: "Projects", content: parentProjects(student, app) },
     tasks: {
       key: "tasks",
       label: "Tasks",
       content: h(
         "div",
         { class: "stack" },
-        h(
-          "div",
-          { class: "split" },
-          block("Tasks", tasksPanel(student, app)),
-          block("Effort and wellbeing", guardrailsPanel(student, app)),
-        ),
+        block("Tasks", tasksPanel(student, app)),
         block("Submitted work", submittedWork(student, app.getAudio)),
       ),
     },
@@ -96,7 +93,7 @@ export function parentView(app) {
     },
     money: { key: "money", label: "Money", content: block("Money planner", moneyPanel(student, app)) },
     guide: { key: "guide", label: "Guide", content: parentGuide(student, { ui }) },
-    record: { key: "record", label: "Profile", content: block("Profile", parentProfile(student, app)) },
+    parts: { key: "parts", label: "Profile", content: block("Profile", parentParts(student, app)) },
     profile: { key: "profile", label: "Settings", content: h("div", { class: "split split-wide-first" }, profile, balancer) },
     data: { key: "data", label: "Backup and privacy", content: h("div", { class: "split" }, backup, privacy) },
   };
@@ -111,15 +108,15 @@ export function parentView(app) {
       ? parts[0].content
       : tabs(ui, `parent-${key}`, parts, { className: "subtabs", label }),
   });
-  const { term, coming, agree, tasks: taskPart, plan, universities, money, guide, record, data } = sections;
+  const { term, checkin, coming, agree, projects, tasks, plan, universities, money, guide, parts, data } = sections;
   return h(
     "main",
     { class: "parent has-tabs" },
     tabs(ui, "parent", [
-      group("home", "Home", "home", [term, coming, agree]),
-      group("tasks", "Tasks", "tasks", [taskPart]),
+      group("home", "Home", "home", [term, coming, agree, checkin]),
+      group("record", "Child", "child", [projects, tasks]),
+      group("parts", "Profile", "tasks", [parts]),
       group("planning", "Plan", "plan", [plan, universities, money, guide]),
-      group("record", "Child", "child", [record]),
       group("more", "More", "more", [sections.profile, data]),
     ], { className: "main-tabs", label: "Sections" }),
   );

@@ -3,18 +3,21 @@
 
 import { banner, field, flap, h, select } from "../dom.js";
 import { THEMES } from "../../data/guidance.js";
-import { EXAMPLE_PROMPT, EXAMPLE_STATUS_LABELS, THEME_EXAMPLES_SOURCED } from "../../data/examples.js";
 import {
   EVIDENCE_KINDS, PART_GOAL, PART_STATES, PROFILE_GUARDRAILS, PROFILE_INTRO, PROFILE_REVIEW_NOTE, RUNGS,
 } from "../../data/profile.js";
 import { live } from "../entries.js";
 import {
   activeProject, claimRung, confirm, createEvidence, createProject, createSkip, nextNudge,
-  partIdeas, pendingClaim, profileParts, projectById, projectFromTerm, taskFromIdea, projects, rungFor, rungsReached, stretchTask, termLink,
+  pendingClaim, profileParts, projectById, projectFromTerm, projects, rungFor, rungsReached, stretchTask, termLink,
   weeksKeptGoing,
 } from "../profile.js";
 import { currentTerm, dayText, themeFor } from "../terms.js";
 import { themePicker } from "./term-view.js";
+import { exampleCard } from "./example-view.js";
+import { THEME_EXAMPLES_SOURCED } from "../../data/examples.js";
+
+const THEME_HAS_EXAMPLE = (key) => Boolean(THEME_EXAMPLES_SOURCED[key]);
 
 const dateText = (iso) =>
   new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
@@ -81,6 +84,8 @@ function projectCard(student, project, { forParent, onStatus, onSubject }) {
     ladder(student, project),
     project.subject && h("p", { class: "hint", "data-subject": "" }, `Links to: ${project.subject}`),
     h("p", { class: "hint" }, weeks > 0 ? `Kept going for ${weeksText(weeks)}.` : "Just started."),
+    forParent && THEME_HAS_EXAMPLE(project.theme) && h("details", { class: "part-why" },
+      h("summary", {}, "A real example for this theme"), exampleCard(student, null, project.theme, { forParent: true })),
     forParent && onSubject && !project.subject && subjectForm(project, onSubject),
     waiting && h("p", { class: "hint" },
       forParent
@@ -148,8 +153,8 @@ export function termCard(student, app, { forParent }) {
     return h("section", { class: "card stack term-link", "aria-label": "This term" },
       h("span", { class: "mono" }, "This term"),
       forParent
-        ? h("p", {}, `No theme yet. ${student.nickname} picks one in My profile, and it becomes the first project.`)
-        : themePicker(student, app.saveTerm, "profile"));
+        ? h("p", {}, `No theme yet. ${student.nickname} picks one in My project, and it becomes the first project.`)
+        : themePicker(student, app.saveTerm, "profile", app));
   }
   const theme = themeFor(term.theme);
   const link = termLink(student, term);
@@ -167,47 +172,15 @@ export function termCard(student, app, { forParent }) {
         `This term's work goes into the project "${link.project.name}": ${rungsReached(student, link.project.id)} of ${RUNGS.length} rungs. `,
         gained ? `${gained} new ${gained === 1 ? "item" : "items"} in the six parts this term.` : "Nothing new in the six parts yet this term.")
       : h("p", { class: "hint" }, forParent
-        ? `Not a project yet. ${student.nickname} can start it as one in My profile.`
+        ? `Not a project yet. ${student.nickname} can start it as one in My project.`
         : "Not a project yet. Start it as one to climb the rungs."),
     !forParent && h("div", { class: "actions" },
       !link.project && h("button", {
         type: "button", class: "btn btn-primary",
         onclick: () => app.saveEntry("projects", projectFromTerm(term, theme.idea), "Project started from this term."),
       }, "Start it as a project"),
-      flap(app.ui.open, "profile-theme", "Change my theme", themePicker(student, app.saveTerm, "profile-change"))),
+      flap(app.ui.open, "profile-theme", "Change my theme", themePicker(student, app.saveTerm, "profile-change", app))),
     forParent && link.project && ladder(student, link.project),
-  );
-}
-
-// On This term: what the term plan has added to the profile so far, part by
-// part, with a way to start the experiment as a project and to open the profile.
-export function profileLink(student, app, { forParent }) {
-  const term = currentTerm(student);
-  if (!term) return null;
-  const link = termLink(student, term);
-  const openProfile = () => (forParent ? app.openParent("record") : app.openStudent("record"));
-  const parts = profileParts(student);
-  return h(
-    "section",
-    { class: "card stack profile-link", "aria-label": "In the profile" },
-    h("h2", { class: "subhead" }, forParent ? "What this term adds to the profile" : "What this adds to my profile"),
-    link.project
-      ? [h("p", { class: "hint" }, `Project: ${link.project.name}`), ladder(student, link.project)]
-      : h("p", { class: "hint" }, forParent
-        ? "The experiment is not a project yet. As a project, each rung it climbs fills the six parts."
-        : "Start it as a project and each step you take fills your profile."),
-    h("ul", { class: "part-chips", "aria-label": "Added this term" },
-      parts.map((part) => {
-        const n = link.thisTerm[part.key];
-        return h("li", { class: `part-chip${n ? " has-new" : ""}`, "data-part": part.key },
-          part.label, h("span", { class: "mono" }, n ? ` +${n}` : " 0"));
-      })),
-    h("div", { class: "actions" },
-      !link.project && h("button", {
-        type: "button", class: "btn btn-primary",
-        onclick: () => app.saveEntry("projects", projectFromTerm(term, themeFor(term.theme).idea), "Project started from this term."),
-      }, "Start it as a project"),
-      h("button", { type: "button", class: "btn", onclick: openProfile }, forParent ? "Open the profile" : "See my profile")),
   );
 }
 
@@ -269,7 +242,7 @@ function nudgeCard(student, nudge, app) {
       h("button", {
         type: "button", class: "btn btn-primary",
         onclick: () => {
-          app.ui.tab.student = "portfolio";
+          app.ui.tab.student = "today";
           app.redraw();
         },
       }, "Record it"),
@@ -305,28 +278,48 @@ function nudgeCard(student, nudge, app) {
   );
 }
 
-// Student: "My profile" tab.
-export function studentProfile(student, app) {
+// Student, Today: the one next step (the nudge). With no theme yet, picking
+// one is the first step, so the "start a project" nudge would only repeat it.
+export function studentNextStep(student, app) {
   const nudge = nextNudge(student);
+  if (nudge?.kind === "start" && !currentTerm(student)) {
+    return h("section", { class: "card stack nudge-card", "data-nudge": "theme" },
+      h("span", { class: "mono" }, "Your next step"),
+      h("h2", { class: "step-task" }, "Pick a theme for this term."),
+      h("div", { class: "actions" },
+        h("button", { type: "button", class: "btn btn-primary", onclick: () => app.openStudent("project") }, "Pick a theme")));
+  }
+  return nudgeCard(student, nudge, app);
+}
+
+// Student, My project: the theme (with its example), the projects and nothing else.
+export function studentProject(student, app, { starter, step, answers }) {
   const list = projects(student);
   const onStatus = (project, status) => app.saveEntry("projects", { ...project, status }, "Saved.");
   return h(
     "div",
     { class: "stack" },
-    h("h2", { class: "section-title" }, "My profile"),
-    termCard(student, app, { forParent: false }),
-    // With no theme yet, picking one is the first step, so the "start a
-    // project" nudge would only repeat it.
-    !(nudge?.kind === "start" && !currentTerm(student)) && nudgeCard(student, nudge, app),
-    h("h3", { class: "section-title" }, "My six parts"),
-    h("p", { class: "hint" }, "Fill the dots. Tap a part to see more."),
-    h("div", { class: "tile-grid" }, sixParts(student, app, { forParent: false })),
+    h("h2", { class: "section-title" }, "My project"),
+    starter,
+    !starter && termCard(student, app, { forParent: false }),
+    step,
     list.length > 0 && h("h3", { class: "section-title" }, "My projects"),
     list.map((p) => projectCard(student, p, { forParent: false, onStatus })),
-    examplesBlock(student, app, { forParent: false }),
     activeProject(student) &&
       flap(app.ui.open, "child-new-project", "Start another project",
         projectForm("child-more", (p) => app.saveEntry("projects", p, "Project started."), fromTerm(student))),
+    answers,
+  );
+}
+
+// Student, My profile: the six parts, as tiles.
+export function studentProfile(student, app) {
+  return h(
+    "div",
+    { class: "stack" },
+    h("h2", { class: "section-title" }, "My profile"),
+    h("p", { class: "hint" }, "Fill the dots. Tap a part to see more."),
+    h("div", { class: "tile-grid" }, sixParts(student, app, { forParent: false })),
   );
 }
 
@@ -412,58 +405,6 @@ function evidenceForm(student, app) {
   );
 }
 
-// One part of the profile: an icon tile, a ring that fills as evidence comes
-// in (PART_GOAL pieces make it strong), the evidence itself, and why
-// universities care, folded away.
-// Theme chips inside a part, folded away so the card stays short. Tapping a
-// chip shows that theme's ideas. The parent can set an idea as a task; both
-// can start the theme as a project if none is going.
-function themeIdeas(student, app, part, { forParent }) {
-  const panel = h("div", { class: "idea-panel", "aria-live": "polite" });
-  const chips = THEMES.map((theme) => h("button", {
-    type: "button", class: "idea-chip", "aria-pressed": "false", "data-theme-key": theme.key,
-    onclick: () => show(theme),
-  }, h("span", { "aria-hidden": "true" }, theme.icon), theme.label));
-  function show(theme) {
-    const again = chips.find((c) => c.dataset.themeKey === theme.key).getAttribute("aria-pressed") === "true";
-    chips.forEach((c) => c.setAttribute("aria-pressed", String(!again && c.dataset.themeKey === theme.key)));
-    if (again) {
-      panel.replaceChildren();
-      return;
-    }
-    const going = projects(student).some((p) => p.status === "going" && p.theme === theme.key);
-    panel.replaceChildren(
-      h("ul", { class: "idea-list" }, partIdeas(part.key, theme.key).map((idea) => h("li", {},
-        h("p", {}, idea.text),
-        idea.then && h("p", { class: "hint" }, idea.then),
-        forParent && h("button", {
-          type: "button", class: "btn",
-          onclick: () => app.saveEntry("tasks",
-            taskFromIdea(student, { themeKey: theme.key, themeLabel: theme.label, partLabel: part.label, idea }),
-            `Task set for ${student.nickname}.`),
-        }, "Set as a task")))),
-      !forParent && !going && h("button", {
-        type: "button", class: "btn btn-primary",
-        onclick: () => app.saveEntry("projects", createProject({ name: theme.idea, theme: theme.key }), "Project started."),
-      }, `Start a ${theme.label.toLowerCase()} project`),
-    );
-  }
-  const key = `${forParent ? "parent" : "child"}-ideas-${part.key}`;
-  return flapClass(app.ui.open, key, "part-ideas", h("span", {}, "Quick ideas", h("span", { class: "idea-icons", "aria-hidden": "true" }, THEMES.map((t) => t.icon).join(" "))),
-    h("div", { class: "idea-chips", role: "group", "aria-label": `Quick ideas: ${part.label}` }, chips),
-    panel);
-}
-
-// A fold like flap(), with its own class and no extra body wrapper.
-function flapClass(openKeys, key, className, title, ...children) {
-  const el = h("details", { class: className, open: openKeys.has(key) ? "open" : null }, h("summary", {}, title), children);
-  el.addEventListener("toggle", () => {
-    if (el.open) openKeys.add(key);
-    else openKeys.delete(key);
-  });
-  return el;
-}
-
 function partCard(part, thisTerm, student, app, { forParent }) {
   const count = part.evidence.length;
   const fresh = thisTerm?.[part.key] ?? null;
@@ -487,60 +428,8 @@ function partCard(part, thisTerm, student, app, { forParent }) {
       part.evidence.slice(0, 5).map((e) => h("li", {}, h("span", { class: "mono" }, `${dateText(e.date)} · `), e.text))),
     fresh !== null && h("span", { class: `part-term${fresh ? " has-new" : ""}`, "data-this-term": String(fresh) },
       fresh ? `+${fresh} this term` : "Nothing new this term"),
-    themeIdeas(student, app, part, { forParent }),
     h("details", { class: "part-why" }, h("summary", {}, "Why this matters"), h("p", { class: "hint why" }, part.why)),
   );
-}
-
-// "What a good idea looks like": one real example per theme from an official
-// university page, with its source. The student reads it and says what they
-// would do differently; that answer goes to the parent as Beyond the syllabus evidence.
-function examplesBlock(student, app, { forParent }) {
-  const themes = THEMES.filter((t) => THEME_EXAMPLES_SOURCED[t.key]);
-  const term = currentTerm(student);
-  const going = projects(student).find((p) => p.status === "going");
-  const preferred = app.ui.exampleTheme ?? term?.theme ?? going?.theme;
-  const first = themes.some((t) => t.key === preferred) ? preferred : themes[0].key;
-  const body = h("div", { class: "example-body", "aria-live": "polite" });
-  const chips = themes.map((theme) => h("button", {
-    type: "button", class: "idea-chip", "data-theme-key": theme.key, onclick: () => show(theme.key),
-  }, h("span", { "aria-hidden": "true" }, theme.icon), theme.label));
-
-  function show(key) {
-    app.ui.exampleTheme = key;
-    chips.forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.themeKey === key)));
-    const ex = THEME_EXAMPLES_SOURCED[key];
-    const answer = !forParent && ex.status !== "none" && h("form", {
-      class: "stack",
-      onsubmit: (event) => {
-        event.preventDefault();
-        const text = event.target.elements.differently.value.trim();
-        if (!text) return;
-        app.saveEntry("profileEvents",
-          createEvidence({ kind: "beyond", text: `Read "${ex.title}" (${ex.source}). I would: ${text}`, by: "student", confirmed: false }),
-          "Sent to your parent to confirm.");
-      },
-    },
-    field(EXAMPLE_PROMPT, h("textarea", { id: `example-${key}`, name: "differently", class: "control", rows: "3" })),
-    h("div", { class: "actions" }, h("button", { type: "submit", class: "btn btn-primary" }, "Send")));
-    body.replaceChildren(h("article", { class: `example-card is-${ex.status}`, "data-example": key },
-      h("span", { class: `example-status is-${ex.status}` }, EXAMPLE_STATUS_LABELS[ex.status]),
-      h("h4", { class: "subhead" }, ex.title),
-      h("p", {}, ex.summary),
-      ex.why && h("p", { class: "hint" }, ex.status === "none" ? ex.why : `Why it worked: ${ex.why}`),
-      h("p", { class: "example-source" }, "Source: ",
-        h("a", { href: ex.url, target: "_blank", rel: "noopener noreferrer" }, ex.source)),
-      forParent && ex.status !== "none" && h("p", { class: "hint" }, `${student.nickname} is asked: "${EXAMPLE_PROMPT}"`),
-      answer));
-  }
-  show(first);
-  return h("section", { class: "examples", "aria-label": "What a good idea looks like" },
-    h("h3", { class: "section-title" }, "What a good idea looks like"),
-    h("p", { class: "hint" }, forParent
-      ? "One real project per theme, from university admissions pages. Each shows its source."
-      : "Real projects that universities liked. Pick a theme and read one."),
-    h("div", { class: "idea-chips", role: "group", "aria-label": "Pick an example" }, chips),
-    body);
 }
 
 // The six parts as cards, for either view.
@@ -577,7 +466,6 @@ function partTile(part, thisTerm, student, app) {
         ? h("ul", { class: "plain-list evidence-list" },
           part.evidence.slice(0, 3).map((e) => h("li", {}, e.text)))
         : h("p", { class: "hint" }, "Nothing here yet."),
-      themeIdeas(student, app, part, { forParent: false }),
       h("details", { class: "part-why" }, h("summary", {}, "Why universities care"), h("p", { class: "hint why" }, part.why))),
   );
   el.addEventListener("toggle", () => {
@@ -598,8 +486,9 @@ function projectsEmpty(student) {
   );
 }
 
-// Parent: "Profile" tab.
-export function parentProfile(student, app) {
+// Parent, Child > Projects: this term's theme, what to confirm, the projects.
+// Tasks are set in Child > Tasks; the six parts are in Profile.
+export function parentProjects(student, app) {
   const nudge = nextNudge(student);
   const list = projects(student);
   const onStatus = (project, status) => app.saveEntry("projects", { ...project, status }, "Project updated.");
@@ -608,8 +497,6 @@ export function parentProfile(student, app) {
     "div",
     { class: "stack profile-record" },
     termCard(student, app, { forParent: true }),
-    h("p", {}, PROFILE_INTRO),
-    banner("info", h("p", {}, PROFILE_GUARDRAILS), h("p", { class: "hint" }, PROFILE_REVIEW_NOTE)),
     toConfirm(student, app),
     nudge && h(
       "section",
@@ -618,17 +505,43 @@ export function parentProfile(student, app) {
       h("p", {}, nudge.parent),
       h("p", { class: "hint" }, `${student.nickname} sees: "${nudge.child}"`),
     ),
-    h("h3", { class: "section-title" }, "The six parts"),
-    h("p", { class: "hint" }, `Each part fills as work is done and confirmed. ${PART_GOAL} pieces make a part well evidenced.`),
-    h("div", { class: "part-grid" },
-      sixParts(student, app, { forParent: true })),
     h("h3", { class: "section-title" }, "Projects"),
     list.length === 0
       ? projectsEmpty(student)
       : h("div", { class: "row-grid" }, list.map((p) => projectCard(student, p, { forParent: true, onStatus, onSubject }))),
-    examplesBlock(student, app, { forParent: true }),
     flap(app.ui.open, "parent-evidence", "Add evidence", evidenceForm(student, app)),
   );
+}
+
+// Parent, Profile: the six parts, read-only.
+export function parentParts(student, app) {
+  return h(
+    "div",
+    { class: "stack profile-record" },
+    h("p", {}, PROFILE_INTRO),
+    banner("info", h("p", {}, PROFILE_GUARDRAILS), h("p", { class: "hint" }, PROFILE_REVIEW_NOTE)),
+    h("h3", { class: "section-title" }, "The six parts"),
+    h("p", { class: "hint" }, `Each part fills as work is done and confirmed. ${PART_GOAL} pieces make a part well evidenced.`),
+    h("div", { class: "part-grid" }, sixParts(student, app, { forParent: true })),
+  );
+}
+
+// Parent, Home: what needs you now.
+export function needsYou(student, app) {
+  const waiting = live(student.profileEvents).filter((e) => !e.confirmed).length;
+  const open = live(student.tasks).filter((t) => t.status === "assigned").length;
+  const items = [
+    waiting > 0 && `${waiting} to confirm`,
+    open === 0 && "No task is set",
+  ].filter(Boolean);
+  return h("section", { class: "card stack", "aria-label": "Needs you" },
+    h("h2", { class: "subhead" }, "Needs you"),
+    items.length > 0
+      ? h("ul", { class: "plain-list" }, items.map((t) => h("li", {}, t)))
+      : h("p", { class: "hint" }, "Nothing is waiting for you."),
+    h("div", { class: "actions" },
+      waiting > 0 && h("button", { type: "button", class: "btn btn-primary", onclick: () => app.openParent("record", "projects") }, "Confirm in Child"),
+      open === 0 && h("button", { type: "button", class: "btn", onclick: () => app.openParent("record", "tasks") }, "Set a task")));
 }
 
 // Parent, Tasks tab: one button per project going, to start a task from its next rung.

@@ -6,8 +6,8 @@ import {
   STRENGTHS, THEMES, WHEN_STUCK, WHEN_TO_STOP,
 } from "../../data/guidance.js";
 import { chooseStrength, currentStrength, guideFor, guideWeek } from "../strengths.js";
-import { currentTerm, dayText, planTerm, themeFor } from "../terms.js";
-import { profileLink } from "./record-view.js";
+import { currentTerm, planTerm, themeFor } from "../terms.js";
+import { exampleCard } from "./example-view.js";
 
 const answered = (answers) => Object.values(answers).some((value) => value.trim());
 
@@ -106,19 +106,6 @@ function milestones() {
   );
 }
 
-function termSummary(term, heading) {
-  const theme = themeFor(term.theme);
-  const hours = term.weeklyMinutes / 60;
-  return h(
-    "section",
-    { class: "card stack" },
-    h("h2", { class: "subhead" }, heading),
-    h("p", {}, h("span", { "aria-hidden": "true" }, `${theme.icon} `), h("strong", {}, theme.label)),
-    term.experiments.length > 0 && h("ul", { class: "plain-list" }, term.experiments.map((e) => h("li", {}, e))),
-    h("p", { class: "hint" }, `${hours} ${hours === 1 ? "hour" : "hours"} a week, until ${dayText(term.endDate)}.`),
-  );
-}
-
 // Theme cards. Tapping one shows an idea and reveals the fields under it.
 function themeCards(selected, onChoose) {
   const idea = h("p", { class: "hint", "aria-live": "polite" });
@@ -169,9 +156,11 @@ export function parentTerm(student, { ui, onSave, app, now = new Date() }) {
 }
 
 // The child picks a theme from cards and says what they will try.
-export function themePicker(student, onSave, prefix = "child") {
+export function themePicker(student, onSave, prefix = "child", app = null) {
   const term = currentTerm(student);
   let chosen = term?.theme ?? null;
+  // The one place a theme's real example is shown, under the card picked.
+  const example = h("div", { class: "stack", "aria-live": "polite" });
   const trying = h("input", {
     id: `${prefix}-experiment`, class: "control", maxlength: "200", value: term?.experiments[0] ?? "",
   });
@@ -186,6 +175,7 @@ export function themePicker(student, onSave, prefix = "child") {
   const picker = themeCards(chosen, (key) => {
     chosen = key;
     details.hidden = !key;
+    example.replaceChildren(...[app && key && exampleCard(student, app, key, { forParent: false })].filter(Boolean));
   });
   picker.choose();
   return h(
@@ -206,6 +196,7 @@ export function themePicker(student, onSave, prefix = "child") {
     },
     h("h2", { class: "section-title" }, "Pick a theme"),
     picker.nodes,
+    example,
     details,
   );
 }
@@ -244,41 +235,34 @@ function childQuestions(student, onSave) {
   );
 }
 
-export function studentTerm(student, { ui, onSave, app, now = new Date() }) {
-  if (!answered(student.starter.child)) {
-    return h("div", { class: "stack term" },
-      h("section", { class: "card stack" }, childQuestions(student, onSave)));
-  }
-  const answers = flap(ui.open, "child-answers", "Change my answers", childQuestions(student, onSave));
-  const term = currentTerm(student);
-  if (!term) {
-    return h("div", { class: "stack term" },
-      themePicker(student, onSave), answers);
-  }
+// Student, first run: the starter questions, until they are answered.
+export function studentStarter(student, onSave) {
+  if (answered(student.starter.child)) return null;
+  return h("section", { class: "card stack" }, childQuestions(student, onSave));
+}
+
+// Student: change the starter answers, folded away.
+export function studentAnswers(student, ui, onSave) {
+  return answered(student.starter.child)
+    ? flap(ui.open, "child-answers", "Change my answers", childQuestions(student, onSave))
+    : null;
+}
+
+// Student: this week's step for the strength being built.
+export function studentStep(student, ui, now = new Date()) {
   const strength = currentStrength(student);
-  let step = null;
-  if (strength) {
-    const guide = guideFor(strength.key);
-    const number = guideWeek(strength.date, now, guide.weeks.length);
-    const week = guide.weeks[number - 1];
-    step = h(
-      "section",
-      { class: "card stack step-card" },
-      h("span", { class: "mono step-when" },
-        `Week ${number} of ${guide.weeks.length} · Building: ${strength.label}`),
-      h("h2", { class: "step-task" }, week.task),
-      h("p", {}, week.question),
-      flap(ui.open, "child-stuck", "Stuck?",
-        h("p", {}, "Breathe, say what you know, try one small step, then ask.")),
-    );
-  }
+  if (!strength || !answered(student.starter.child)) return null;
+  const guide = guideFor(strength.key);
+  const number = guideWeek(strength.date, now, guide.weeks.length);
+  const week = guide.weeks[number - 1];
   return h(
-    "div",
-    { class: "stack term" },
-    step,
-    termSummary(term, "My term"),
-    app && profileLink(student, app, { forParent: false }),
-    flap(ui.open, "child-theme", "Change my theme", themePicker(student, onSave)),
-    answers,
+    "section",
+    { class: "card stack step-card" },
+    h("span", { class: "mono step-when" },
+      `Week ${number} of ${guide.weeks.length} · Building: ${strength.label}`),
+    h("h2", { class: "step-task" }, week.task),
+    h("p", {}, week.question),
+    flap(ui.open, "child-stuck", "Stuck?",
+      h("p", {}, "Breathe, say what you know, try one small step, then ask.")),
   );
 }

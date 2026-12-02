@@ -4,11 +4,11 @@ import { STRESS_LABELS } from "./guardrails-view.js";
 import { prepareSection } from "./prepare-view.js";
 import { studentPath } from "./student-path.js";
 import { chosenUniversities, studentUniversities } from "./university-view.js";
-import { studentTerm } from "./term-view.js";
+import { studentAnswers, studentStarter, studentStep } from "./term-view.js";
 import { formatClock } from "../recorder.js";
 import { QUESTIONS } from "../reflection.js";
 import { agreePanel } from "./agree-view.js";
-import { studentProfile, taskProjectLine } from "./record-view.js";
+import { studentNextStep, studentProfile, studentProject, taskProjectLine } from "./record-view.js";
 
 // One playable address per recording while the app is open.
 const playable = new Map();
@@ -189,15 +189,9 @@ export function studentView(app) {
       ? h("p", { class: "hint" }, "Nothing saved yet.")
       : h("div", { class: "split" }, entries.map((entry) => reflectionCard(entry, getAudio))),
   );
-  const items = [
-    { key: "term", label: "This term", content: studentTerm(student, { ui, onSave, app }) },
-    { key: "record", label: "My profile", content: studentProfile(student, app) },
-    {
-      key: "path",
-      label: "My path",
-      // A challenge that is waiting comes first.
-      content: h("div", { class: "stack" }, task && taskCard(task, student), studentPath(student, ui)),
-    },
+  // Four daily tabs. The look-ahead pages sit together under More.
+  const more = [
+    { key: "path", label: "My path", content: studentPath(student, ui) },
     { key: "start", label: "Start now", content: prepareSection(student, ui) },
     {
       key: "agree",
@@ -209,11 +203,25 @@ export function studentView(app) {
       label: "Universities",
       content: studentUniversities(student, ui),
     },
-    {
-      key: "portfolio",
-      label: "Portfolio",
-      content: h("div", { class: "stack" }, !task && taskCard(task, student), composer && composer.node(), portfolio),
-    },
   ].filter(Boolean);
+  const items = [
+    {
+      key: "today",
+      label: "Today",
+      content: h("div", { class: "stack" }, taskCard(task, student), composer && composer.node(), studentNextStep(student, app)),
+    },
+    {
+      key: "project",
+      label: "My project",
+      content: studentProject(student, app, {
+        starter: studentStarter(student, onSave),
+        step: studentStep(student, ui),
+        answers: studentAnswers(student, ui, onSave),
+      }),
+    },
+    { key: "record", label: "My profile", content: studentProfile(student, app) },
+    { key: "portfolio", label: "Portfolio", content: portfolio },
+    { key: "more", label: "More", content: tabs(ui, "student-more", more, { className: "subtabs", label: "More" }) },
+  ];
   return h("main", { class: "student" }, askWellbeing && wellbeingCard(app), tabs(ui, "student", items));
 }

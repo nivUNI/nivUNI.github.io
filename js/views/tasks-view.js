@@ -2,7 +2,9 @@
 
 import { banner, field, h } from "../dom.js";
 import { assignedTasks, createTask, currentTask, lines, live } from "../entries.js";
-import { projectById, rungFor } from "../profile.js";
+import { partIdeas, projectById, rungFor, taskFromIdea } from "../profile.js";
+import { THEMES } from "../../data/guidance.js";
+import { PROFILE_PARTS } from "../../data/profile.js";
 import { stretchPicker } from "./record-view.js";
 import { bankIdsUsed, bankTasks, taskFromBank } from "../task-bank.js";
 
@@ -169,6 +171,37 @@ function starterTasks(student, { onSet, onEdit }) {
   );
 }
 
+// Ideas for a task, by theme. This is the only place the theme ideas are
+// offered; each one joins the going project with that theme, if there is one.
+function themeIdeas(student, { onSet }) {
+  const panel = h("div", { class: "idea-panel", "aria-live": "polite" });
+  const chips = THEMES.map((theme) => h("button", {
+    type: "button", class: "idea-chip", "aria-pressed": "false", "data-theme-key": theme.key,
+    onclick: () => show(theme),
+  }, h("span", { "aria-hidden": "true" }, theme.icon), theme.label));
+  function show(theme) {
+    const again = chips.find((c) => c.dataset.themeKey === theme.key).getAttribute("aria-pressed") === "true";
+    chips.forEach((c) => c.setAttribute("aria-pressed", String(!again && c.dataset.themeKey === theme.key)));
+    if (again) {
+      panel.replaceChildren();
+      return;
+    }
+    panel.replaceChildren(h("ul", { class: "idea-list" }, PROFILE_PARTS.flatMap((part) =>
+      partIdeas(part.key, theme.key).map((idea) => h("li", {},
+        h("p", { class: "mono" }, part.label),
+        h("p", {}, idea.text),
+        idea.then && h("p", { class: "hint" }, idea.then),
+        h("button", {
+          type: "button", class: "btn",
+          onclick: () => onSet(taskFromIdea(student, { themeKey: theme.key, themeLabel: theme.label, partLabel: part.label, idea })),
+        }, "Set as a task"))))));
+  }
+  return h("div", { class: "stack" },
+    h("p", { class: "field-label" }, "Ideas by theme"),
+    h("div", { class: "idea-chips", role: "group", "aria-label": "Ideas by theme" }, chips),
+    panel);
+}
+
 export function tasksPanel(student, { saveEntry, removeEntry }) {
   const formArea = h("div", {});
   const showNewForm = () =>
@@ -203,6 +236,10 @@ export function tasksPanel(student, { saveEntry, removeEntry }) {
     },
   });
 
+  const ideas = themeIdeas(student, {
+    onSet: (task) => saveEntry("tasks", task, `Task set for ${student.nickname}.`),
+  });
+
   const current = currentTask(student);
   const open = assignedTasks(student);
   const finished = live(student.tasks).filter((t) => t.status !== "assigned");
@@ -233,8 +270,10 @@ export function tasksPanel(student, { saveEntry, removeEntry }) {
       ? h("p", {}, `No task is set for ${student.nickname} right now.`)
       : h("ul", { class: "task-list", "aria-label": "Tasks set" }, open.map(row)),
     stretches,
-    starters,
     formArea,
+    h("details", { class: "flap ideas-flap" },
+      h("summary", {}, "Ideas to start from"),
+      h("div", { class: "flap-body stack" }, ideas, starters)),
     finished.length > 0 &&
       h(
         "details",
