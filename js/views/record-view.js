@@ -15,6 +15,7 @@ import {
 import { currentTerm, dayText, themeFor } from "../terms.js";
 import { themePicker } from "./term-view.js";
 import { exampleCard } from "./example-view.js";
+import { recentActivity, waitingCount } from "../activity.js";
 import { THEME_EXAMPLES_SOURCED } from "../../data/examples.js";
 
 const THEME_HAS_EXAMPLE = (key) => Boolean(THEME_EXAMPLES_SOURCED[key]);
@@ -68,6 +69,16 @@ function subjectForm(project, onSubject) {
   );
 }
 
+function statusButtons(project, onStatus) {
+  return h("div", { class: "actions" },
+    project.status !== "going" &&
+      h("button", { type: "button", class: "btn", onclick: () => onStatus(project, "going") }, "Keep going"),
+    project.status === "going" &&
+      h("button", { type: "button", class: "btn", onclick: () => onStatus(project, "paused") }, "Pause"),
+    project.status !== "stopped" &&
+      h("button", { type: "button", class: "btn", onclick: () => onStatus(project, "stopped") }, "Stop"));
+}
+
 function projectCard(student, project, { forParent, onStatus, onSubject }) {
   const theme = themeFor(project.theme);
   const waiting = pendingClaim(student, project.id);
@@ -84,20 +95,18 @@ function projectCard(student, project, { forParent, onStatus, onSubject }) {
     ladder(student, project),
     project.subject && h("p", { class: "hint", "data-subject": "" }, `Links to: ${project.subject}`),
     h("p", { class: "hint" }, weeks > 0 ? `Kept going for ${weeksText(weeks)}.` : "Just started."),
-    forParent && THEME_HAS_EXAMPLE(project.theme) && h("details", { class: "part-why" },
-      h("summary", {}, "A real example for this theme"), exampleCard(student, null, project.theme, { forParent: true })),
-    forParent && onSubject && !project.subject && subjectForm(project, onSubject),
     waiting && h("p", { class: "hint" },
       forParent
         ? `Waiting for you to confirm: ${rungFor(waiting.rung).label}.`
         : `Waiting for your parent to confirm: ${rungFor(waiting.rung).label}.`),
-    onStatus && h("div", { class: "actions" },
-      project.status !== "going" &&
-        h("button", { type: "button", class: "btn", onclick: () => onStatus(project, "going") }, "Keep going"),
-      project.status === "going" &&
-        h("button", { type: "button", class: "btn", onclick: () => onStatus(project, "paused") }, "Pause"),
-      project.status !== "stopped" &&
-        h("button", { type: "button", class: "btn", onclick: () => onStatus(project, "stopped") }, "Stop")),
+    forParent
+      ? h("details", { class: "part-why project-more" },
+        h("summary", {}, "More about this project"),
+        h("div", { class: "stack" },
+          THEME_HAS_EXAMPLE(project.theme) && exampleCard(student, null, project.theme, { forParent: true }),
+          onSubject && !project.subject && subjectForm(project, onSubject),
+          onStatus && statusButtons(project, onStatus)))
+      : onStatus && statusButtons(project, onStatus),
   );
 }
 
@@ -308,18 +317,11 @@ export function studentProject(student, app, { starter, step, answers }) {
     activeProject(student) &&
       flap(app.ui.open, "child-new-project", "Start another project",
         projectForm("child-more", (p) => app.saveEntry("projects", p, "Project started."), fromTerm(student))),
-    answers,
-  );
-}
-
-// Student, My profile: the six parts, as tiles.
-export function studentProfile(student, app) {
-  return h(
-    "div",
-    { class: "stack" },
-    h("h2", { class: "section-title" }, "My profile"),
+    // The six parts are the result of the work above, so they sit under it.
+    h("h3", { class: "section-title" }, "My six parts"),
     h("p", { class: "hint" }, "Fill the dots. Tap a part to see more."),
     h("div", { class: "tile-grid" }, sixParts(student, app, { forParent: false })),
+    answers,
   );
 }
 
@@ -486,8 +488,8 @@ function projectsEmpty(student) {
   );
 }
 
-// Parent, Child > Projects: this term's theme, what to confirm, the projects.
-// Tasks are set in Child > Tasks; the six parts are in Profile.
+// Parent, Child (first part): this term's theme, what to confirm, the projects.
+// The parent view adds the tasks, submitted work and the six parts below it.
 export function parentProjects(student, app) {
   const nudge = nextNudge(student);
   const list = projects(student);
@@ -498,13 +500,8 @@ export function parentProjects(student, app) {
     { class: "stack profile-record" },
     termCard(student, app, { forParent: true }),
     toConfirm(student, app),
-    nudge && h(
-      "section",
-      { class: "card stack", "aria-label": "The next gap" },
-      h("h3", { class: "subhead" }, "The next gap"),
-      h("p", {}, nudge.parent),
-      h("p", { class: "hint" }, `${student.nickname} sees: "${nudge.child}"`),
-    ),
+    nudge && h("p", { class: "hint", "aria-label": "The next gap" },
+      `Next gap: ${nudge.parent} (${student.nickname} sees: "${nudge.child}")`),
     h("h3", { class: "section-title" }, "Projects"),
     list.length === 0
       ? projectsEmpty(student)
@@ -513,35 +510,50 @@ export function parentProjects(student, app) {
   );
 }
 
-// Parent, Profile: the six parts, read-only.
+// Parent, Child (last part): the six parts, read-only.
 export function parentParts(student, app) {
   return h(
     "div",
     { class: "stack profile-record" },
     h("p", {}, PROFILE_INTRO),
     banner("info", h("p", {}, PROFILE_GUARDRAILS), h("p", { class: "hint" }, PROFILE_REVIEW_NOTE)),
-    h("h3", { class: "section-title" }, "The six parts"),
     h("p", { class: "hint" }, `Each part fills as work is done and confirmed. ${PART_GOAL} pieces make a part well evidenced.`),
     h("div", { class: "part-grid" }, sixParts(student, app, { forParent: true })),
   );
 }
 
-// Parent, Home: what needs you now.
+// Parent, Home: what needs you now, then what the student has added. Both
+// come from records the app already keeps, so nothing is entered twice.
 export function needsYou(student, app) {
-  const waiting = live(student.profileEvents).filter((e) => !e.confirmed).length;
+  const waiting = waitingCount(student);
   const open = live(student.tasks).filter((t) => t.status === "assigned").length;
   const items = [
     waiting > 0 && `${waiting} to confirm`,
     open === 0 && "No task is set",
   ].filter(Boolean);
-  return h("section", { class: "card stack", "aria-label": "Needs you" },
-    h("h2", { class: "subhead" }, "Needs you"),
-    items.length > 0
-      ? h("ul", { class: "plain-list" }, items.map((t) => h("li", {}, t)))
-      : h("p", { class: "hint" }, "Nothing is waiting for you."),
-    h("div", { class: "actions" },
-      waiting > 0 && h("button", { type: "button", class: "btn btn-primary", onclick: () => app.openParent("record", "projects") }, "Confirm in Child"),
-      open === 0 && h("button", { type: "button", class: "btn", onclick: () => app.openParent("record", "tasks") }, "Set a task")));
+  const feed = recentActivity(student, { seenAt: app.seenAt });
+  const anyNew = feed.some((i) => i.isNew);
+  return h("div", { class: "stack" },
+    h("section", { class: "card stack", "aria-label": "Needs you" },
+      h("h2", { class: "subhead" }, "Needs you"),
+      items.length > 0
+        ? h("ul", { class: "plain-list" }, items.map((t) => h("li", {}, t)))
+        : h("p", { class: "hint" }, "Nothing is waiting for you."),
+      items.length > 0 && h("div", { class: "actions" },
+        h("button", { type: "button", class: "btn btn-primary", onclick: () => app.openParent("record") },
+          waiting > 0 ? "Confirm in Child" : "Set a task in Child"))),
+    h("section", { class: "card stack", "aria-label": `What ${student.nickname} did` },
+      h("h2", { class: "subhead" }, `What ${student.nickname} did`),
+      feed.length === 0
+        ? h("p", { class: "hint" }, `Nothing yet. Work ${student.nickname} submits, themes they pick and evidence they send show here.`)
+        : h("ul", { class: "plain-list activity-list" }, feed.map((i) => h("li", { class: "activity-item", "data-kind": i.kind },
+          h("span", { class: "mono" }, `${dateText(i.date)} `),
+          i.isNew && h("span", { class: "tag tag-current" }, "New"),
+          i.state === "waiting" && h("span", { class: "tag" }, "Waiting for you"),
+          h("p", {}, i.text)))),
+      h("div", { class: "actions" },
+        feed.length > 0 && h("button", { type: "button", class: "btn", onclick: () => app.openParent("record") }, "Open in Child"),
+        anyNew && h("button", { type: "button", class: "btn", onclick: app.markSeen }, "Mark all as seen"))));
 }
 
 // Parent, Tasks tab: one button per project going, to start a task from its next rung.

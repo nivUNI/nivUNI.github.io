@@ -8,7 +8,7 @@ import { studentAnswers, studentStarter, studentStep } from "./term-view.js";
 import { formatClock } from "../recorder.js";
 import { QUESTIONS } from "../reflection.js";
 import { agreePanel } from "./agree-view.js";
-import { studentNextStep, studentProfile, studentProject, taskProjectLine } from "./record-view.js";
+import { studentNextStep, studentProject, taskProjectLine } from "./record-view.js";
 
 // One playable address per recording while the app is open.
 const playable = new Map();
@@ -189,7 +189,7 @@ export function studentView(app) {
       ? h("p", { class: "hint" }, "Nothing saved yet.")
       : h("div", { class: "split" }, entries.map((entry) => reflectionCard(entry, getAudio))),
   );
-  // Four daily tabs. The look-ahead pages sit together under More.
+  // Three daily tabs. The look-ahead pages sit together under More.
   const more = [
     { key: "path", label: "My path", content: studentPath(student, ui) },
     { key: "start", label: "Start now", content: prepareSection(student, ui) },
@@ -219,7 +219,6 @@ export function studentView(app) {
         answers: studentAnswers(student, ui, onSave),
       }),
     },
-    { key: "record", label: "My profile", content: studentProfile(student, app) },
     { key: "portfolio", label: "Portfolio", content: portfolio },
     { key: "more", label: "More", content: tabs(ui, "student-more", more, { className: "subtabs", label: "More" }) },
   ];

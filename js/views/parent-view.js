@@ -1,4 +1,4 @@
-import { banner, h, tabs } from "../dom.js";
+import { banner, flap, h, tabs } from "../dom.js";
 import { getSchool } from "../../data/schools/index.js";
 import { roadmapSection } from "./roadmap-view.js";
 import { profileForm } from "./profile-view.js";
@@ -74,15 +74,19 @@ export function parentView(app) {
     checkin: { key: "checkin", label: "Check-in", content: block("Effort and wellbeing", guardrailsPanel(student, app)) },
     coming: { key: "coming", label: "Coming up", content: block("Coming up", comingUpPanel(student, app)) },
     agree: { key: "agree", label: "Do we agree?", content: block("Do we agree?", agreePanel(student, app, "parent")) },
-    projects: { key: "projects", label: "Projects", content: parentProjects(student, app) },
-    tasks: {
-      key: "tasks",
-      label: "Tasks",
+    // One page for the path: theme, project, its tasks, what came back, and the
+    // six parts as the result. Folded where it is reference, not daily work.
+    child: {
+      key: "child",
+      label: "Child",
       content: h(
         "div",
         { class: "stack" },
+        parentProjects(student, app),
         block("Tasks", tasksPanel(student, app)),
-        block("Submitted work", submittedWork(student, app.getAudio)),
+        flap(ui.open, "parent-submitted", `Submitted work (${live(student.reflections).length})`,
+          submittedWork(student, app.getAudio)),
+        flap(ui.open, "parent-parts", "The six parts", parentParts(student, app)),
       ),
     },
     plan: { key: "plan", label: "Year plan", content: roadmapSection(student, { ui, onSixthForm: app.setSixthForm }) },
@@ -93,7 +97,6 @@ export function parentView(app) {
     },
     money: { key: "money", label: "Money", content: block("Money planner", moneyPanel(student, app)) },
     guide: { key: "guide", label: "Guide", content: parentGuide(student, { ui }) },
-    parts: { key: "parts", label: "Profile", content: block("Profile", parentParts(student, app)) },
     profile: { key: "profile", label: "Settings", content: h("div", { class: "split split-wide-first" }, profile, balancer) },
     data: { key: "data", label: "Backup and privacy", content: h("div", { class: "split" }, backup, privacy) },
   };
@@ -108,14 +111,13 @@ export function parentView(app) {
       ? parts[0].content
       : tabs(ui, `parent-${key}`, parts, { className: "subtabs", label }),
   });
-  const { term, checkin, coming, agree, projects, tasks, plan, universities, money, guide, parts, data } = sections;
+  const { term, checkin, coming, agree, child, plan, universities, money, guide, data } = sections;
   return h(
     "main",
     { class: "parent has-tabs" },
     tabs(ui, "parent", [
       group("home", "Home", "home", [term, coming, agree, checkin]),
-      group("record", "Child", "child", [projects, tasks]),
-      group("parts", "Profile", "tasks", [parts]),
+      group("record", "Child", "child", [child]),
       group("planning", "Plan", "plan", [plan, universities, money, guide]),
       group("more", "More", "more", [sections.profile, data]),
     ], { className: "main-tabs", label: "Sections" }),

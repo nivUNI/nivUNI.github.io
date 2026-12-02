@@ -1,7 +1,7 @@
 // Device settings only. localStorage may be unavailable, so every call is
 // guarded and the app keeps working with defaults.
 
-const DEFAULTS = { mode: "parent", activeStudentId: null, wellbeingAskedAt: {}, moneyPlan: null };
+const DEFAULTS = { mode: "parent", activeStudentId: null, wellbeingAskedAt: {}, parentSeenAt: {}, moneyPlan: null };
 const ID = /^[A-Za-z0-9_-]{1,80}$/;
 
 export function createSettings(prefix) {
@@ -15,6 +15,14 @@ export function createSettings(prefix) {
     if (stored.wellbeingAskedAt && typeof stored.wellbeingAskedAt === "object") {
       values.wellbeingAskedAt = Object.fromEntries(
         Object.entries(stored.wellbeingAskedAt).filter(
+          ([id, at]) => ID.test(id) && typeof at === "string" && !Number.isNaN(Date.parse(at)),
+        ),
+      );
+    }
+    // When the parent last marked the student's activity as seen, per student.
+    if (stored.parentSeenAt && typeof stored.parentSeenAt === "object") {
+      values.parentSeenAt = Object.fromEntries(
+        Object.entries(stored.parentSeenAt).filter(
           ([id, at]) => ID.test(id) && typeof at === "string" && !Number.isNaN(Date.parse(at)),
         ),
       );

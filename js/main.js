@@ -136,6 +136,11 @@ async function start() {
       change(() => store.saveEntry(activeStudent().id, kind, entry), success),
     removeEntry: (kind, id, success) =>
       change(() => store.removeEntry(activeStudent().id, kind, id), success),
+    markSeen: () => {
+      const id = activeStudent().id;
+      settings.set("parentSeenAt", { ...settings.get("parentSeenAt"), [id]: new Date().toISOString() });
+      render();
+    },
     askWellbeing: () => {
       const id = activeStudent().id;
       settings.set("wellbeingAskedAt", { ...settings.get("wellbeingAskedAt"), [id]: new Date().toISOString() });
@@ -291,6 +296,7 @@ async function start() {
             adding,
             ui,
             moneySettings: settings.get("moneyPlan"),
+            seenAt: student ? settings.get("parentSeenAt")[student.id] ?? null : null,
             wellbeingAskedAt: student ? settings.get("wellbeingAskedAt")[student.id] ?? null : null,
           });
     root.replaceChildren(
