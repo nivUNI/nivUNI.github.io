@@ -136,7 +136,7 @@ function themeCards(selected, onChoose) {
   return { choose: () => choose(selected), nodes: [h("div", { class: "theme-grid" }, cards), idea] };
 }
 
-function parentPlanForm(student, { ui, onSave, now }) {
+export function parentPlanForm(student, { ui, onSave, now = new Date() }) {
   const term = currentTerm(student);
   const draft = term ?? planTerm(student, { theme: THEMES[0].key, experiments: [] }, now).at(-1);
   let chosen = term?.theme ?? null;
@@ -196,24 +196,31 @@ function parentPlanForm(student, { ui, onSave, now }) {
   );
 }
 
+// The theme is chosen in one place only, the Child tab. Home shows one line
+// about it, with a way there.
+function themeLine(student, term, app) {
+  const theme = term && themeFor(term.theme);
+  return h("section", { class: "card theme-line", "aria-label": "This term's theme" },
+    h("p", {}, term
+      ? [h("span", { "aria-hidden": "true" }, `${theme.icon} `), h("strong", {}, theme.label),
+        term.experiments[0] ? ` · ${term.experiments[0]}` : ""]
+      : `No theme picked yet. Choose one with ${student.nickname} in Child.`),
+    app && h("button", {
+      type: "button", class: "btn", onclick: () => app.openParent("record"),
+    }, term ? "See it in Child" : "Pick a theme"));
+}
+
 export function parentTerm(student, { ui, onSave, app, now = new Date() }) {
   const strength = currentStrength(student);
   const term = currentTerm(student);
   const done = answered(student.starter.parent) || strength;
-  const plan = parentPlanForm(student, { ui, onSave, now });
   return h(
     "div",
     { class: "stack term" },
+    themeLine(student, term, app),
     strength && parentStep(strength, ui, now),
     !done && h("section", { class: "card stack" },
       h("h2", { class: "section-title" }, "Starter questions"), parentQuestions(student, onSave)),
-    term
-      ? [termSummary(term, "Term plan"), app && profileLink(student, app, { forParent: true }),
-          flap(ui.open, "term-plan", "Change the plan", plan)]
-      : h("section", { class: "stack" },
-          h("h2", { class: "section-title" }, "Pick a theme"),
-          h("p", { class: "hint" }, "Choose together, and let your child decide."),
-          plan),
     done && flap(ui.open, "term-parent", "Strength and starter answers", parentQuestions(student, onSave)),
     answered(student.starter.child) &&
       flap(ui.open, "term-child", "What your child said", childAnswers(student)),

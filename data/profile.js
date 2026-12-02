@@ -120,6 +120,7 @@ export const PROFILE_PARTS = [
     icon: "🌱",
     label: "Depth",
     fills: "One or two projects kept going for months, not many short ones.",
+    fillsChild: "One or two projects you keep going for months.",
     why: "Stanford: depth in one or two activities shows more than joining five or six clubs. Making Caring Common: two or three activities with depth.",
   },
   {
@@ -127,6 +128,7 @@ export const PROFILE_PARTS = [
     icon: "📚",
     label: "Beyond school",
     fills: "Reading, talks or tests past the syllabus, and what was learned.",
+    fillsChild: "Reading, talks or puzzles past what school covers, and what you learned.",
     why: "Cambridge: what you learned matters more than how many things you did. UCAS names super-curricular work.",
   },
   {
@@ -134,6 +136,7 @@ export const PROFILE_PARTS = [
     icon: "🌍",
     label: "Real impact",
     fills: "Something used by people outside the family.",
+    fillsChild: "Something people outside your family use.",
     why: "Stanford looks for impact beyond lessons. Yale looks for contribution to the community.",
   },
   {
@@ -141,6 +144,7 @@ export const PROFILE_PARTS = [
     icon: "🏆",
     label: "Outside proof",
     fills: "A competition entry, a showcase, or feedback from someone expert.",
+    fillsChild: "A competition, a showcase, or feedback from an expert.",
     why: "UCAS names competitions as things to mention. NTU looks for exceptional achievements.",
   },
   {
@@ -148,6 +152,7 @@ export const PROFILE_PARTS = [
     icon: "🎙️",
     label: "Own voice",
     fills: "Recordings of your child explaining the work without notes.",
+    fillsChild: "Recordings of you explaining your work without notes.",
     why: "LSE: write it yourself. Oxford and Cambridge interview many applicants.",
   },
   {
@@ -155,6 +160,7 @@ export const PROFILE_PARTS = [
     icon: "🧑‍🏫",
     label: "A teacher who knows the work",
     fills: "A teacher has seen the project or given feedback.",
+    fillsChild: "A teacher who has seen your project or given you feedback.",
     why: "Yale and MIT ask for letters from two teachers who know the applicant.",
   },
 ];

@@ -15,7 +15,7 @@ const demo = new URLSearchParams(location.search).get("demo") === "1";
 const root = document.getElementById("app");
 const messages = document.getElementById("messages");
 // The browser's own bars match each theme's page colour in styles.css.
-const THEME_COLOURS = { parent: "#ffffff", student: "#0b0f26" };
+const THEME_COLOURS = { parent: "#ffffff", student: "#0e1030" };
 
 function notify(kind, text) {
   messages.replaceChildren(banner(kind, text));
