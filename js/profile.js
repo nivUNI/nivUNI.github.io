@@ -241,3 +241,25 @@ export function stretchTask(student, project) {
     prompt: `${rung.stretch} ${rung.child[0]}\n\nFor example: ${example}`,
   });
 }
+
+// ---- This term and the profile ----
+
+// How the current term plan ties to the profile: the project that carries its
+// theme (or null), and how much evidence each part gained since the term began.
+export function termLink(student, term) {
+  if (!term) return null;
+  const going = projects(student).filter((p) => p.status === "going");
+  const project = going.find((p) => p.theme === term.theme) ?? null;
+  const since = time(term.date);
+  const thisTerm = Object.fromEntries(profileParts(student).map((part) => [
+    part.key,
+    part.evidence.filter((e) => time(e.date) >= since).length,
+  ]));
+  return { project, thisTerm };
+}
+
+// A project started from the term plan: the first experiment names it, and it
+// takes the term's theme.
+export function projectFromTerm(term, idea, now = nowIso()) {
+  return createProject({ name: term.experiments[0] || idea, theme: term.theme }, now);
+}

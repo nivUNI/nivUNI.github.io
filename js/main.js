@@ -100,12 +100,18 @@ async function start() {
     navigator.storage?.persist?.().catch(() => {});
   }
 
+  // Parent tabs are grouped: a tab, then a part inside it.
+  function showSection(tab, part) {
+    ui.tab.parent = tab;
+    ui.tab[`parent-${tab}`] = part;
+  }
+
   const actions = {
     draft: () => (draft ??= createStudent()),
     saveStudent: (student) =>
       change(async () => {
         // A new student starts on this term.
-        if (!store.get(student.id)) ui.tab.parent = "term";
+        if (!store.get(student.id)) showSection("home", "term");
         const saved = await store.saveStudent(student);
         settings.set("activeStudentId", saved.id);
         adding = false;
@@ -121,7 +127,7 @@ async function start() {
       change(async () => {
         await store.removeStudent(id);
         settings.set("activeStudentId", null);
-        ui.tab.parent = "term";
+        showSection("home", "term");
       }, "Student removed."),
     setSixthForm: (value) =>
       change(() => store.saveStudent({ ...activeStudent(), pathway: { sixthForm: value } })),
@@ -149,6 +155,17 @@ async function start() {
     saveTerm: (fields) =>
       change(() => store.saveStudent({ ...activeStudent(), ...fields }), "Saved."),
     redraw: () => render(),
+    // Jump to a part of the app, such as from the profile to This term.
+    openParent: (tab, part) => {
+      showSection(tab, part);
+      render();
+      window.scrollTo({ top: 0 });
+    },
+    openStudent: (key) => {
+      ui.tab.student = key;
+      render();
+      window.scrollTo({ top: 0 });
+    },
     saveMoneySettings: (next) => {
       settings.set("moneyPlan", next);
       render();

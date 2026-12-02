@@ -9,9 +9,10 @@ import {
 import { live } from "../entries.js";
 import {
   activeProject, claimRung, confirm, createEvidence, createProject, createSkip, nextNudge,
-  pendingClaim, profileParts, projectById, projects, rungFor, rungsReached, stretchTask, weeksKeptGoing,
+  pendingClaim, profileParts, projectById, projectFromTerm, projects, rungFor, rungsReached, stretchTask, termLink,
+  weeksKeptGoing,
 } from "../profile.js";
-import { themeFor } from "../terms.js";
+import { currentTerm, themeFor } from "../terms.js";
 
 const dateText = (iso) =>
   new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
@@ -64,9 +65,10 @@ function projectCard(student, project, { forParent, onStatus }) {
 }
 
 // Name and theme for a new project.
-function projectForm(prefix, onSave, { suggestedTheme } = {}) {
+function projectForm(prefix, onSave, { suggestedTheme, suggestedName } = {}) {
   const name = h("input", {
     id: `${prefix}-project-name`, class: "control", maxlength: "200", autocomplete: "off",
+    value: suggestedName ?? "",
   });
   const theme = select(`${prefix}-project-theme`, suggestedTheme ?? THEMES[0].key,
     THEMES.map((t) => [t.key, `${t.icon} ${t.label}`]));
@@ -91,6 +93,83 @@ function projectForm(prefix, onSave, { suggestedTheme } = {}) {
     h("div", { class: "form-grid" }, field("Project name", name), field("Theme", theme)),
     problem,
     h("div", { class: "actions" }, h("button", { type: "submit", class: "btn btn-primary" }, "Start project")),
+  );
+}
+
+// A new project's form starts from the term plan: its theme and first experiment.
+function fromTerm(student) {
+  const term = currentTerm(student);
+  return term ? { suggestedTheme: term.theme, suggestedName: term.experiments[0] } : {};
+}
+
+// The term plan at the top of the profile, so the two read as one story: the
+// theme and experiment picked this term become the project the parts fill from.
+export function termCard(student, app, { forParent }) {
+  const term = currentTerm(student);
+  const openTerm = () => (forParent ? app.openParent("home", "term") : app.openStudent("term"));
+  if (!term) {
+    return h("section", { class: "card stack term-link", "aria-label": "This term" },
+      h("span", { class: "mono" }, "This term"),
+      h("p", {}, forParent
+        ? `No theme picked yet. Pick one with ${student.nickname} in This term; it becomes the first project here.`
+        : "You haven't picked a theme yet. Pick one in This term; it becomes your first project here."),
+      h("div", { class: "actions" },
+        h("button", { type: "button", class: "btn", onclick: openTerm }, "Go to This term")));
+  }
+  const theme = themeFor(term.theme);
+  const link = termLink(student, term);
+  const gained = Object.values(link.thisTerm).reduce((a, b) => a + b, 0);
+  return h(
+    "section",
+    { class: "card stack term-link", "aria-label": "This term" },
+    h("span", { class: "mono" }, "This term"),
+    h("p", {}, h("span", { "aria-hidden": "true" }, `${theme.icon} `), h("strong", {}, theme.label),
+      term.experiments[0] ? ` · ${term.experiments[0]}` : ""),
+    link.project
+      ? h("p", { class: "hint" },
+        `This term's work goes into the project "${link.project.name}": ${rungsReached(student, link.project.id)} of ${RUNGS.length} rungs. `,
+        gained ? `${gained} new ${gained === 1 ? "item" : "items"} in the six parts this term.` : "Nothing new in the six parts yet this term.")
+      : h("p", { class: "hint" }, forParent
+        ? "Not a project yet, so it can't fill the six parts. Start it as one to track its rungs."
+        : "Not a project yet. Start it as one to climb the rungs."),
+    h("div", { class: "actions" },
+      !link.project && h("button", {
+        type: "button", class: "btn btn-primary",
+        onclick: () => app.saveEntry("projects", projectFromTerm(term, theme.idea), "Project started from this term."),
+      }, "Start it as a project"),
+      h("button", { type: "button", class: "btn", onclick: openTerm }, forParent ? "Open This term" : "See my term")),
+  );
+}
+
+// On This term: what the term plan has added to the profile so far, part by
+// part, with a way to start the experiment as a project and to open the profile.
+export function profileLink(student, app, { forParent }) {
+  const term = currentTerm(student);
+  if (!term) return null;
+  const link = termLink(student, term);
+  const openProfile = () => (forParent ? app.openParent("record") : app.openStudent("record"));
+  const parts = profileParts(student);
+  return h(
+    "section",
+    { class: "card stack profile-link", "aria-label": "In the profile" },
+    h("h2", { class: "subhead" }, forParent ? "What this term adds to the profile" : "What this adds to my profile"),
+    link.project
+      ? [h("p", { class: "hint" }, `Project: ${link.project.name}`), ladder(student, link.project)]
+      : h("p", { class: "hint" }, forParent
+        ? "The experiment is not a project yet. As a project, each rung it climbs fills the six parts."
+        : "Start it as a project and each step you take fills your profile."),
+    h("ul", { class: "part-chips", "aria-label": "Added this term" },
+      parts.map((part) => {
+        const n = link.thisTerm[part.key];
+        return h("li", { class: `part-chip${n ? " has-new" : ""}`, "data-part": part.key },
+          part.label, h("span", { class: "mono" }, n ? ` +${n}` : " 0"));
+      })),
+    h("div", { class: "actions" },
+      !link.project && h("button", {
+        type: "button", class: "btn btn-primary",
+        onclick: () => app.saveEntry("projects", projectFromTerm(term, themeFor(term.theme).idea), "Project started from this term."),
+      }, "Start it as a project"),
+      h("button", { type: "button", class: "btn", onclick: openProfile }, forParent ? "Open the profile" : "See my profile")),
   );
 }
 
@@ -138,7 +217,7 @@ function nudgeCard(student, nudge, app) {
 
   let actions;
   if (nudge.kind === "start") {
-    actions = [projectForm("child", (p) => app.saveEntry("projects", p, "Project started."))];
+    actions = [projectForm("child", (p) => app.saveEntry("projects", p, "Project started."), fromTerm(student))];
   } else if (nudge.kind === "quiet") {
     actions = [h("div", { class: "actions" },
       h("button", {
@@ -197,11 +276,12 @@ export function studentProfile(student, app) {
     "div",
     { class: "stack" },
     h("h2", { class: "section-title" }, "My profile"),
+    termCard(student, app, { forParent: false }),
     nudgeCard(student, nudge, app),
     list.map((p) => projectCard(student, p, { forParent: false, onStatus })),
     activeProject(student) &&
       flap(app.ui.open, "child-new-project", "Start another project",
-        projectForm("child-more", (p) => app.saveEntry("projects", p, "Project started."))),
+        projectForm("child-more", (p) => app.saveEntry("projects", p, "Project started."), fromTerm(student))),
   );
 }
 
@@ -287,13 +367,15 @@ function evidenceForm(student, app) {
   );
 }
 
-function partCard(part) {
+function partCard(part, thisTerm) {
   const count = part.evidence.length;
+  const fresh = thisTerm?.[part.key] ?? null;
   return h(
     "article",
     { class: "card stack part-card", "data-part": part.key },
     h("div", { class: "row-meta" },
-      h("span", { class: `tag ${count ? "tag-verified" : ""}` }, count ? `${count} ${count === 1 ? "item" : "items"}` : "Nothing yet")),
+      h("span", { class: `tag ${count ? "tag-verified" : ""}` }, count ? `${count} ${count === 1 ? "item" : "items"}` : "Nothing yet"),
+      fresh !== null && h("span", { class: "mono", "data-this-term": String(fresh) }, fresh ? `${fresh} this term` : "None this term")),
     h("h3", { class: "subhead" }, part.label),
     h("p", { class: "hint" }, part.fills),
     count > 0 && h("ul", { class: "plain-list evidence-list" },
@@ -310,6 +392,7 @@ export function parentProfile(student, app) {
   return h(
     "div",
     { class: "stack profile-record" },
+    termCard(student, app, { forParent: true }),
     h("p", {}, PROFILE_INTRO),
     banner("info", h("p", {}, PROFILE_GUARDRAILS), h("p", { class: "hint" }, PROFILE_REVIEW_NOTE)),
     toConfirm(student, app),
@@ -321,13 +404,14 @@ export function parentProfile(student, app) {
       h("p", { class: "hint" }, `${student.nickname} sees: "${nudge.child}"`),
     ),
     h("h3", { class: "section-title" }, "The six parts"),
-    h("div", { class: "row-grid" }, profileParts(student).map(partCard)),
+    h("div", { class: "row-grid" },
+      profileParts(student).map((part) => partCard(part, termLink(student, currentTerm(student))?.thisTerm))),
     h("h3", { class: "section-title" }, "Projects"),
     list.length === 0
       ? h("p", {}, `No project yet. ${student.nickname} can start one in "My profile", or you can start one here.`)
       : h("div", { class: "row-grid" }, list.map((p) => projectCard(student, p, { forParent: true, onStatus }))),
     flap(app.ui.open, "parent-new-project", "Start a project",
-      projectForm("parent", (p) => app.saveEntry("projects", p, "Project started."))),
+      projectForm("parent", (p) => app.saveEntry("projects", p, "Project started."), fromTerm(student))),
     flap(app.ui.open, "parent-evidence", "Add evidence", evidenceForm(student, app)),
   );
 }

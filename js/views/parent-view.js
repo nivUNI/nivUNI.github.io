@@ -69,43 +69,58 @@ export function parentView(app) {
       ),
     );
 
+  const sections = {
+    term: { key: "term", label: "This term", content: parentTerm(student, { ui, onSave: app.saveTerm, app }) },
+    coming: { key: "coming", label: "Coming up", content: block("Coming up", comingUpPanel(student, app)) },
+    agree: { key: "agree", label: "Do we agree?", content: block("Do we agree?", agreePanel(student, app, "parent")) },
+    tasks: {
+      key: "tasks",
+      label: "Tasks",
+      content: h(
+        "div",
+        { class: "stack" },
+        h(
+          "div",
+          { class: "split" },
+          block("Tasks", tasksPanel(student, app)),
+          block("Effort and wellbeing", guardrailsPanel(student, app)),
+        ),
+        block("Submitted work", submittedWork(student, app.getAudio)),
+      ),
+    },
+    plan: { key: "plan", label: "Year plan", content: roadmapSection(student, { ui, onSixthForm: app.setSixthForm }) },
+    universities: {
+      key: "universities",
+      label: `Universities (${chosen})`,
+      content: universityPicker(student, { ui, onSave: app.setUniversities }),
+    },
+    money: { key: "money", label: "Money", content: block("Money planner", moneyPanel(student, app)) },
+    guide: { key: "guide", label: "Guide", content: parentGuide(student, { ui }) },
+    record: { key: "record", label: "Profile", content: block("Profile", parentProfile(student, app)) },
+    profile: { key: "profile", label: "Settings", content: h("div", { class: "split split-wide-first" }, profile, balancer) },
+    data: { key: "data", label: "Backup and privacy", content: h("div", { class: "split" }, backup, privacy) },
+  };
+
+  // Five tabs at most, as Apple advises for a phone tab bar. A tab with
+  // several parts shows them as a second row of tabs inside it.
+  const group = (key, label, iconName, parts) => ({
+    key,
+    label,
+    icon: iconName,
+    content: parts.length === 1
+      ? parts[0].content
+      : tabs(ui, `parent-${key}`, parts, { className: "subtabs", label }),
+  });
+  const { term, coming, agree, tasks: taskPart, plan, universities, money, guide, record, data } = sections;
   return h(
     "main",
-    { class: "parent" },
+    { class: "parent has-tabs" },
     tabs(ui, "parent", [
-      { key: "term", label: "This term", content: parentTerm(student, { ui, onSave: app.saveTerm }) },
-      { key: "record", label: "Profile", content: block("Profile", parentProfile(student, app)) },
-      { key: "coming", label: "Coming up", content: block("Coming up", comingUpPanel(student, app)) },
-      {
-        key: "tasks",
-        label: "Tasks",
-        content: h(
-          "div",
-          { class: "stack" },
-          h(
-            "div",
-            { class: "split" },
-            block("Tasks", tasksPanel(student, app)),
-            block("Effort and wellbeing", guardrailsPanel(student, app)),
-          ),
-          block("Submitted work", submittedWork(student, app.getAudio)),
-        ),
-      },
-      { key: "plan", label: "Plan", content: roadmapSection(student, { ui, onSixthForm: app.setSixthForm }) },
-      { key: "money", label: "Money", content: block("Money planner", moneyPanel(student, app)) },
-      { key: "agree", label: "Do we agree?", content: block("Do we agree?", agreePanel(student, app, "parent")) },
-      { key: "guide", label: "Guide", content: parentGuide(student, { ui }) },
-      {
-        key: "universities",
-        label: `Universities (${chosen})`,
-        content: universityPicker(student, { ui, onSave: app.setUniversities }),
-      },
-      {
-        key: "profile",
-        label: "Settings",
-        content: h("div", { class: "split split-wide-first" }, profile, balancer),
-      },
-      { key: "data", label: "Data", content: h("div", { class: "split" }, backup, privacy) },
-    ]),
+      group("home", "Home", "home", [term, coming, agree]),
+      group("tasks", "Tasks", "tasks", [taskPart]),
+      group("planning", "Plan", "plan", [plan, universities, money, guide]),
+      group("record", "Child", "child", [record]),
+      group("more", "More", "more", [sections.profile, data]),
+    ], { className: "main-tabs", label: "Sections" }),
   );
 }

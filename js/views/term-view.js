@@ -7,6 +7,7 @@ import {
 } from "../../data/guidance.js";
 import { chooseStrength, currentStrength, guideFor, guideWeek } from "../strengths.js";
 import { currentTerm, dayText, planTerm, themeFor } from "../terms.js";
+import { profileLink } from "./record-view.js";
 
 const answered = (answers) => Object.values(answers).some((value) => value.trim());
 
@@ -195,7 +196,7 @@ function parentPlanForm(student, { ui, onSave, now }) {
   );
 }
 
-export function parentTerm(student, { ui, onSave, now = new Date() }) {
+export function parentTerm(student, { ui, onSave, app, now = new Date() }) {
   const strength = currentStrength(student);
   const term = currentTerm(student);
   const done = answered(student.starter.parent) || strength;
@@ -207,7 +208,8 @@ export function parentTerm(student, { ui, onSave, now = new Date() }) {
     !done && h("section", { class: "card stack" },
       h("h2", { class: "section-title" }, "Starter questions"), parentQuestions(student, onSave)),
     term
-      ? [termSummary(term, "Term plan"), flap(ui.open, "term-plan", "Change the plan", plan)]
+      ? [termSummary(term, "Term plan"), app && profileLink(student, app, { forParent: true }),
+          flap(ui.open, "term-plan", "Change the plan", plan)]
       : h("section", { class: "stack" },
           h("h2", { class: "section-title" }, "Pick a theme"),
           h("p", { class: "hint" }, "Choose together, and let your child decide."),
@@ -295,7 +297,7 @@ function childQuestions(student, onSave) {
   );
 }
 
-export function studentTerm(student, { ui, onSave, now = new Date() }) {
+export function studentTerm(student, { ui, onSave, app, now = new Date() }) {
   if (!answered(student.starter.child)) {
     return h("div", { class: "stack term" },
       h("section", { class: "card stack" }, childQuestions(student, onSave)));
@@ -328,6 +330,7 @@ export function studentTerm(student, { ui, onSave, now = new Date() }) {
     { class: "stack term" },
     step,
     termSummary(term, "My term"),
+    app && profileLink(student, app, { forParent: false }),
     flap(ui.open, "child-theme", "Change my theme", themePicker(student, onSave)),
     answers,
   );

@@ -190,7 +190,7 @@ export function studentView(app) {
       : h("div", { class: "split" }, entries.map((entry) => reflectionCard(entry, getAudio))),
   );
   const items = [
-    { key: "term", label: "This term", content: studentTerm(student, { ui, onSave }) },
+    { key: "term", label: "This term", content: studentTerm(student, { ui, onSave, app }) },
     { key: "record", label: "My profile", content: studentProfile(student, app) },
     {
       key: "path",

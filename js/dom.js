@@ -77,13 +77,30 @@ export function flap(openKeys, key, title, ...children) {
 }
 
 // Tabs that show one panel at a time. All panels exist, only one is visible.
-export function tabs(ui, group, items) {
+// items: [{ key, label, content, icon? }]. options.className adds a class to
+// the tab list, such as "subtabs" for a second row inside a tab.
+export function tabs(ui, group, items, options = {}) {
   const buttons = [];
   const panels = items.map((item) =>
     h("div", {
       class: "tab-panel", role: "tabpanel", id: `${group}-${item.key}-panel`,
       "aria-labelledby": `${group}-${item.key}-tab`,
     }, item.content));
+
+  // On narrow screens the tab list scrolls sideways. Mark which edges hide
+  // more tabs (CSS fades them) and keep the chosen tab in view.
+  function markEdges() {
+    const left = strip.scrollLeft > 2;
+    const right = strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 2;
+    strip.dataset.more = [left && "left", right && "right"].filter(Boolean).join(" ");
+  }
+
+  function reveal(button) {
+    if (strip.scrollWidth <= strip.clientWidth) return;
+    const target = button.offsetLeft - (strip.clientWidth - button.offsetWidth) / 2;
+    strip.scrollTo({ left: Math.max(0, target), behavior: "auto" });
+    markEdges();
+  }
 
   function choose(key) {
     ui.tab[group] = key;
@@ -92,6 +109,7 @@ export function tabs(ui, group, items) {
       panels[i].hidden = !on;
       buttons[i].setAttribute("aria-selected", String(on));
       buttons[i].tabIndex = on ? 0 : -1;
+      if (on) reveal(buttons[i]);
     });
   }
 
@@ -101,23 +119,42 @@ export function tabs(ui, group, items) {
       "data-tab": item.key, "aria-controls": `${group}-${item.key}-panel`,
       onclick: () => choose(item.key),
       onkeydown: (event) => {
-        const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
-        if (!step) return;
+        const last = items.length - 1;
+        const moves = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: last };
+        if (!(event.key in moves)) return;
         event.preventDefault();
-        const next = (i + step + items.length) % items.length;
+        const next = (moves[event.key] + items.length) % items.length;
         choose(items[next].key);
         buttons[next].focus();
       },
-    }, item.label));
+    }, item.icon ? [icon(item.icon), h("span", { class: "tab-label" }, item.label)] : item.label));
   });
 
+  const strip = h("div", {
+    class: ["tabs", options.className].filter(Boolean).join(" "),
+    role: "tablist", "aria-label": options.label, onscroll: () => markEdges(),
+  }, buttons);
   const wanted = ui.tab[group];
-  choose(items.some((item) => item.key === wanted) ? wanted : items[0].key);
-  return [h("div", { class: "tabs", role: "tablist" }, buttons), panels];
+  const first = items.some((item) => item.key === wanted) ? wanted : items[0].key;
+  choose(first);
+  // The list has no size until it is on the page.
+  requestAnimationFrame(() => {
+    const on = buttons[items.findIndex((item) => item.key === first)];
+    if (on?.isConnected) reveal(on);
+    if (strip.isConnected) markEdges();
+  });
+  // Turning an iPad changes the width, and with it which edges hide tabs.
+  if (globalThis.ResizeObserver) new ResizeObserver(() => markEdges()).observe(strip);
+  return [strip, panels];
 }
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const ICONS = {
+  home: "M3 11 12 4l9 7M5 9.5V20h5v-6h4v6h5V9.5",
+  tasks: "M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2",
+  plan: "M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14",
+  child: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 9c0-3.900 3.100-7 7-7s7 3.100 7 7",
+  more: "M5 10.500a1.500 1.500 0 1 1 0 3 1.500 1.500 0 0 1 0-3Zm7 0a1.500 1.500 0 1 1 0 3 1.500 1.500 0 0 1 0-3Zm7 0a1.500 1.500 0 1 1 0 3 1.500 1.500 0 0 1 0-3Z",
   explore: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm3.5 5.5-2 5-5 2 2-5 5-2Z",
   courses: "M4 5c3-1.5 5.5-1 8 1 2.500-2 5-2.500 8-1v13c-3-1.5-5.500-1-8 1-2.500-2-5-2.500-8-1V5Zm8 1v13",
   sixth: "m2 9 10-5 10 5-10 5L2 9Zm4 2.500V16c3.500 3 8.500 3 12 0v-4.500M22 9v6",
