@@ -520,6 +520,11 @@ function partTiles(parts, thisTerm, app) {
       count > 0
         ? h("ul", { class: "plain-list evidence-list" }, part.evidence.slice(0, 3).map((e) => h("li", {}, e.text)))
         : h("p", { class: "part-first-step" }, part.firstStep ?? "Nothing here yet."),
+      part.examples?.length > 0 && h("div", { class: "part-examples" },
+        h("h4", { class: "subhead" }, "Real examples of what counts"),
+        h("ul", { class: "plain-list" }, part.examples.map((e) => h("li", {},
+          e.summary ? `${e.text} ` : `“${e.text}” `,
+          h("a", { href: e.url, target: "_blank", rel: "noopener", "aria-label": `${e.who}: open the page (new tab)` }, `${e.who} ↗`))))),
       part.said?.length
         ? h("div", { class: "part-said" },
           h("h4", { class: "subhead" }, "What universities say"),

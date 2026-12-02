@@ -113,6 +113,12 @@ export const THEME_EXAMPLES = {
 // (official admissions pages, checked 2 Dec 2026). `icon` shows on the part's
 // card; PART_GOAL pieces of evidence make a part well evidenced. No university
 // counts pieces of evidence: the count only says when a part has enough to show.
+// `examples`: real things these universities name as counting, word for word from
+// the same kind of page (checked 2 Dec 2026). None of them is a whole applicant
+// profile: no university publishes one. Adult has none yet; do not invent one.
+// An example with `summary: true` is our own short summary, not a quote (shown without
+// quote marks). The Johns Hopkins ones were read twice by helper agents; the site blocks
+// scripted checks, so re-check them by hand in a browser.
 // `said`: word-for-word lines from official admissions pages, read 2 Dec 2026
 // (docs/research/university-admissions.md). Keep them verbatim, with the page link.
 export const PART_GOAL = 3;
@@ -130,6 +136,11 @@ export const PROFILE_PARTS = [
       { who: "Stanford", uni: "stanford", url: "https://admission.stanford.edu/apply/overview/", quote: "an exceptional depth of experience in one or two activities may demonstrate your passion more than minimal participation in five or six clubs." },
       { who: "Harvard (Making Caring Common)", uni: "harvard", url: "https://mcc.gse.harvard.edu/resources-for-families/5-tips-for-more-caring-college-admissions", quote: "immersive, sustained, authentically chosen" },
     ],
+    examples: [
+      { who: "Tufts", uni: "tufts", url: "https://admissions.tufts.edu/blogs/inside-admissions/post/extracurriculars-what-counts-4/", text: "Have you been on a sports team all of high school and made captain senior year?" },
+      { who: "NUS Computing", uni: "nus", url: "https://www.comp.nus.edu.sg/admissions/faq/", text: "Focus on showing sustained commitment, genuine curiosity, and evidence of what you have learnt and done over time." },
+      { who: "Johns Hopkins, Essays That Worked", uni: "jhu", url: "https://apply.jhu.edu/hopkins-insider/the-two-sides-of-america/", summary: true, text: "A student worked on the family cattle farm every summer. They began with a small job picking up pinecones, took on bigger jobs each year, and at 16 became an employee of the family cattle company." },
+    ],
     why: "Stanford: depth in one or two activities may show more than joining five or six clubs. Making Caring Common: service that is sustained and chosen.",
   },
   {
@@ -142,6 +153,11 @@ export const PROFILE_PARTS = [
     said: [
       { who: "LSE", uni: "lse", url: "https://www.lse.ac.uk/study-at-lse/Undergraduate/Prospective-Students/How-to-Apply/Completing-the-UCAS-form/Personal-Statement", quote: "At least 80% of the personal statement should emphasise your interest in the programme" },
       { who: "Cambridge", uni: "cambridge", url: "https://www.undergraduate.study.cam.ac.uk/super-curricular-activities", quote: "Super-curricular activities are not mandatory. However, they can help you make a competitive application." },
+    ],
+    examples: [
+      { who: "Christ's College, Cambridge", uni: "cambridge", url: "https://www.christs.cam.ac.uk/international-students/apply/statement", text: "Relevant reading (and thinking about what you're reading!) or use of skill-development websites; science Olympiads, essay competitions, mooting, relevant work placements or volunteering." },
+      { who: "Cambridge", uni: "cambridge", url: "https://www.undergraduate.study.cam.ac.uk/super-curricular-activities", text: "If you are into current affairs, listen to a news or politics podcast." },
+      { who: "Johns Hopkins, Essays That Worked", uni: "jhu", url: "https://apply.jhu.edu/hopkins-insider/in-the-belly-of-the-ship/", summary: true, text: "A student spent months on policy research, interviews and water sampling to find out why a ship's crew had no treated water." },
     ],
     why: "UK universities want most of the personal statement about the subject: at least 80% at LSE. Cambridge and UCAS name super-curricular work.",
   },
@@ -156,6 +172,11 @@ export const PROFILE_PARTS = [
       { who: "Stanford", uni: "stanford", url: "https://admission.stanford.edu/apply/overview/", quote: "You may also have work or family responsibilities. These are as important as any other extracurricular activity." },
       { who: "Yale", uni: "yale", url: "https://admissions.yale.edu/what-yale-looks-for", quote: "who invest in supporting others" },
     ],
+    examples: [
+      { who: "Tufts", uni: "tufts", url: "https://admissions.tufts.edu/blogs/inside-admissions/post/extracurriculars-what-counts-4/", text: "Caring for family members, helping with household chores, or even providing language translation support" },
+      { who: "Tufts", uni: "tufts", url: "https://admissions.tufts.edu/blogs/inside-admissions/post/extracurriculars-what-counts-4/", text: "Sharing how you have worked to positively impact an organization or community" },
+      { who: "Johns Hopkins, Essays That Worked", uni: "jhu", url: "https://apply.jhu.edu/hopkins-insider/in-the-belly-of-the-ship/", summary: true, text: "The same student led water safety sessions for the crew and petitioned a department of transportation for new rules on small vessels' access to clean water. The essay does not say whether the rules changed." },
+    ],
     why: "Stanford counts work and family duties as much as any activity. Yale looks for applicants who support others. Counts most in the US and Singapore.",
   },
   {
@@ -168,6 +189,10 @@ export const PROFILE_PARTS = [
     said: [
       { who: "NUS", uni: "nus", url: "https://www.nus.edu.sg/oam/admissions/aptitude-based-admissions", quote: "list up to four achievements, co-curricular activities, or non-academic activities" },
       { who: "MIT (a warning)", uni: "mit", url: "https://mitadmissions.org/apply/prepare/summer/", quote: "Most summer programs admit all or most students who can pay the (often high) tuition." },
+    ],
+    examples: [
+      { who: "NUS Computing", uni: "nus", url: "https://www.comp.nus.edu.sg/admissions/faq/", text: "Earning medals in competitions such as the National Informatics Olympiad or Singapore Mathematical Olympiad" },
+      { who: "NUS Computing", uni: "nus", url: "https://www.comp.nus.edu.sg/admissions/faq/", text: "successful participation in national or international hackathons and competitions" },
     ],
     why: "UCAS names competitions. NUS asks for up to four achievements. Free, judged entries count; paying to take part proves little.",
   },
@@ -182,6 +207,9 @@ export const PROFILE_PARTS = [
       { who: "Yale", uni: "yale", url: "https://admissions.yale.edu/what-yale-looks-for", quote: "If an essay doesn't sound like the person who writes it, it cannot serve very well as a personal statement." },
       { who: "LSE", uni: "lse", url: "https://www.lse.ac.uk/study-at-lse/Undergraduate/Prospective-Students/How-to-Apply/Completing-the-UCAS-form/Personal-Statement", quote: "Our Selectors look for students who can best reflect on the experiences and academic ideas they have encountered through the opportunities available to them, not those who have had the best opportunities." },
     ],
+    examples: [
+      { who: "Christ's College, Cambridge", uni: "cambridge", url: "https://www.christs.cam.ac.uk/international-students/apply/statement", text: "briefly revisit texts you've already read if you plan on mentioning them in your personal statement" },
+    ],
     why: "Practice for what universities ask: a statement in the student's own words (Yale, Harvard, LSE) and, for some, an interview (Oxford, Cambridge).",
   },
   {
@@ -195,6 +223,8 @@ export const PROFILE_PARTS = [
     said: [
       { who: "Yale", uni: "yale", url: "https://admissions.yale.edu/what-yale-looks-for", quote: "two teachers who know you well" },
       { who: "NTU (older 2020 guide)", uni: "ntu", url: "https://www3.ntu.edu.sg/oad2/website_files/aba.pdf", quote: "not a family member or relative" },
+    ],
+    examples: [
     ],
     why: "Yale and MIT ask for letters from teachers who know the applicant. NTU asks for appraisals from someone who is not family.",
   },
