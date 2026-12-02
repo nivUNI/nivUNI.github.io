@@ -13,7 +13,7 @@ export const PROFILE_INTRO =
 
 // The rules that pick the next nudge. Days and weeks, editable.
 export const PROFILE_RULES = {
-  depthWeeks: 12, // a project kept going this long counts as depth
+  depthWeeks: 26, // a project kept going this long (about six months) counts as depth
   quietDays: 21, // no activity this long: ask whether to keep going, change or stop
   voiceDays: 90, // no recording this long: ask for one
   teacherDays: 365, // no teacher has seen the work this long: suggest showing one
@@ -109,35 +109,37 @@ export const THEME_EXAMPLES = {
   },
 };
 
-// The six parts of the profile, from what universities say they look for.
-// `icon` shows on the part's card; PART_GOAL pieces of evidence make it strong.
+// The six parts of the profile, from what universities say they look for
+// (official admissions pages, checked 2 Dec 2026). `icon` shows on the part's
+// card; PART_GOAL pieces of evidence make a part well evidenced. No university
+// counts pieces of evidence: the count only says when a part has enough to show.
 export const PART_GOAL = 3;
-export const PART_STATES = ["Not started", "Started", "Growing", "Strong"];
+export const PART_STATES = ["Not started", "Started", "Growing", "Well evidenced"];
 
 export const PROFILE_PARTS = [
   {
     key: "depth",
     icon: "🌱",
     label: "Depth",
-    fills: "One or two projects kept going for months, not many short ones.",
-    fillsChild: "One or two projects you keep going for months.",
-    why: "Stanford: depth in one or two activities shows more than joining five or six clubs. Making Caring Common: two or three activities with depth.",
+    fills: "One or two projects kept going for about six months or more, not many short ones.",
+    fillsChild: "One or two projects you keep going for six months or more.",
+    why: "Stanford: depth in one or two activities may show more than joining five or six clubs. Making Caring Common: service that is sustained and chosen.",
   },
   {
     key: "beyond",
     icon: "📚",
-    label: "Beyond school",
-    fills: "Reading, talks or tests past the syllabus, and what was learned.",
+    label: "Beyond the syllabus",
+    fills: "Reading, talks or tests past the syllabus, linked to a subject, and what was learned.",
     fillsChild: "Reading, talks or puzzles past what school covers, and what you learned.",
-    why: "Cambridge: what you learned matters more than how many things you did. UCAS names super-curricular work.",
+    why: "UK universities want most of the personal statement about the subject: at least 80% at LSE. Cambridge and UCAS name super-curricular work.",
   },
   {
     key: "impact",
     icon: "🌍",
     label: "Real impact",
-    fills: "Something used by people outside the family.",
-    fillsChild: "Something people outside your family use.",
-    why: "Stanford looks for impact beyond lessons. Yale looks for contribution to the community.",
+    fills: "Something used by people outside the family, or a real job or family duty.",
+    fillsChild: "Something people outside your family use, or a job you do for real.",
+    why: "Stanford counts work and family duties as much as any activity. Yale looks for applicants who support others. Counts most in the US and Singapore.",
   },
   {
     key: "proof",
@@ -145,23 +147,23 @@ export const PROFILE_PARTS = [
     label: "Outside proof",
     fills: "A competition entry, a showcase, or feedback from someone expert.",
     fillsChild: "A competition, a showcase, or feedback from an expert.",
-    why: "UCAS names competitions as things to mention. NTU looks for exceptional achievements.",
+    why: "UCAS names competitions. NUS asks for up to four achievements. Free, judged entries count; paying to take part proves little.",
   },
   {
     key: "voice",
     icon: "🎙️",
     label: "Own voice",
-    fills: "Recordings of your child explaining the work without notes.",
-    fillsChild: "Recordings of you explaining your work without notes.",
-    why: "LSE: write it yourself. Oxford and Cambridge interview many applicants.",
+    fills: "Recordings of your child explaining the work without notes. They stay on this device and are never sent to a university.",
+    fillsChild: "Recordings of you explaining your work without notes. They are just for you and your family.",
+    why: "Practice for what universities ask: a statement in the student's own words (Yale, Harvard, LSE) and, for some, an interview (Oxford, Cambridge).",
   },
   {
     key: "teacher",
     icon: "🧑‍🏫",
-    label: "A teacher who knows the work",
-    fills: "A teacher has seen the project or given feedback.",
-    fillsChild: "A teacher who has seen your project or given you feedback.",
-    why: "Yale and MIT ask for letters from two teachers who know the applicant.",
+    label: "An adult who knows the work",
+    fills: "A teacher first, or a coach or mentor, has seen the work and said what they saw. Never family.",
+    fillsChild: "A teacher, coach or mentor who has seen your work and told you what they think.",
+    why: "Yale and MIT ask for letters from teachers who know the applicant. NTU asks for appraisals from someone who is not family.",
   },
 ];
 
@@ -179,9 +181,10 @@ export const PART_IDEAS = {
 
 // Evidence that can be added by hand, beside rung moves and recordings.
 export const EVIDENCE_KINDS = [
-  { key: "beyond", label: "Beyond school", prompt: "What did you read, watch or test, and what did you learn?" },
+  { key: "beyond", label: "Beyond the syllabus", prompt: "What did you read, watch or test, and what did you learn?" },
   { key: "proof", label: "Outside proof", prompt: "What was it, and what did they say?" },
-  { key: "teacher", label: "A teacher saw it", prompt: "What did the teacher see or say?" },
+  { key: "teacher", label: "An adult saw it", prompt: "What did the teacher, coach or mentor see or say?" },
+  { key: "duty", label: "Work or family duty", prompt: "What is the job or duty, how often, and what does it involve?" },
 ];
 
 // Nudges for gaps that are not about the next rung.
@@ -202,14 +205,14 @@ export const GAP_NUDGES = {
     parent: "No recording of your child explaining their work lately. Ask them to record two minutes, with no notes.",
   },
   teacher: {
-    child: "Which teacher would find this project interesting?",
+    child: "Which teacher or coach would find this project interesting?",
     example: "Show them what you made, or ask one question about it.",
-    parent: "No teacher has seen this project. Encourage your child to show one; teachers write the references later.",
+    parent: "No adult outside the family has seen this project. Encourage your child to show a teacher first; teachers write the references later.",
   },
   beyond: {
     child: "What could you read, watch or test that goes past what school teaches on this?",
     example: "Then say what you learned in a line or two.",
-    parent: "Nothing yet beyond school. Ask what they would like to find out, and let them choose where to look.",
+    parent: "Nothing yet beyond the syllabus. Ask what they would like to find out, and let them choose where to look. For UK universities this part matters most.",
   },
 };
 

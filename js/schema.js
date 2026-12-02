@@ -29,7 +29,7 @@ export const STRENGTH_STATUSES = ["guess", "kept", "changed", "dropped"];
 export const THEME_KEYS = ["sustainability", "helping", "science", "art", "business", "own"];
 export const RUNG_KEYS = ["try", "measure", "use", "prove", "last"];
 export const PROJECT_STATUSES = ["going", "paused", "stopped"];
-export const EVIDENCE_KINDS = ["rung", "beyond", "proof", "teacher"];
+export const EVIDENCE_KINDS = ["rung", "beyond", "proof", "teacher", "duty"];
 const MAX_ANSWER = 2000;
 
 const MAX_SHORT = 200;
@@ -207,11 +207,12 @@ const ENTRY_BUILDERS = {
       date: r.iso("date"),
       name,
       theme: r.oneOf("theme", THEME_KEYS),
+      subject: r.shortText("subject"),
       status: r.oneOf("status", PROJECT_STATUSES),
     };
   },
-  // Evidence for the profile: a rung reached, work beyond school, outside proof,
-  // or a teacher who saw the work. Counts only once confirmed by a parent.
+  // Evidence for the profile: a rung reached, work beyond the syllabus, outside
+  // proof, an adult outside the family who saw the work, or a job or family duty. Counts only once confirmed by a parent.
   profileEvents(r) {
     const kind = r.oneOf("kind", EVIDENCE_KINDS);
     const rung = r.nullableOneOf("rung", RUNG_KEYS);

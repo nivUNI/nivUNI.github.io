@@ -39,7 +39,33 @@ function ladder(student, project) {
   );
 }
 
-function projectCard(student, project, { forParent, onStatus }) {
+// Parent: name the subject a project links to, for one made before subjects.
+function subjectForm(project, onSubject) {
+  const subject = h("input", {
+    id: `subject-${project.id}`, class: "control", maxlength: "200", autocomplete: "off",
+    placeholder: "For example Biology or Economics",
+  });
+  return h(
+    "form",
+    {
+      class: "form stack",
+      "aria-label": "Subject link",
+      novalidate: "",
+      onsubmit: (event) => {
+        event.preventDefault();
+        if (!subject.value.trim()) {
+          subject.focus();
+          return;
+        }
+        onSubject(project, subject.value.trim().slice(0, 200));
+      },
+    },
+    field("Which subject does this link to?", subject, "UK universities mostly credit work linked to the subject."),
+    h("div", { class: "actions" }, h("button", { type: "submit", class: "btn" }, "Save subject")),
+  );
+}
+
+function projectCard(student, project, { forParent, onStatus, onSubject }) {
   const theme = themeFor(project.theme);
   const waiting = pendingClaim(student, project.id);
   const weeks = weeksKeptGoing(student, project);
@@ -53,7 +79,9 @@ function projectCard(student, project, { forParent, onStatus }) {
         h("span", { class: "mono" }, `${theme.label} · since ${dateText(project.date)}`)),
       h("span", { class: "tag" }, STATUS_LABELS[project.status])),
     ladder(student, project),
+    project.subject && h("p", { class: "hint", "data-subject": "" }, `Links to: ${project.subject}`),
     h("p", { class: "hint" }, weeks > 0 ? `Kept going for ${weeksText(weeks)}.` : "Just started."),
+    forParent && onSubject && !project.subject && subjectForm(project, onSubject),
     waiting && h("p", { class: "hint" },
       forParent
         ? `Waiting for you to confirm: ${rungFor(waiting.rung).label}.`
@@ -76,6 +104,10 @@ function projectForm(prefix, onSave, { suggestedTheme, suggestedName } = {}) {
   });
   const theme = select(`${prefix}-project-theme`, suggestedTheme ?? THEMES[0].key,
     THEMES.map((t) => [t.key, `${t.icon} ${t.label}`]));
+  const subject = h("input", {
+    id: `${prefix}-project-subject`, class: "control", maxlength: "200", autocomplete: "off",
+    placeholder: "For example Biology or Economics",
+  });
   const problem = h("div", { role: "alert" });
   return h(
     "form",
@@ -91,10 +123,11 @@ function projectForm(prefix, onSave, { suggestedTheme, suggestedName } = {}) {
           name.focus();
           return;
         }
-        onSave(createProject({ name: name.value, theme: theme.value }));
+        onSave(createProject({ name: name.value, theme: theme.value, subject: subject.value }));
       },
     },
     h("div", { class: "form-grid" }, field("Project name", name), field("Theme", theme)),
+    field("Subject it links to (optional)", subject, "A school subject, so it can count for UK universities too."),
     problem,
     h("div", { class: "actions" }, h("button", { type: "submit", class: "btn btn-primary" }, "Start project")),
   );
@@ -291,7 +324,7 @@ export function studentProfile(student, app) {
     termCard(student, app, { forParent: false }),
     nudgeCard(student, nudge, app),
     h("h3", { class: "section-title" }, "My six parts"),
-    h("p", { class: "hint" }, `Each part grows when your parent confirms your work. ${PART_GOAL} pieces make a part strong.`),
+    h("p", { class: "hint" }, `Each part grows when your parent confirms your work. ${PART_GOAL} pieces make a part well evidenced.`),
     h("div", { class: "part-grid" }, sixParts(student, app, { forParent: false })),
     list.length > 0 && h("h3", { class: "section-title" }, "My projects"),
     list.map((p) => projectCard(student, p, { forParent: false, onStatus })),
@@ -336,7 +369,7 @@ function toConfirm(student, app) {
   );
 }
 
-// Parent: add evidence by hand (work beyond school, outside proof, a teacher).
+// Parent: add evidence by hand (beyond the syllabus, outside proof, an adult who saw it, a duty).
 function evidenceForm(student, app) {
   const kind = select("ev-kind", EVIDENCE_KINDS[0].key, EVIDENCE_KINDS.map((k) => [k.key, k.label]));
   const project = select("ev-project", activeProject(student)?.id ?? "",
@@ -377,7 +410,7 @@ function evidenceForm(student, app) {
     h("div", { class: "form-grid" }, field("Kind", kind), field("Project", project)),
     field("What was done", text),
     h("div", { class: "form-grid" },
-      field("Who (a role, not a name)", who, "For example \"science teacher\" or \"competition judges\"."),
+      field("Who (a role, not a name)", who, "For example \"science teacher\", \"swim coach\" or \"competition judges\". Never a family member."),
       field("Date", day)),
     problem,
     h("div", { class: "actions" }, h("button", { type: "submit", class: "btn btn-primary" }, "Add evidence")),
@@ -466,7 +499,7 @@ function partCard(part, thisTerm, student, app, { forParent }) {
 
 // "What a good idea looks like": one real example per theme from an official
 // university page, with its source. The student reads it and says what they
-// would do differently; that answer goes to the parent as Beyond school evidence.
+// would do differently; that answer goes to the parent as Beyond the syllabus evidence.
 function examplesBlock(student, app, { forParent }) {
   const themes = THEMES.filter((t) => THEME_EXAMPLES_SOURCED[t.key]);
   const term = currentTerm(student);
@@ -546,6 +579,7 @@ export function parentProfile(student, app) {
   const nudge = nextNudge(student);
   const list = projects(student);
   const onStatus = (project, status) => app.saveEntry("projects", { ...project, status }, "Project updated.");
+  const onSubject = (project, subject) => app.saveEntry("projects", { ...project, subject }, "Subject saved.");
   return h(
     "div",
     { class: "stack profile-record" },
@@ -561,13 +595,13 @@ export function parentProfile(student, app) {
       h("p", { class: "hint" }, `${student.nickname} sees: "${nudge.child}"`),
     ),
     h("h3", { class: "section-title" }, "The six parts"),
-    h("p", { class: "hint" }, `Each part fills as work is done and confirmed. ${PART_GOAL} pieces make a part strong.`),
+    h("p", { class: "hint" }, `Each part fills as work is done and confirmed. ${PART_GOAL} pieces make a part well evidenced.`),
     h("div", { class: "part-grid" },
       sixParts(student, app, { forParent: true })),
     h("h3", { class: "section-title" }, "Projects"),
     list.length === 0
       ? projectsEmpty(student, app)
-      : h("div", { class: "row-grid" }, list.map((p) => projectCard(student, p, { forParent: true, onStatus }))),
+      : h("div", { class: "row-grid" }, list.map((p) => projectCard(student, p, { forParent: true, onStatus, onSubject }))),
     examplesBlock(student, app, { forParent: true }),
     flap(app.ui.open, "parent-new-project", "Start a project",
       projectForm("parent", (p) => app.saveEntry("projects", p, "Project started."), fromTerm(student))),

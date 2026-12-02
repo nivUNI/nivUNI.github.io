@@ -240,8 +240,15 @@ function migrateV3(data, report) {
   return { ...data, schemaVersion: 4 };
 }
 
+// Version 5 adds a subject to each project, which begins empty, and work or
+// family duties as a kind of evidence.
+function migrateV4(data, report) {
+  report.changes.push("Upgraded from version 4 to version 5. Projects can now name a subject.");
+  return { ...data, schemaVersion: 5 };
+}
+
 // Keyed by the version each step upgrades FROM.
-const MIGRATIONS = { 1: migrateV1, 2: migrateV2, 3: migrateV3 };
+const MIGRATIONS = { 1: migrateV1, 2: migrateV2, 3: migrateV3, 4: migrateV4 };
 
 export function migrateToCurrent(data) {
   let version = detectVersion(data);

@@ -18,12 +18,13 @@ export const rungIndex = (key) => RUNG_KEYS.indexOf(key);
 
 // ---- Projects ----
 
-export function createProject({ name, theme }, now = nowIso()) {
+export function createProject({ name, theme, subject }, now = nowIso()) {
   return {
     id: newId("proj"),
     date: now,
     name: String(name ?? "").trim().slice(0, 200),
     theme,
+    subject: String(subject ?? "").trim().slice(0, 200),
     status: "going",
     updatedAt: now,
     deletedAt: null,
@@ -151,7 +152,8 @@ export function profileParts(student, rules = PROFILE_RULES) {
         return item(lastActive(student, p), `${p.name}: kept going for ${weeksKeptGoing(student, p)} weeks${rung}`);
       }),
     beyond: fromEvents((e) => e.kind === "beyond"),
-    impact: fromEvents((e) => e.kind === "rung" && rungIndex(e.rung) >= rungIndex("use") && e.rung !== "prove"),
+    impact: fromEvents((e) => e.kind === "duty" ||
+      (e.kind === "rung" && rungIndex(e.rung) >= rungIndex("use") && e.rung !== "prove")),
     proof: fromEvents((e) => e.kind === "proof" || (e.kind === "rung" && e.rung === "prove")),
     voice: live(student.reflections)
       .filter((r) => r.audioRef)
