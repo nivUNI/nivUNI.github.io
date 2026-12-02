@@ -35,7 +35,7 @@
   --ink: #121530;
   --ink-soft: #5c5d70;
   --rule: #e5e3ef;
-  --rule-strong: #8a8ca4;
+  --rule-strong: #767890;
   --accent: #5a2bcc;
   --accent-soft: #f1ecfc;
   --action: #061b5b;
@@ -532,7 +532,7 @@ textarea.control { resize: vertical; }
 .part-depth { --part: #5a2bcc; --part-soft: #f1ecfc; }
 .part-beyond { --part: #3a5fe0; --part-soft: #eaf0ff; }
 .part-impact { --part: #4d7a00; --part-soft: #f0f9d4; }
-.part-proof { --part: #b45309; --part-soft: #fdf0d5; }
+.part-proof { --part: #a34a07; --part-soft: #fdf0d5; }
 .part-voice { --part: #7a3fe0; --part-soft: #f3ecff; }
 .part-teacher { --part: #061b5b; --part-soft: #e8ebf6; }
 .part-card { display: grid; gap: 0.625rem; align-content: start; padding: 1rem; border-radius: var(--card-radius); background: var(--surface); border: 1px solid var(--rule); border-top: 5px solid var(--part); box-shadow: var(--shadow); }
