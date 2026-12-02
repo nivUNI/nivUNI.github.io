@@ -262,10 +262,11 @@ export function termLink(student, term) {
   return { project, thisTerm };
 }
 
-// A project started from the term plan: the first experiment names it, and it
-// takes the term's theme.
-export function projectFromTerm(term, idea, now = nowIso()) {
-  return createProject({ name: term.experiments[0] || idea, theme: term.theme }, now);
+// A project started from the term plan: it is named in the child's own words
+// (what they said they will try), and takes the term's theme. The theme's
+// idea sentence is never used as a name.
+export function projectFromTerm(term, now = nowIso()) {
+  return createProject({ name: term.experiments[0]?.trim() || "My project", theme: term.theme }, now);
 }
 
 // ---- Quick ideas in each part ----

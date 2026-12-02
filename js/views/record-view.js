@@ -79,7 +79,29 @@ function statusButtons(project, onStatus) {
       h("button", { type: "button", class: "btn", onclick: () => onStatus(project, "stopped") }, "Stop"));
 }
 
-function projectCard(student, project, { forParent, onStatus, onSubject }) {
+// Student: rename a project in their own words.
+function renameForm(project, onRename) {
+  const name = h("input", {
+    id: `rename-${project.id}`, class: "control", maxlength: "200", autocomplete: "off", value: project.name,
+  });
+  return h("details", { class: "part-why project-rename" },
+    h("summary", {}, "Rename"),
+    h("form", {
+      class: "form stack", "aria-label": "Rename project", novalidate: "",
+      onsubmit: (event) => {
+        event.preventDefault();
+        if (!name.value.trim()) {
+          name.focus();
+          return;
+        }
+        onRename(project, name.value.trim().slice(0, 200));
+      },
+    },
+    field("What are you doing? Use your own words.", name),
+    h("div", { class: "actions" }, h("button", { type: "submit", class: "btn" }, "Save name"))));
+}
+
+function projectCard(student, project, { forParent, onStatus, onSubject, onRename }) {
   const theme = themeFor(project.theme);
   const waiting = pendingClaim(student, project.id);
   const weeks = weeksKeptGoing(student, project);
@@ -106,7 +128,7 @@ function projectCard(student, project, { forParent, onStatus, onSubject }) {
           THEME_HAS_EXAMPLE(project.theme) && exampleCard(student, null, project.theme, { forParent: true }),
           onSubject && !project.subject && subjectForm(project, onSubject),
           onStatus && statusButtons(project, onStatus)))
-      : onStatus && statusButtons(project, onStatus),
+      : [onRename && renameForm(project, onRename), onStatus && statusButtons(project, onStatus)],
   );
 }
 
@@ -140,7 +162,7 @@ function projectForm(prefix, onSave, { suggestedTheme, suggestedName } = {}) {
         onSave(createProject({ name: name.value, theme: theme.value, subject: subject.value }));
       },
     },
-    h("div", { class: "form-grid" }, field("Project name", name), field("Theme", theme)),
+    h("div", { class: "form-grid" }, field("Project name (your own words)", name), field("Theme", theme)),
     field("Subject it links to (optional)", subject, "A school subject, so it can count for UK universities too."),
     problem,
     h("div", { class: "actions" }, h("button", { type: "submit", class: "btn btn-primary" }, "Start project")),
@@ -186,7 +208,7 @@ export function termCard(student, app, { forParent }) {
     !forParent && h("div", { class: "actions" },
       !link.project && h("button", {
         type: "button", class: "btn btn-primary",
-        onclick: () => app.saveEntry("projects", projectFromTerm(term, theme.idea), "Project started from this term."),
+        onclick: () => app.saveEntry("projects", projectFromTerm(term), "Project started from this term."),
       }, "Start it as a project"),
       flap(app.ui.open, "profile-theme", "Change my theme", themePicker(student, app.saveTerm, "profile-change", app))),
     forParent && link.project && ladder(student, link.project),
@@ -305,6 +327,7 @@ export function studentNextStep(student, app) {
 export function studentProject(student, app, { starter, step, answers }) {
   const list = projects(student);
   const onStatus = (project, status) => app.saveEntry("projects", { ...project, status }, "Saved.");
+  const onRename = (project, name) => app.saveEntry("projects", { ...project, name }, "Renamed.");
   return h(
     "div",
     { class: "stack" },
@@ -313,7 +336,7 @@ export function studentProject(student, app, { starter, step, answers }) {
     !starter && termCard(student, app, { forParent: false }),
     step,
     list.length > 0 && h("h3", { class: "section-title" }, "My projects"),
-    list.map((p) => projectCard(student, p, { forParent: false, onStatus })),
+    list.map((p) => projectCard(student, p, { forParent: false, onStatus, onRename })),
     activeProject(student) &&
       flap(app.ui.open, "child-new-project", "Start another project",
         projectForm("child-more", (p) => app.saveEntry("projects", p, "Project started."), fromTerm(student))),
