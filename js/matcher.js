@@ -1,0 +1,149 @@
+// The matcher: interest tags in, one pack and one starter out, the rest on a
+// shelf. Rules only, no AI. Pure: it reads the student's interest tags and
+// nothing else, so a child's gender, residency or school can never change the
+// result (tests check this). See docs/SPEC_LIBRARY_PACK.md ("Several strengths").
+//
+// Result:
+//   kind        "pack" | "combined" | "fallback"
+//   packId      the pack to start from; starterId the one starter to offer
+//   combined    null, or { packIds: [a, b], starterIds: [a, b] } when two
+//               strengths are close: offer one project that uses both first
+//   shelf       other matching packs, best first: { packId, starterId }. Ideas,
+//               not tasks: no deadline, no count
+//   matched     the tags that decided it
+//   milestones  the starter's milestones, none removed, each with a pace in
+//               weeks and an audience. Both are shaped by the parent-only
+//               "avoids" answers. Show a child the milestones, never the reason
+//   adjustments what changed and why (parent side only)
+
+import packData, { MODES } from "../data/packs.js";
+import { live } from "./entries.js";
+
+// How much each question's tag counts. Help-with and avoids do not pick a pack.
+export const QUESTION_WEIGHT = { longTime: 3, makes: 3, wantToTry: 2, helpWith: 0, avoids: 0 };
+// The child's own tap outranks the parent's guess.
+export const STUDENT_FACTOR = 2;
+// A second pack within this share of the first is "close": offer a combined project.
+export const CLOSE_RATIO = 0.75;
+// Weeks per rung when a pack has no arc for it (about 3 weeks, then 5).
+const DEFAULT_RUNG_WEEKS = { try: 3, measure: 5 };
+const NO_MATCH_TAGS = ["other", "none"];
+
+const base = (tag) => tag.split(":")[0];
+
+// The mode a tag points at, for the fallback pack.
+const MODE_OF = {
+  film: "make", design: "make", write: "make", music: "perform", build: "build", games: "build",
+  research: "research", "help:organise": "organise",
+};
+
+function weightOf(interest) {
+  return (QUESTION_WEIGHT[interest.question] ?? 0) * (interest.who === "student" ? STUDENT_FACTOR : 1);
+}
+
+function usable(student) {
+  return live(student.interests ?? []).filter((i) => !NO_MATCH_TAGS.includes(i.tag));
+}
+
+function scorePack(pack, interests) {
+  let score = 0;
+  for (const i of interests) if (pack.triggerTags.includes(base(i.tag))) score += weightOf(i);
+  return score;
+}
+
+// The starter whose "fits" tags the interests hit most; ties go to data order.
+function pickStarter(pack, interests) {
+  let best = pack.starters[0];
+  let bestScore = -1;
+  for (const s of pack.starters) {
+    let score = 0;
+    for (const i of interests) if (s.fits.includes(i.tag)) score += 1 + weightOf(i);
+    if (score > bestScore) { best = s; bestScore = score; }
+  }
+  return best;
+}
+
+function fallbackStarter(fallback, interests) {
+  const counts = new Map();
+  for (const i of interests) {
+    if (i.question === "avoids") continue;
+    const mode = MODE_OF[i.tag] ?? MODE_OF[base(i.tag)];
+    if (mode) counts.set(mode, (counts.get(mode) ?? 0) + (i.who === "student" ? STUDENT_FACTOR : 1));
+  }
+  const mode = MODES.map((m) => [m, counts.get(m) ?? 0]).sort((a, b) => b[1] - a[1])[0];
+  const chosen = mode[1] > 0 ? mode[0] : MODES[0];
+  return fallback.starters.find((s) => s.mode === chosen) ?? fallback.starters[0];
+}
+
+const RUNG_ORDER = { full: 0, light: 1 };
+const SHARE_WORDS = /\b(show|ask|let|play|perform|compare)\b/i;
+
+// The starter's milestones with a pace and an audience. Nothing is removed.
+// - "avoids showing work": steps that put work in front of people start with one
+//   trusted person and widen slowly.
+// - "avoids long tasks": about a week or less per milestone.
+export function shapeMilestones(pack, starter, avoidTags = []) {
+  const showsAvoided = avoidTags.includes("avoid:showing");
+  const longAvoided = avoidTags.includes("avoid:long");
+  const rungWeeks = (rung) => {
+    const arc = pack.arc?.find((a) => a.rung === rung);
+    return arc ? arc.weeks[1] - arc.weeks[0] + 1 : DEFAULT_RUNG_WEEKS[rung] ?? 2;
+  };
+  return starter.milestones.map((m) => {
+    const sameRung = starter.milestones.filter((x) => x.rung === m.rung).length;
+    let weeks = Math.max(1, Math.ceil(rungWeeks(m.rung) / sameRung));
+    if (longAvoided) weeks = Math.min(weeks, 1);
+    let audience = null;
+    if (showsAvoided && SHARE_WORDS.test(m.text)) {
+      audience = m.rung === "try" ? "one trusted person" : "one or two people they trust";
+    }
+    return { ...m, weeks, audience };
+  });
+}
+
+export function matchPacks(student, data = packData) {
+  const interests = usable(student);
+  const avoidTags = live(student.interests ?? []).filter((i) => i.question === "avoids").map((i) => i.tag);
+
+  const ranked = data.packs
+    .map((pack, order) => ({ pack, order, score: scorePack(pack, interests) }))
+    .filter((r) => r.score > 0)
+    .sort((a, b) =>
+      b.score - a.score ||
+      (RUNG_ORDER[a.pack.level] ?? 9) - (RUNG_ORDER[b.pack.level] ?? 9) ||
+      a.order - b.order);
+
+  if (!ranked.length) {
+    const starter = fallbackStarter(data.fallback, interests);
+    return {
+      kind: "fallback", packId: data.fallback.id, starterId: starter.id, combined: null, shelf: [],
+      matched: [], milestones: shapeMilestones(data.fallback, starter, avoidTags),
+      adjustments: adjustmentsFor(avoidTags),
+    };
+  }
+
+  const [first, second] = ranked;
+  const starter = pickStarter(first.pack, interests);
+  const close = second && second.score >= first.score * CLOSE_RATIO;
+  const combined = close
+    ? { packIds: [first.pack.id, second.pack.id], starterIds: [starter.id, pickStarter(second.pack, interests).id] }
+    : null;
+  const onShelf = ranked.slice(1).filter((r) => !close || r !== second);
+  return {
+    kind: combined ? "combined" : "pack",
+    packId: first.pack.id,
+    starterId: starter.id,
+    combined,
+    shelf: onShelf.map((r) => ({ packId: r.pack.id, starterId: pickStarter(r.pack, interests).id })),
+    matched: [...new Set(interests.filter((i) => ranked.some((r) => r.pack.triggerTags.includes(base(i.tag)))).map((i) => i.tag))].sort(),
+    milestones: shapeMilestones(first.pack, starter, avoidTags),
+    adjustments: adjustmentsFor(avoidTags),
+  };
+}
+
+function adjustmentsFor(avoidTags) {
+  return {
+    firstViewer: avoidTags.includes("avoid:showing") ? "one trusted person, then widen slowly" : null,
+    weeksPerMilestone: avoidTags.includes("avoid:long") ? "about a week or less" : null,
+  };
+}

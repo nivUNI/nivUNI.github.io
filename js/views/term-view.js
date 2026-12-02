@@ -2,9 +2,11 @@
 
 import { field, flap, h, select } from "../dom.js";
 import {
-  CAVEAT, CHILD_QUESTIONS, GOOD_SIGNS, MILESTONES, PARENT_QUESTIONS, REVIEW_NOTE,
-  STRENGTHS, THEMES, WHEN_STUCK, WHEN_TO_STOP,
+  CAVEAT, CHILD_QUESTIONS, GOOD_SIGNS, INTEREST_PROMPTS, MAX_PICKS, MILESTONES, PARENT_QUESTIONS,
+  REVIEW_NOTE, STRENGTHS, THEMES, WHEN_STUCK, WHEN_TO_STOP,
 } from "../../data/guidance.js";
+import { live } from "../entries.js";
+import { setAnswer, tagsFor } from "../interests.js";
 import { chooseStrength, currentStrength, guideFor, guideWeek } from "../strengths.js";
 import { currentTerm, planTerm, themeFor } from "../terms.js";
 import { exampleCard } from "./example-view.js";
@@ -17,7 +19,31 @@ function answerBox(id, value) {
 
 const valuesOf = (boxes) => Object.fromEntries(boxes.map(([key, box]) => [key, box.value.trim()]));
 
+// One tap question: up to MAX_PICKS option buttons. picks maps a question key to a Set of tags.
+function tapQuestion(prompt, picks) {
+  const chosen = picks[prompt.key];
+  const note = h("p", { class: "hint", role: "status" });
+  const buttons = prompt.options.map((option) => h("button", {
+    type: "button", class: "toggle", "data-tag": option.tag, "aria-pressed": String(chosen.has(option.tag)),
+    onclick: () => {
+      if (chosen.has(option.tag)) chosen.delete(option.tag);
+      else if (chosen.size >= MAX_PICKS) {
+        note.textContent = `Pick up to ${MAX_PICKS}. Tap one to remove it first.`;
+        return;
+      } else chosen.add(option.tag);
+      note.textContent = "";
+      buttons.forEach((b) => b.setAttribute("aria-pressed", String(chosen.has(b.dataset.tag))));
+    },
+  }, option.label));
+  return h("fieldset", { class: "field", "data-question": prompt.key },
+    h("legend", { class: "field-label" }, prompt.label),
+    prompt.hint && h("p", { class: "hint" }, prompt.hint),
+    h("div", { class: "toggle-group" }, buttons),
+    note);
+}
+
 function parentQuestions(student, onSave) {
+  const picks = Object.fromEntries(INTEREST_PROMPTS.map((q) => [q.key, new Set(tagsFor(student, q.key))]));
   const boxes = PARENT_QUESTIONS.map((q) => [q.key, answerBox(`start-${q.key}`, student.starter.parent[q.key])]);
   const current = currentStrength(student);
   const pick = select("start-pick", current?.key ?? "", [
@@ -45,14 +71,23 @@ function parentQuestions(student, onSave) {
           return;
         }
         const fields = { starter: { ...student.starter, parent: valuesOf(boxes) } };
+        // Each tap question replaces the parent's earlier answer to it.
+        let withTags = student;
+        for (const q of INTEREST_PROMPTS) {
+          withTags = { ...withTags, interests: setAnswer(withTags, q.key, [...picks[q.key]], "parent") };
+        }
+        fields.interests = withTags.interests;
         // "Not sure yet" leaves any earlier guess as it is.
         if (pick.value) fields.strengths = chooseStrength(student, pick.value, own.value);
         onSave(fields);
       },
     },
+    h("p", { class: "hint" }, "Tap up to three for each, or skip any. Describe what you have seen them do, not what they are."),
+    INTEREST_PROMPTS.map((q) => tapQuestion(q, picks)),
     field("Early strength to build on", pick, "Your best guess. You can change it at any time."),
     ownField,
-    h("p", { class: "hint" }, "Skip any question you like. A line each is enough."),
+    h("h3", { class: "row-title" }, "Anything else"),
+    h("p", { class: "hint" }, "In your own words. These stay on this device."),
     boxes.map(([key, box]) => field(PARENT_QUESTIONS.find((q) => q.key === key).label, box)),
     problem,
     h("div", { class: "actions" }, h("button", { type: "submit", class: "btn btn-primary" }, "Save answers")),
@@ -140,7 +175,7 @@ function themeLine(student, term, app) {
 export function parentTerm(student, { ui, onSave, app, now = new Date() }) {
   const strength = currentStrength(student);
   const term = currentTerm(student);
-  const done = answered(student.starter.parent) || strength;
+  const done = answered(student.starter.parent) || strength || live(student.interests).length > 0;
   return h(
     "div",
     { class: "stack term" },

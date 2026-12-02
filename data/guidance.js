@@ -16,6 +16,55 @@ export const PARENT_QUESTIONS = [
   { key: "success", label: "In 12 weeks, what would make you say this helped?" },
 ];
 
+// The five tap questions at the top of the parent's starter form (docs/SPEC_DISCOVERY.md).
+// Observed behaviour, not labels. Up to three picks each. Each option stores a
+// tag; "film", "design", "build", "write", "music" and "games" are the trigger
+// tags of the packs in data/packs.js. "other" and "none" are kept so the form
+// remembers the answer, but they match no pack. The "avoids" question is for the
+// parent only and is never shown to the student.
+export const MAX_PICKS = 3;
+
+const opt = (tag, label) => ({ tag, label });
+const DOING = [
+  opt("film", "Make or edit videos"), opt("design", "Draw or design"), opt("build", "Build or fix things"),
+  opt("write", "Write or tell stories"), opt("music", "Music or performing"), opt("games", "Play and study games"),
+  opt("research", "Read or research a topic"), opt("sport", "Sport or outdoors"),
+  opt("cook", "Cook or grow things"), opt("other", "Other"),
+];
+
+export const INTEREST_PROMPTS = [
+  { key: "longTime", label: "What do they do for a long time without being asked?", options: DOING },
+  {
+    key: "makes", label: "What do they make or change, even if it is rough?",
+    options: [
+      opt("film", "Videos or photos"), opt("design:art", "Drawings or digital art"), opt("write", "Stories or scripts"),
+      opt("build", "Models or builds"), opt("games", "Code, mods or games"), opt("music", "Music or recordings"),
+      opt("design", "Designs (clothes, rooms, logos)"), opt("none", "Nothing yet"), opt("other", "Other"),
+    ],
+  },
+  {
+    key: "helpWith", label: "What do other people ask them for help with?",
+    options: [
+      opt("help:tech", "Tech or devices"), opt("help:looks", "Making something look good"),
+      opt("help:explain", "Explaining ideas"), opt("help:organise", "Organising people"),
+      opt("help:ideas", "Ideas and jokes"), opt("help:care", "Looking after others"),
+      opt("none", "Nothing yet"), opt("other", "Other"),
+    ],
+  },
+  {
+    key: "avoids", label: "What do they avoid, or give up on quickly?", parentOnly: true,
+    hint: "Only you see this. It is never shown to your child.",
+    options: [
+      opt("avoid:finishing", "Finishing"), opt("avoid:starting", "Starting"),
+      opt("avoid:speaking", "Speaking in front of people"), opt("avoid:showing", "Showing work to others"),
+      opt("avoid:team", "Working in a team"), opt("avoid:long", "Long tasks"),
+      opt("avoid:maths", "Maths or numbers"), opt("avoid:reading", "Reading or writing"),
+      opt("other", "Other"),
+    ],
+  },
+  { key: "wantToTry", label: "What have they said they want to try but never have?", options: DOING },
+];
+
 export const CHILD_QUESTIONS = [
   { key: "absorbed", label: "When did you last get so into something that you lost track of time?" },
   { key: "better", label: "What did you get better at this year? How?" },
