@@ -9,7 +9,7 @@
 // It stores only the app's own files. Family data lives in IndexedDB and
 // localStorage and is never touched here.
 
-const BUILD = "e7e18d3c3bbd0d8f";
+const BUILD = "7957e187b474fa79";
 const PREFIX = "pathway-hub-app-";
 const CACHE = PREFIX + BUILD;
 

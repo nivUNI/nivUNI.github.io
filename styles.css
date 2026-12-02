@@ -52,6 +52,12 @@
   --mono: "Geist Mono", ui-monospace, monospace;
   --radius: 0.75rem;
   --card-radius: 1.25rem;
+  /* Spacing from Apple's guidance (see genz_app_reco.md): 44 px taps,
+     0.75rem around bordered controls, 1.5rem around borderless ones. */
+  --tap: 44px;
+  --pad-bordered: 0.75rem;
+  --pad-open: 1.5rem;
+  --nav-height: 4.5rem;
   --shadow: 0 8px 24px rgb(16 21 48 / 0.07);
 }
 /* Student: near-black with a lemon accent (the colours before the rename,
@@ -84,6 +90,8 @@
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; padding: 0; }
+/* Keep scrolled-to headings clear of the sticky tab bar. */
+html { scroll-padding-top: var(--nav-height); }
 body {
   background: var(--paper);
   color: var(--ink);
@@ -157,7 +165,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tabs[data-more~="right"] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent); }
 .tabs[data-more~="left"] { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 2.5rem), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 2.5rem), transparent); }
 .tabs[data-more~="left"][data-more~="right"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent); mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent); }
-.tab { flex: none; min-width: 44px; white-space: nowrap; min-height: 44px; padding: 0.5rem 1rem; border: 0; border-radius: 999px; background: transparent; color: var(--ink-soft); font-weight: 600; font-size: 0.9375rem; line-height: 1.2; cursor: pointer; touch-action: manipulation; }
+.tab { flex: none; min-width: var(--tap); white-space: nowrap; min-height: var(--tap); padding: 0.5rem 1rem; border: 0; border-radius: 999px; background: transparent; color: var(--ink-soft); font-weight: 600; font-size: 0.9375rem; line-height: 1.2; cursor: pointer; touch-action: manipulation; }
 @media (hover: hover) { .tab:hover:not([aria-selected="true"]) { color: var(--ink); background: var(--surface-2); } }
 .tab[aria-selected="true"] { background: var(--action); color: var(--on-action); }
 /* Phone and iPad portrait: title and view switch share a line; students
@@ -542,15 +550,15 @@ textarea.control { resize: vertical; }
 .part-why > summary { min-height: 44px; display: flex; align-items: center; padding: 0; font-size: 0.875rem; color: var(--part); }
 .part-why .why { font-size: 0.8125rem; padding-bottom: 0.25rem; }
 .project-card .part-icon { background: var(--accent-soft); }
-/* Student: lighter part colours that read on the dark background, with a
-   soft tint of each mixed into the card colour. */
-:root[data-theme="student"] .part-depth { --part: #b49cff; }
-:root[data-theme="student"] .part-beyond { --part: #5ee0c8; }
-:root[data-theme="student"] .part-impact { --part: #c5ec4a; }
-:root[data-theme="student"] .part-proof { --part: #f5b86b; }
-:root[data-theme="student"] .part-voice { --part: #d6a8ff; }
-:root[data-theme="student"] .part-teacher { --part: #ff9ecb; }
-:root[data-theme="student"] [class*="part-"] { --part-soft: color-mix(in srgb, var(--part) 16%, var(--surface)); }
+/* Student: neutral tiles like Spotify and Linear on dark. Cards are plain grey,
+   and lime appears only on what is filled, chosen or tappable. The six parts
+   are told apart by their icon and name, not by colour. */
+:root[data-theme="student"] [class*="part-"] { --part: var(--accent); --part-soft: var(--surface); }
+:root[data-theme="student"] .part-tile { background: var(--surface); border-color: var(--rule); }
+:root[data-theme="student"] .part-tile[open] { border-color: var(--rule-strong); }
+:root[data-theme="student"] .level-dots > span { border-color: var(--rule-strong); }
+:root[data-theme="student"] .level-dots > span.on { border-color: var(--accent); background: var(--accent); }
+:root[data-theme="student"] .part-tile .part-icon { background: var(--surface-2); }
 .projects-empty { display: grid; gap: 0.625rem; justify-items: start; padding: 1.25rem; border: 2px dashed var(--accent); border-radius: var(--card-radius); background: var(--accent-soft); }
 .theme-strip { display: flex; flex-wrap: wrap; gap: 0.375rem; font-size: 1.5rem; }
 .theme-strip span { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 0.75rem; background: var(--surface); box-shadow: var(--shadow); }
@@ -597,16 +605,22 @@ textarea.control { resize: vertical; }
 .part-ideas > summary > span { display: flex; flex: 1; align-items: center; gap: 0.75rem; }
 
 /* Student: the six parts as tiles, two across on a phone and three or more on
-   wider screens. An open tile takes the whole row. */
-.tile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); gap: 0.75rem; align-items: start; }
+   wider screens. An open tile takes the whole row. auto-fit (not auto-fill)
+   stretches a short last row across the full width. */
+.tile-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); gap: 0.75rem; align-items: start; }
 .part-tile { border-radius: var(--card-radius); background: var(--part-soft, var(--surface)); border: 2px solid transparent; }
 .part-tile[open] { grid-column: 1 / -1; border-color: var(--part); }
 .part-tile > summary { position: relative; display: grid; justify-items: center; align-content: center; gap: 0.5rem; min-height: 8.5rem; padding: 1rem 0.5rem; list-style: none; text-align: center; cursor: pointer; touch-action: manipulation; }
 .part-tile > summary::-webkit-details-marker { display: none; }
 .part-tile .part-icon { width: 3.5rem; height: 3.5rem; font-size: 2.1rem; background: var(--surface); border-radius: 1rem; }
 .tile-name { font-weight: 800; font-size: 1rem; line-height: 1.2; color: var(--ink); }
-.level-dots { display: flex; gap: 0.375rem; }
-.level-dots > span { width: 0.75rem; height: 0.75rem; border-radius: 50%; border: 2px solid var(--part); }
+.level-dots { display: flex; gap: 0.5rem; }
+.level-dots > span { width: 1rem; height: 1rem; border-radius: 50%; border: 2px solid var(--part); }
 .level-dots > span.on { background: var(--part); }
 .tile-new { position: absolute; top: 0.5rem; right: 0.5rem; padding: 0.0625rem 0.5rem; border-radius: 999px; background: var(--part); color: #111; font-size: 0.75rem; font-weight: 800; }
-.tile-body { display: grid; gap: 0.625rem; padding: 0 1rem 1rem; }
+/* Open tile: the tile's own icon, name and dots shrink to one slim row, and the
+   detail spreads across the width (goal, evidence, why) instead of one long
+   narrow column. */
+.part-tile[open] > summary { grid-auto-flow: column; justify-content: start; align-items: center; gap: 0.75rem; min-height: var(--tap); padding: var(--pad-bordered) 1rem; text-align: left; }
+.part-tile[open] .part-icon { width: 2.5rem; height: 2.5rem; font-size: 1.5rem; }
+.tile-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 0.75rem 1.5rem; align-items: start; padding: 0 1rem 1rem; }
