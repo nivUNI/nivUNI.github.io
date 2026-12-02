@@ -20,7 +20,7 @@ import packData, { MODES } from "../data/packs.js";
 import { live } from "./entries.js";
 
 // How much each question's tag counts. Help-with and avoids do not pick a pack.
-export const QUESTION_WEIGHT = { longTime: 3, makes: 3, wantToTry: 2, helpWith: 0, avoids: 0, stuck: 0 };
+export const QUESTION_WEIGHT = { longTime: 3, makes: 3, wantToTry: 2, helpWith: 0, avoids: 0, share: 0, stuck: 0, status: 0 };
 // The child's own tap outranks the parent's guess.
 export const STUDENT_FACTOR = 2;
 // A second pack within this share of the first is "close": offer a combined project.
@@ -75,6 +75,15 @@ function fallbackStarter(fallback, interests) {
   return fallback.starters.find((s) => s.mode === chosen) ?? fallback.starters[0];
 }
 
+// The widest circle the parent is happy with, in words, or null when there is
+// no limit (a class or club, or online) or no answer yet.
+const CIRCLES = [["share:nobody", "no one yet, just for you"], ["share:family", "family"], ["share:friend", "family or a friend"]];
+export function shareCircle(shareTags = []) {
+  if (!shareTags.length || shareTags.some((t) => t === "share:group" || t === "share:online")) return null;
+  const widest = Math.max(...shareTags.map((t) => CIRCLES.findIndex(([tag]) => tag === t)));
+  return widest < 0 ? null : CIRCLES[widest][1];
+}
+
 const RUNG_ORDER = { full: 0, light: 1 };
 const SHARE_WORDS = /\b(show|ask|let|play|perform|compare)\b/i;
 
@@ -82,7 +91,10 @@ const SHARE_WORDS = /\b(show|ask|let|play|perform|compare)\b/i;
 // - "avoids showing work": steps that put work in front of people start with one
 //   trusted person and widen slowly.
 // - "avoids long tasks": about a week or less per milestone.
-export function shapeMilestones(pack, starter, avoidTags = []) {
+// - "who they will show" (parent-only): steps that show work stay inside the
+//   widest circle the parent named. Nothing goes outside the family without them.
+export function shapeMilestones(pack, starter, avoidTags = [], shareTags = []) {
+  const circle = shareCircle(shareTags);
   const showsAvoided = avoidTags.includes("avoid:showing");
   const longAvoided = avoidTags.includes("avoid:long");
   const rungWeeks = (rung) => {
@@ -94,8 +106,9 @@ export function shapeMilestones(pack, starter, avoidTags = []) {
     let weeks = Math.max(1, Math.ceil(rungWeeks(m.rung) / sameRung));
     if (longAvoided) weeks = Math.min(weeks, 1);
     let audience = null;
-    if (showsAvoided && SHARE_WORDS.test(m.text)) {
-      audience = m.rung === "try" ? "one trusted person" : "one or two people they trust";
+    if (SHARE_WORDS.test(m.text)) {
+      if (showsAvoided) audience = m.rung === "try" ? "one trusted person" : "one or two people they trust";
+      else audience = circle;
     }
     return { ...m, weeks, audience };
   });
@@ -104,6 +117,7 @@ export function shapeMilestones(pack, starter, avoidTags = []) {
 export function matchPacks(student, data = packData) {
   const interests = usable(student);
   const avoidTags = live(student.interests ?? []).filter((i) => i.question === "avoids").map((i) => i.tag);
+  const shareTags = live(student.interests ?? []).filter((i) => i.question === "share").map((i) => i.tag);
 
   const ranked = data.packs
     .map((pack, order) => ({ pack, order, score: scorePack(pack, interests) }))
@@ -117,7 +131,7 @@ export function matchPacks(student, data = packData) {
     const starter = fallbackStarter(data.fallback, interests);
     return {
       kind: "fallback", packId: data.fallback.id, starterId: starter.id, combined: null, shelf: [],
-      matched: [], milestones: shapeMilestones(data.fallback, starter, avoidTags),
+      matched: [], milestones: shapeMilestones(data.fallback, starter, avoidTags, shareTags),
       adjustments: adjustmentsFor(avoidTags),
     };
   }
@@ -136,7 +150,7 @@ export function matchPacks(student, data = packData) {
     combined,
     shelf: onShelf.map((r) => ({ packId: r.pack.id, starterId: pickStarter(r.pack, interests).id })),
     matched: [...new Set(interests.filter((i) => ranked.some((r) => r.pack.triggerTags.includes(base(i.tag)))).map((i) => i.tag))].sort(),
-    milestones: shapeMilestones(first.pack, starter, avoidTags),
+    milestones: shapeMilestones(first.pack, starter, avoidTags, shareTags),
     adjustments: adjustmentsFor(avoidTags),
   };
 }

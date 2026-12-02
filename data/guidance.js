@@ -63,6 +63,14 @@ export const INTEREST_PROMPTS = [
     ],
   },
   { key: "wantToTry", label: "What have they said they want to try but never have?", options: DOING },
+  {
+    key: "share", label: "Who are they happy to show their work to?", parentOnly: true,
+    hint: "Only you see this. Nothing is shown outside the family without your yes.",
+    options: [
+      opt("share:nobody", "Nobody yet"), opt("share:family", "Family"), opt("share:friend", "A friend"),
+      opt("share:group", "A class or club"), opt("share:online", "Online, with a grown-up"),
+    ],
+  },
 ];
 
 export const CHILD_QUESTIONS = [

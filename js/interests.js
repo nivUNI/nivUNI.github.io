@@ -6,7 +6,7 @@ import { live, removeEntry, upsertEntry } from "./entries.js";
 import { newId, nowIso } from "./schema.js";
 
 // Only the parent ever sees answers to these questions.
-export const PARENT_ONLY_QUESTIONS = ["avoids"];
+export const PARENT_ONLY_QUESTIONS = ["avoids", "share"];
 
 const mine = (student, question, who) =>
   live(student.interests).filter((i) => i.question === question && i.who === who);

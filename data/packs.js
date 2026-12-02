@@ -50,6 +50,25 @@ const LIGHT_GUARDRAILS = [
   "No scores or ranks. Tools used are always recorded.",
 ];
 
+// What a child can do first when they say where it got hard (F9 in
+// docs/SPEC_DISCOVERY.md): a small win, not the whole step. Keyed by the chip's tag.
+export const STUCK_STEPS = {
+  "stuck:idea": "Write down three ideas, even silly ones. Pick the one that makes you smile.",
+  "stuck:filming": "Film just ten seconds of it. Keep it, or do it again.",
+  "stuck:editing": "Cut just the first ten seconds. Leave the rest for later.",
+  "stuck:sound": "Listen once with headphones. Fix only the one bit that is hardest to hear.",
+  "stuck:finishing": "Pick one small thing to fix, fix it, and stop there.",
+  "stuck:showing": "Show just the first ten seconds to one person you trust.",
+};
+
+// Asked once after this many weeks with no work on a project (F11).
+export const QUIET_WEEKS = 6;
+export const STATUS_CHOICES = [
+  { tag: "status:keep", label: "Keep going", reply: "Good. Pick it up when you are ready." },
+  { tag: "status:smaller", label: "Make it smaller", reply: "Okay. Do the smallest bit you can." },
+  { tag: "status:switch", label: "Try something else", reply: "Fine. Tell your parent. You can start a different one." },
+];
+
 export const PACK_LEVELS = ["full", "light", "fallback"];
 export const STATUSES = ["Verified", "Partly", "Unverified"];
 export const MODES = ["make", "perform", "build", "research", "organise"];

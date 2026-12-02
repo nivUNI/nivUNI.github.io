@@ -659,6 +659,8 @@ button.film-row { cursor: pointer; touch-action: manipulation; }
 .film-mark-done { background: var(--accent); color: var(--on-action); }
 .film-mark-next { background: var(--paper); border: 3px solid var(--accent); }
 .film-chip { border-radius: 999px; }
+.film-small { display: grid; gap: .5rem; padding: .75rem 1rem; border-radius: var(--radius, 12px); background: var(--surface-2); }
+.film-small p { margin: 0; }
 .film-back { display: flex; align-items: center; gap: 0.5rem; }
 .film-back-button { width: var(--tap); padding: 0; font-size: 1.5rem; line-height: 1; }
 /* Wide screens: picture beside the words, and the strip and a step kept to a readable width. */

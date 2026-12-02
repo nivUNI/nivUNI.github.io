@@ -5,9 +5,10 @@
 
 import { h, icon } from "../dom.js";
 import { activeProject } from "../profile.js";
+import { STATUS_CHOICES } from "../../data/packs.js";
 import {
-  beginReflection, chooseStarter, filmProject, hasParentAnswers, journey, saveStuck, startProject, STUCK_CHIPS,
-  suggestion, tickMilestone,
+  beginReflection, chooseStarter, filmProject, filmQuiet, finishSmallBit, hasParentAnswers, journey, saveStatus,
+  saveStuck, startProject, STUCK_CHIPS, suggestion, tickMilestone,
 } from "../film.js";
 import { live } from "../entries.js";
 import { RUNG_KEYS } from "../schema.js";
@@ -82,6 +83,28 @@ function suggestionCard(student, app) {
       h("span", { class: "film-progress-text" }, "Step 1 of 5")));
 }
 
+// Where it got hard: start with one small bit, then the whole step.
+function smallBit(student, app, smaller) {
+  return h("div", { class: "film-small", "data-film": "small-bit" },
+    h("span", { class: "mono" }, "Start small"),
+    h("p", {}, smaller.text),
+    smaller.kind === "stuck" && h("button", {
+      type: "button", class: "btn", "data-action": "small-done",
+      onclick: () => app.saveTerm({ interests: finishSmallBit(student).interests }),
+    }, "I did that bit"));
+}
+
+// Six quiet weeks: keep going, make it smaller, or try something else. Asked once.
+function quietCard(student, app) {
+  return h("section", { class: "card stack film-card", "data-film": "quiet", "aria-label": "Still keen?" },
+    h("h2", { class: "section-title" }, "It has been a while. What now?"),
+    h("div", { class: "toggle-group" }, STATUS_CHOICES.map((c) => h("button", {
+      type: "button", class: "chip film-chip", "data-tag": c.tag,
+      onclick: () => { filmState(app.ui).reply = c.reply; app.saveTerm({ interests: saveStatus(student, c.tag).interests }); },
+    }, c.label))),
+    h("p", { class: "hint" }, "No wrong answer."));
+}
+
 // "Step 1 of 5": a link to the strip.
 function stripLink(trip, app) {
   const open = () => { app.ui.tab.student = "project"; filmState(app.ui).screen = "journey"; app.redraw(); };
@@ -107,6 +130,7 @@ function progressCard(student, app, found) {
     const m = now.milestone;
     body = [
       h("p", { class: "film-pitch" }, m.text),
+      now.smaller && smallBit(student, app, now.smaller),
       m.audience && h("p", { class: "hint" }, `Show it to ${m.audience}.`),
       h("button", {
         type: "button", class: "btn btn-primary film-start", "data-milestone": m.id,
@@ -132,7 +156,12 @@ export function filmToday(student, app) {
     if (trip.current?.milestone.state === "doing") {
       return { node: null, strip: stripLink(trip, app), hideNudge: true };
     }
-    return { node: progressCard(student, app, found), strip: null, hideNudge: true };
+    const state = filmState(app.ui);
+    const reply = state.reply && h("p", { class: "hint", role: "status" }, state.reply);
+    state.reply = null;
+    const card = progressCard(student, app, found);
+    const quiet = filmQuiet(student, found) && h("div", { class: "stack" }, quietCard(student, app), card);
+    return { node: quiet || (reply ? h("div", { class: "stack" }, reply, card) : card), strip: null, hideNudge: true };
   }
   if (!activeProject(student) && hasParentAnswers(student)) {
     return { node: suggestionCard(student, app), strip: null, hideNudge: true };
@@ -194,7 +223,8 @@ function stepScreen(student, app, found) {
   const m = trip.current?.rung === rung.key ? trip.current.milestone : null;
   const latestStuck = live(student.interests).filter((i) => i.question === "stuck" && i.who === "student")
     .sort((a, b) => Date.parse(b.date) - Date.parse(a.date))[0]?.tag ?? null;
-  const note = h("p", { class: "hint", role: "status" }, latestStuck ? "Got it. Make it smaller: do just that one bit first." : "");
+  const note = h("p", { class: "hint", role: "status" }, trip.current?.smaller?.kind === "stuck" ? "Got it. Start with just this bit:" : "");
+  const small = trip.current?.rung === rung.key && trip.current.smaller ? smallBit(student, app, trip.current.smaller) : null;
   const chips = STUCK_CHIPS.map((chip) => h("button", {
     type: "button", class: "chip film-chip", "data-tag": chip.tag, "aria-pressed": String(chip.tag === latestStuck),
     onclick: () => app.saveTerm({ interests: saveStuck(student, chip.tag).interests }),
@@ -212,7 +242,7 @@ function stepScreen(student, app, found) {
     h("ol", { class: "film-rows" }, rung.milestones.map(milestoneRow)),
     m && h("div", { class: "stack" },
       h("p", { class: "hint" }, "Stuck? Where?"),
-      h("div", { class: "toggle-group" }, chips), note),
+      h("div", { class: "toggle-group" }, chips), note, small),
     m && m.state === "next" && h("button", {
       type: "button", class: "btn btn-primary film-start", "data-milestone": m.id,
       onclick: () => {

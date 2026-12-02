@@ -27,7 +27,7 @@ export const STARTER_KEYS = {
 // The five parent tap questions (docs/SPEC_DISCOVERY.md) and "stuck", which the
 // student taps in a project. "avoids" is for the parent only and is never shown
 // to the student.
-export const INTEREST_QUESTIONS = ["longTime", "makes", "helpWith", "avoids", "wantToTry", "stuck"];
+export const INTEREST_QUESTIONS = ["longTime", "makes", "helpWith", "avoids", "wantToTry", "share", "stuck", "status"];
 export const INTEREST_WHO = ["parent", "student"];
 const TAG_PATTERN = /^[a-z0-9][a-z0-9:_-]{0,59}$/;
 export const STRENGTH_KEYS = ["focus", "making", "curiosity", "persistence", "own"];

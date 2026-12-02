@@ -8,12 +8,12 @@
 //   existing flow claims the rung for a parent to confirm (reflection.js).
 // - A milestone's task carries its id in `bankId`, so nothing new is stored.
 
-import packData from "../data/packs.js";
+import packData, { QUIET_WEEKS, STUCK_STEPS } from "../data/packs.js";
 import { RUNGS } from "../data/profile.js";
 import { createTask, live, upsertEntry } from "./entries.js";
 import { setAnswer } from "./interests.js";
 import { matchPacks, shapeMilestones } from "./matcher.js";
-import { activeProject, createProject, pendingClaim, rungsReached } from "./profile.js";
+import { activeProject, createProject, lastActive, pendingClaim, rungsReached } from "./profile.js";
 import { RUNG_KEYS } from "./schema.js";
 import { currentTerm } from "./terms.js";
 
@@ -104,10 +104,10 @@ export function filmProject(student, data = packData) {
 
 // The milestones of one rung: the starter's own for rungs 1 and 2, the pack's
 // arc steps after that. Pace and audience follow the parent-only "avoids" tags.
-function milestonesOf(pack, starter, rung, avoidTags) {
+function milestonesOf(pack, starter, rung, avoidTags, shareTags) {
   const fromStarter = starter.milestones.some((m) => m.rung === rung);
   if (fromStarter) {
-    return shapeMilestones(pack, starter, avoidTags).filter((m) => m.rung === rung);
+    return shapeMilestones(pack, starter, avoidTags, shareTags).filter((m) => m.rung === rung);
   }
   const arc = pack.arc.find((a) => a.rung === rung);
   const weeks = arc ? arc.weeks[1] - arc.weeks[0] + 1 : 2;
@@ -117,6 +117,43 @@ function milestonesOf(pack, starter, rung, avoidTags) {
 }
 
 const avoidTagsOf = (student) => live(student.interests).filter((i) => i.question === "avoids").map((i) => i.tag);
+const shareTagsOf = (student) => live(student.interests).filter((i) => i.question === "share").map((i) => i.tag);
+
+// The child's latest tap for one question, or null.
+const latestOwn = (student, question) => live(student.interests)
+  .filter((i) => i.question === question && i.who === "student")
+  .sort((a, b) => Date.parse(b.date) - Date.parse(a.date))[0] ?? null;
+
+// The last time the child did something on this project: a tick, a reflection,
+// evidence, or the start. Ticks are finished tasks with no reflection.
+export function filmActivity(student, project) {
+  const ticks = live(student.tasks)
+    .filter((t) => t.projectId === project.id && t.status === "done").map((t) => Date.parse(t.updatedAt));
+  return Math.max(lastActive(student, project).getTime(), ...ticks);
+}
+
+// A small first bit for the next milestone, or null. It comes from where the
+// child said it got hard (F9), or from "make it smaller" (F11), and goes away
+// once they finish a step after saying it.
+export function smallerStep(student, found) {
+  const since = filmActivity(student, found.project);
+  const stuck = latestOwn(student, "stuck");
+  if (stuck && Date.parse(stuck.date) > since && STUCK_STEPS[stuck.tag]) {
+    return { tag: stuck.tag, text: STUCK_STEPS[stuck.tag], kind: "stuck" };
+  }
+  const status = latestOwn(student, "status");
+  if (status?.tag === "status:smaller" && Date.parse(status.date) > since) {
+    return { tag: status.tag, text: "Do just ten seconds of it. That counts.", kind: "status" };
+  }
+  return null;
+}
+
+// F11: six weeks with no work, and not asked in that time. True means ask once.
+export function filmQuiet(student, found, now = new Date()) {
+  const asked = latestOwn(student, "status");
+  const last = Math.max(filmActivity(student, found.project), asked ? Date.parse(asked.date) : 0);
+  return now.getTime() - last >= QUIET_WEEKS * 7 * 24 * 60 * 60 * 1000;
+}
 
 // The strip: five rungs, each done, waiting for a parent, current or locked,
 // and the milestones inside each. `current` is the one thing to do next.
@@ -127,13 +164,14 @@ export function journey(student, found) {
   const reached = rungsReached(student, project.id);
   const waiting = pendingClaim(student, project.id);
   const avoid = avoidTagsOf(student);
+  const share = shareTagsOf(student);
   let current = null;
 
   const rungs = RUNG_KEYS.map((key, i) => {
     const arc = pack.arc.find((a) => a.rung === key);
     const copy = { ...DEFAULT_COPY[key], ...(arc?.title ? { title: arc.title, blurb: arc.blurb } : {}) };
     const state = i < reached ? "done" : i === reached ? (waiting?.rung === key ? "waiting" : "current") : "locked";
-    const list = milestonesOf(pack, starter, key, avoid);
+    const list = milestonesOf(pack, starter, key, avoid, share);
     let open = true;
     const milestones = list.map((m, j) => {
       const task = taskFor(m.id);
@@ -148,7 +186,7 @@ export function journey(student, found) {
       if (mState !== "done" && state === "current") open = false;
       const entry = { ...m, state: mState, kind: last ? "reflect" : "tick", taskId: task?.id ?? null };
       if (!current && state === "current" && (mState === "next" || mState === "doing")) {
-        current = { rung: key, milestone: entry };
+        current = { rung: key, milestone: entry, smaller: smallerStep(student, found) };
       }
       return entry;
     });
@@ -187,6 +225,18 @@ export function beginReflection(student, found, milestoneId, now) {
 }
 
 // "Stuck? Where?" The tag is the child's own and is kept with their other taps.
+// Tapping again starts a fresh record, so the date says when they last felt stuck.
 export function saveStuck(student, tag, now) {
-  return { ...student, interests: setAnswer(student, "stuck", [tag], "student", now) };
+  const cleared = { ...student, interests: setAnswer(student, "stuck", [], "student", now) };
+  return { ...cleared, interests: setAnswer(cleared, "stuck", [tag], "student", now) };
+}
+
+// They did the small bit: the chip clears and the step is the whole step again.
+export function finishSmallBit(student, now) {
+  return { ...student, interests: setAnswer(student, "stuck", [], "student", now) };
+}
+
+// F11: keep going, make it smaller, or try something else. One tap, the child's own.
+export function saveStatus(student, tag, now) {
+  return { ...student, interests: setAnswer(student, "status", [tag], "student", now) };
 }
