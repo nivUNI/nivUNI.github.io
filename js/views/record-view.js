@@ -16,6 +16,7 @@ import { currentTerm, dayText, themeFor } from "../terms.js";
 import { themePicker } from "./term-view.js";
 import { exampleCard } from "./example-view.js";
 import { recentActivity, waitingCount } from "../activity.js";
+import { logoFor } from "../logos.js";
 import { THEME_EXAMPLES_SOURCED } from "../../data/examples.js";
 
 const THEME_HAS_EXAMPLE = (key) => Boolean(THEME_EXAMPLES_SOURCED[key]);
@@ -342,8 +343,8 @@ export function studentProject(student, app, { film, starter, step, answers }) {
         projectForm("child-more", (p) => app.saveEntry("projects", p, "Project started."), fromTerm(student))),
     // The six parts are the result of the work above, so they sit under it.
     h("h3", { class: "section-title" }, "My six parts"),
-    h("p", { class: "hint" }, "Fill the dots. Tap a part to see more."),
-    h("div", { class: "tile-grid" }, sixParts(student, app, { forParent: false })),
+    h("p", { class: "hint" }, "Each dot is one thing a grown-up has confirmed. Tap a part to see more."),
+    h("div", { class: "parts-student" }, sixParts(student, app, { forParent: false })),
     answers,
   );
 }
@@ -457,12 +458,21 @@ function partCard(part, thisTerm, student, app, { forParent }) {
   );
 }
 
+// A university's logo if this computer has it (logos are never published),
+// else a short letter badge, as on the Universities tab.
+function uniMark(q) {
+  const logo = logoFor(q.uni);
+  return logo
+    ? h("span", { class: "uni-logo", "aria-hidden": "true" }, h("img", { src: logo, alt: "" }))
+    : h("span", { class: "uni-badge", "aria-hidden": "true" }, q.uni.slice(0, 3).toUpperCase());
+}
+
 // The six parts as cards, for either view.
 function sixParts(student, app, { forParent }) {
   const thisTerm = termLink(student, currentTerm(student))?.thisTerm;
-  return profileParts(student).map((part) => (forParent
-    ? partCard(part, thisTerm, student, app, { forParent })
-    : partTile(part, thisTerm, student, app)));
+  const parts = profileParts(student);
+  if (forParent) return parts.map((part) => partCard(part, thisTerm, student, app, { forParent }));
+  return partTiles(parts, thisTerm, app);
 }
 
 // Student: one part as a small tile (big icon, short name, a level shown as
@@ -470,34 +480,60 @@ function sixParts(student, app, { forParent }) {
 // it, quick ideas and why universities care. Short text, few words, nothing
 // childish: Nielsen Norman Group found young teens scan rather than read,
 // prefer visual summaries, and dislike being talked down to.
-function partTile(part, thisTerm, student, app) {
-  const count = part.evidence.length;
-  const level = Math.min(count, PART_GOAL);
-  const fresh = thisTerm?.[part.key] ?? 0;
-  const dots = h("span", { class: "level-dots", role: "img", "aria-label": `Level ${level} of ${PART_GOAL}` },
-    Array.from({ length: PART_GOAL }, (_, i) => h("span", { class: i < level ? "on" : "" })));
-  const key = `child-part-${part.key}`;
-  const el = h(
-    "details",
-    { class: `part-tile part-${part.key}${count ? "" : " is-empty"}`, "data-part": part.key, open: app.ui.open.has(key) ? "open" : null },
-    h("summary", {},
-      h("span", { class: "part-icon", "aria-hidden": "true" }, part.icon),
-      h("span", { class: "tile-name" }, part.short ?? part.label),
-      dots,
-      fresh > 0 && h("span", { class: "tile-new" }, `+${fresh}`)),
-    h("div", { class: "tile-body" },
+// The six tiles stay together in one even grid (3 x 2 on a phone, one row of six
+// on an iPad). Tapping a tile opens ONE detail panel under the grid, so the
+// tiles never move and no empty space opens up beside them.
+function partTiles(parts, thisTerm, app) {
+  const keyOf = (part) => `child-part-${part.key}`;
+  const tiles = [];
+  const panels = [];
+  const select = (chosen) => {
+    parts.forEach((part, i) => {
+      const on = part === chosen;
+      tiles[i].setAttribute("aria-expanded", String(on));
+      tiles[i].classList.toggle("is-selected", on);
+      panels[i].hidden = !on;
+      if (on) app.ui.open.add(keyOf(part));
+      else app.ui.open.delete(keyOf(part));
+    });
+  };
+  parts.forEach((part) => {
+    const count = part.evidence.length;
+    const level = Math.min(count, PART_GOAL);
+    const fresh = thisTerm?.[part.key] ?? 0;
+    const dots = h("span", { class: "level-dots", role: "img", "aria-label": `Level ${level} of ${PART_GOAL}` },
+      Array.from({ length: PART_GOAL }, (_, i) => h("span", { class: i < level ? "on" : "" })));
+    const panelId = `part-detail-${part.key}`;
+    const tile = h("button", {
+      type: "button",
+      class: `part-tile part-${part.key}${count ? "" : " is-empty"}`,
+      "data-part": part.key,
+      "aria-expanded": "false",
+      "aria-controls": panelId,
+    },
+    h("span", { class: "part-icon", "aria-hidden": "true" }, part.icon),
+    h("span", { class: "tile-name" }, part.short ?? part.label),
+    dots,
+    fresh > 0 && h("span", { class: "tile-new" }, `+${fresh}`));
+    const panel = h("div", { class: `part-detail part-${part.key}`, id: panelId, "data-part": part.key, hidden: true },
       h("p", { class: "part-fills" }, part.fillsChild ?? part.fills),
       count > 0
-        ? h("ul", { class: "plain-list evidence-list" },
-          part.evidence.slice(0, 3).map((e) => h("li", {}, e.text)))
-        : h("p", { class: "hint" }, "Nothing here yet."),
-      h("details", { class: "part-why" }, h("summary", {}, "Why universities care"), h("p", { class: "hint why" }, part.why))),
-  );
-  el.addEventListener("toggle", () => {
-    if (el.open) app.ui.open.add(key);
-    else app.ui.open.delete(key);
+        ? h("ul", { class: "plain-list evidence-list" }, part.evidence.slice(0, 3).map((e) => h("li", {}, e.text)))
+        : h("p", { class: "part-first-step" }, part.firstStep ?? "Nothing here yet."),
+      part.said?.length
+        ? h("div", { class: "part-said" },
+          h("h4", { class: "subhead" }, "What universities say"),
+          part.said.map((q) => h("figure", { class: "said" },
+            h("blockquote", {}, `“${q.quote}”`),
+            h("figcaption", {}, uniMark(q), h("span", {}, `${q.who} · `), h("a", { href: q.url, target: "_blank", rel: "noopener", "aria-label": `${q.who}: open the page (new tab)` }, `${new URL(q.url).hostname.replace(/^www3?\./, "")} ↗`)))))
+        : h("details", { class: "part-why" }, h("summary", {}, "Why universities care"), h("p", { class: "hint why" }, part.why)));
+    tile.addEventListener("click", () => select(tile.getAttribute("aria-expanded") === "true" ? null : part));
+    tiles.push(tile);
+    panels.push(panel);
   });
-  return el;
+  const open = parts.find((part) => app.ui.open.has(keyOf(part)));
+  if (open) select(open);
+  return [h("div", { class: "tile-grid" }, tiles), ...panels];
 }
 
 // No project yet: an invitation, with the themes as a hint of what it could be.

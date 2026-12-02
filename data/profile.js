@@ -113,6 +113,8 @@ export const THEME_EXAMPLES = {
 // (official admissions pages, checked 2 Dec 2026). `icon` shows on the part's
 // card; PART_GOAL pieces of evidence make a part well evidenced. No university
 // counts pieces of evidence: the count only says when a part has enough to show.
+// `said`: word-for-word lines from official admissions pages, read 2 Dec 2026
+// (docs/research/university-admissions.md). Keep them verbatim, with the page link.
 export const PART_GOAL = 3;
 export const PART_STATES = ["Not started", "Started", "Growing", "Well evidenced"];
 
@@ -123,6 +125,11 @@ export const PROFILE_PARTS = [
     label: "Depth",
     fills: "One or two projects kept going for about six months or more, not many short ones.",
     fillsChild: "One or two projects you keep going for six months or more.",
+    firstStep: "Keep one project going for a few weeks to fill your first dot.",
+    said: [
+      { who: "Stanford", uni: "stanford", url: "https://admission.stanford.edu/apply/overview/", quote: "an exceptional depth of experience in one or two activities may demonstrate your passion more than minimal participation in five or six clubs." },
+      { who: "Harvard (Making Caring Common)", uni: "harvard", url: "https://mcc.gse.harvard.edu/resources-for-families/5-tips-for-more-caring-college-admissions", quote: "immersive, sustained, authentically chosen" },
+    ],
     why: "Stanford: depth in one or two activities may show more than joining five or six clubs. Making Caring Common: service that is sustained and chosen.",
   },
   {
@@ -131,6 +138,11 @@ export const PROFILE_PARTS = [
     label: "Beyond the syllabus",
     fills: "Reading, talks or tests past the syllabus, linked to a subject, and what was learned.",
     fillsChild: "Reading, talks or puzzles past what school covers, and what you learned.",
+    firstStep: "Read, watch or try something past school, then tell a grown-up what you learned.",
+    said: [
+      { who: "LSE", uni: "lse", url: "https://www.lse.ac.uk/study-at-lse/Undergraduate/Prospective-Students/How-to-Apply/Completing-the-UCAS-form/Personal-Statement", quote: "At least 80% of the personal statement should emphasise your interest in the programme" },
+      { who: "Cambridge", uni: "cambridge", url: "https://www.undergraduate.study.cam.ac.uk/super-curricular-activities", quote: "Super-curricular activities are not mandatory. However, they can help you make a competitive application." },
+    ],
     why: "UK universities want most of the personal statement about the subject: at least 80% at LSE. Cambridge and UCAS name super-curricular work.",
   },
   {
@@ -139,6 +151,11 @@ export const PROFILE_PARTS = [
     label: "Real impact",
     fills: "Something used by people outside the family, or a real job or family duty.",
     fillsChild: "Something people outside your family use, or a job you do for real.",
+    firstStep: "Do a real job for someone, or let someone outside your family use your project.",
+    said: [
+      { who: "Stanford", uni: "stanford", url: "https://admission.stanford.edu/apply/overview/", quote: "You may also have work or family responsibilities. These are as important as any other extracurricular activity." },
+      { who: "Yale", uni: "yale", url: "https://admissions.yale.edu/what-yale-looks-for", quote: "who invest in supporting others" },
+    ],
     why: "Stanford counts work and family duties as much as any activity. Yale looks for applicants who support others. Counts most in the US and Singapore.",
   },
   {
@@ -147,6 +164,11 @@ export const PROFILE_PARTS = [
     label: "Outside proof",
     fills: "A competition entry, a showcase, or feedback from someone expert.",
     fillsChild: "A competition, a showcase, or feedback from an expert.",
+    firstStep: "Enter a competition, or show your work to an expert and ask what they think.",
+    said: [
+      { who: "NUS", uni: "nus", url: "https://www.nus.edu.sg/oam/admissions/aptitude-based-admissions", quote: "list up to four achievements, co-curricular activities, or non-academic activities" },
+      { who: "MIT (a warning)", uni: "mit", url: "https://mitadmissions.org/apply/prepare/summer/", quote: "Most summer programs admit all or most students who can pay the (often high) tuition." },
+    ],
     why: "UCAS names competitions. NUS asks for up to four achievements. Free, judged entries count; paying to take part proves little.",
   },
   {
@@ -155,6 +177,11 @@ export const PROFILE_PARTS = [
     label: "Own voice",
     fills: "Recordings of your child explaining the work without notes. They stay on this device and are never sent to a university.",
     fillsChild: "Recordings of you explaining your work without notes. They are just for you and your family.",
+    firstStep: "Record yourself explaining a task, with no notes.",
+    said: [
+      { who: "Yale", uni: "yale", url: "https://admissions.yale.edu/what-yale-looks-for", quote: "If an essay doesn't sound like the person who writes it, it cannot serve very well as a personal statement." },
+      { who: "LSE", uni: "lse", url: "https://www.lse.ac.uk/study-at-lse/Undergraduate/Prospective-Students/How-to-Apply/Completing-the-UCAS-form/Personal-Statement", quote: "Our Selectors look for students who can best reflect on the experiences and academic ideas they have encountered through the opportunities available to them, not those who have had the best opportunities." },
+    ],
     why: "Practice for what universities ask: a statement in the student's own words (Yale, Harvard, LSE) and, for some, an interview (Oxford, Cambridge).",
   },
   {
@@ -164,6 +191,11 @@ export const PROFILE_PARTS = [
     short: "Adult",
     fills: "A teacher first, or a coach or mentor, has seen the work and said what they saw. Never family.",
     fillsChild: "A teacher, coach or mentor who has seen your work and told you what they think.",
+    firstStep: "Show a teacher, coach or mentor your work and ask what they think.",
+    said: [
+      { who: "Yale", uni: "yale", url: "https://admissions.yale.edu/what-yale-looks-for", quote: "two teachers who know you well" },
+      { who: "NTU (older 2020 guide)", uni: "ntu", url: "https://www3.ntu.edu.sg/oad2/website_files/aba.pdf", quote: "not a family member or relative" },
+    ],
     why: "Yale and MIT ask for letters from teachers who know the applicant. NTU asks for appraisals from someone who is not family.",
   },
 ];

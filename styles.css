@@ -695,3 +695,15 @@ button.film-row { cursor: pointer; touch-action: manipulation; }
 .step-no { display: inline-grid; place-items: center; width: 1.75rem; height: 1.75rem; margin-right: 0.625rem; border-radius: 50%; background: var(--accent); color: var(--on-action); font-family: var(--mono); font-size: 0.8125rem; font-weight: 600; }
 .composer .subhead { display: flex; align-items: center; }
 .part-first-step { color: var(--accent); font-weight: 600; }
+.part-said { display: grid; gap: 0.5rem; }
+.part-said .subhead { margin: 0; font-size: 0.875rem; color: var(--ink-soft); }
+.said { display: grid; gap: 0.125rem; margin: 0; padding-left: 0.75rem; border-left: 3px solid var(--accent); }
+.said blockquote { margin: 0; font-size: 0.9375rem; line-height: 1.4; }
+.said figcaption { font-size: 0.8125rem; }
+.said figcaption a { color: var(--accent); font-weight: 600; display: inline-flex; align-items: center; min-height: 2rem; }
+@media (min-width: 44rem) { .part-said { grid-template-columns: repeat(2, 1fr); gap: 0.5rem 1.5rem; } .part-said .subhead { grid-column: 1 / -1; } }
+.said figcaption { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.said .uni-logo { width: 2.75rem; height: 2.25rem; padding: 0.1875rem; border-radius: 0.5rem; }
+.said .uni-badge { width: 2.25rem; height: 2.25rem; border-radius: 0.5rem; font-size: 0.6875rem; }
+.said .uni-badge { background: var(--surface-2); color: var(--ink); border: 1px solid var(--rule); }
+.said { grid-template-rows: 1fr auto; }
