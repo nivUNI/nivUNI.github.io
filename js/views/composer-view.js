@@ -122,8 +122,8 @@ export function createComposer({ getTask, onSubmit }) {
 
   function renderVoice() {
     voicePanel.dataset.phase = state.phase;
-    const parts = [h("h3", { class: "subhead" }, "Say it out loud first"),
-      h("p", { class: "hint" }, "Explain what you did, as if to a friend. Then write your answers below.")];
+    const parts = [h("h3", { class: "subhead" }, h("span", { class: "step-no", "aria-hidden": "true" }, "1"), "Say it out loud"),
+      h("p", { class: "hint" }, "Optional. Explain what you did, as if to a friend. Then write it down.")];
 
     if (state.phase === "idle" || state.phase === "starting") {
       const supported = recordingSupported();
@@ -265,7 +265,10 @@ export function createComposer({ getTask, onSubmit }) {
   }
 
   // The challenge itself, so the student can see what to talk and write about.
+  // The card around it is the one place the task is shown. The caller can add a
+  // line above the title (project, minutes) and something below the prompt (hints).
   const briefArea = h("div", {});
+  let around = { kicker: null, below: null };
   function renderBrief(task) {
     fill(
       briefArea,
@@ -273,9 +276,10 @@ export function createComposer({ getTask, onSubmit }) {
         h(
           "div",
           { class: "brief stack" },
-          h("span", { class: "mono" }, "Your challenge"),
-          h("h3", { class: "subhead" }, task.title),
-          h("p", { class: "prompt" }, task.prompt),
+          around.kicker ?? h("span", { class: "mono" }, "Your challenge"),
+          h("h2", { class: "section-title" }, task.title),
+          task.prompt && h("p", { class: "prompt" }, task.prompt),
+          around.below,
         ),
     );
   }
@@ -283,6 +287,8 @@ export function createComposer({ getTask, onSubmit }) {
   function renderForm() {
     const task = getTask();
     renderBrief(task);
+    // With a task, its own title is the heading; the generic one is for free reflections.
+    heading.hidden = Boolean(task);
     fill(
       formArea,
       !task &&
@@ -305,16 +311,17 @@ export function createComposer({ getTask, onSubmit }) {
     updateSubmit();
   }
 
+  const heading = h("h2", { class: "section-title", id: "composer-title" }, "Your reflection");
   const node = h(
     "section",
     { class: "card stack composer", "aria-labelledby": "composer-title" },
-    h("h2", { class: "section-title", id: "composer-title" }, "Your reflection"),
+    heading,
     briefArea,
     voicePanel,
     h(
       "form",
       { class: "form", novalidate: "", onsubmit: submit },
-      h("h3", { class: "subhead" }, "Write your answers"),
+      h("h3", { class: "subhead" }, h("span", { class: "step-no", "aria-hidden": "true" }, "2"), "Write it down"),
       formArea,
       formProblem,
       h("div", { class: "actions" }, submitButton),
@@ -327,7 +334,8 @@ export function createComposer({ getTask, onSubmit }) {
 
   return {
     // Redraws parts that depend on the current challenge; keeps everything typed.
-    node() {
+    node(extras = {}) {
+      around = { kicker: extras.kicker ?? null, below: extras.below ?? null };
       renderForm();
       return node;
     },

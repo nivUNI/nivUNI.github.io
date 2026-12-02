@@ -550,11 +550,8 @@ textarea.control { resize: vertical; }
    and lime appears only on what is filled, chosen or tappable. The six parts
    are told apart by their icon and name, not by colour. */
 :root[data-theme="student"] [class*="part-"] { --part: var(--accent); --part-soft: var(--surface); }
-:root[data-theme="student"] .part-tile { background: var(--surface); border-color: var(--rule); }
-:root[data-theme="student"] .part-tile[open] { border-color: var(--rule); }
 :root[data-theme="student"] .level-dots > span { border-color: var(--rule-strong); }
 :root[data-theme="student"] .level-dots > span.on { border-color: var(--accent); background: var(--accent); }
-:root[data-theme="student"] .part-tile .part-icon { background: transparent; }
 .projects-empty { display: grid; gap: 0.625rem; justify-items: start; padding: 1.25rem; border: 2px dashed var(--accent); border-radius: var(--card-radius); background: var(--accent-soft); }
 .theme-strip { display: flex; flex-wrap: wrap; gap: 0.375rem; font-size: 1.5rem; }
 .theme-strip span { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 0.75rem; background: var(--surface); box-shadow: var(--shadow); }
@@ -600,23 +597,101 @@ textarea.control { resize: vertical; }
 .theme-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; border-left: 4px solid var(--highlight); }
 .part-ideas > summary > span { display: flex; flex: 1; align-items: center; gap: 0.75rem; }
 
-/* Student: the six parts as tiles, two across on a phone and three or more on
-   wider screens. An open tile takes the whole row. auto-fit (not auto-fill)
-   stretches a short last row across the full width. */
-.tile-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); gap: 0.75rem; align-items: start; }
-.part-tile { border-radius: var(--card-radius); background: var(--part-soft, var(--surface)); border: 2px solid transparent; }
-.part-tile[open] { grid-column: 1 / -1; border-color: var(--part); }
-.part-tile > summary { position: relative; display: grid; justify-items: center; align-content: center; gap: 0.5rem; min-height: 8.5rem; padding: 1rem 0.5rem; list-style: none; text-align: center; cursor: pointer; touch-action: manipulation; }
-.part-tile > summary::-webkit-details-marker { display: none; }
-.part-tile .part-icon { width: 3.5rem; height: 3.5rem; font-size: 2.1rem; background: var(--surface); border-radius: 1rem; }
-.tile-name { font-weight: 800; font-size: 1rem; line-height: 1.2; color: var(--ink); }
-.level-dots { display: flex; gap: 0.5rem; }
-.level-dots > span { width: 1rem; height: 1rem; border-radius: 50%; border: 2px solid var(--part); }
+/* Student: the six parts as tiles that never move. Three across on a phone,
+   one row of six from tablet width up. Tapping a tile opens ONE detail panel
+   under the grid (rule C5 in genz_app_reco.md), so no gaps open up. */
+.parts-student { display: grid; gap: 0.75rem; }
+.tile-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.625rem; }
+@media (min-width: 44rem) { .tile-grid { grid-template-columns: repeat(6, 1fr); } }
+.part-tile { position: relative; display: grid; justify-items: center; align-content: center; gap: 0.375rem; min-height: 6.75rem; padding: 0.75rem 0.25rem; border-radius: var(--card-radius); background: var(--surface); border: 2px solid var(--rule); color: var(--ink); font: inherit; text-align: center; cursor: pointer; touch-action: manipulation; }
+.part-tile.is-selected { border-color: var(--accent); background: var(--surface-2); }
+.part-tile .part-icon { width: 2.75rem; height: 2.75rem; font-size: 1.75rem; background: transparent; }
+.tile-name { font-weight: 800; font-size: 0.9375rem; line-height: 1.2; color: var(--ink); }
+.level-dots { display: flex; gap: 0.375rem; }
+.level-dots > span { width: 0.875rem; height: 0.875rem; border-radius: 50%; border: 2px solid var(--part); }
 .level-dots > span.on { background: var(--part); }
-.tile-new { position: absolute; top: 0.5rem; right: 0.5rem; padding: 0.0625rem 0.5rem; border-radius: 999px; background: var(--part); color: #111; font-size: 0.75rem; font-weight: 800; }
-/* Open tile: the tile's own icon, name and dots shrink to one slim row, and the
-   detail spreads across the width (goal, evidence, why) instead of one long
-   narrow column. */
-.part-tile[open] > summary { grid-auto-flow: column; justify-content: start; align-items: center; gap: 0.75rem; min-height: var(--tap); padding: var(--pad-bordered) 1rem; text-align: left; }
-.part-tile[open] .part-icon { width: 2.5rem; height: 2.5rem; font-size: 1.5rem; }
-.tile-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 0.75rem 1.5rem; align-items: start; padding: 0 1rem 1rem; }
+.tile-new { position: absolute; top: 0.375rem; right: 0.375rem; padding: 0.0625rem 0.5rem; border-radius: 999px; background: var(--part); color: #111; font-size: 0.75rem; font-weight: 800; }
+/* The one open detail: a short line, the evidence, and the folded "why". */
+.part-detail { display: grid; gap: 0.5rem; padding: 0.75rem 1rem; border-radius: var(--card-radius); background: var(--surface); border: 1px solid var(--rule); }
+.part-detail[hidden] { display: none; }
+.part-detail > p { margin: 0; }
+.part-detail .part-why > summary { min-height: var(--tap); }
+
+/* Film and pack projects (student): the suggestion, the five-step strip and one step. */
+.film-card { gap: 0.75rem; }
+.film-frame { display: grid; gap: 0.5rem; padding: 0.75rem; border-radius: 1rem; background: var(--surface-2); }
+.film-holes { height: 0.625rem; background: repeating-linear-gradient(to right, var(--paper) 0 0.625rem, transparent 0.625rem 1.25rem); border-radius: 0.1875rem; }
+.film-screen { display: grid; place-items: center; height: 9rem; border-radius: 0.75rem; background: var(--paper); color: var(--accent); }
+.film-screen .icon, .film-choice-icon .icon { width: 4.5rem; height: 4.5rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.film-pitch { margin: 0; font-size: 1.0625rem; line-height: 1.4; }
+.film-start { min-height: 3.5rem; font-size: 1.125rem; border-radius: 1rem; width: 100%; max-width: 30rem; }
+.film-card > .btn-quiet-ink, .film-card > .btn:not(.btn-primary) { justify-self: center; background: transparent; border-color: transparent; color: var(--ink-soft); }
+.btn-quiet-ink { background: transparent; border-color: transparent; color: var(--ink-soft); }
+.film-progress { display: flex; align-items: center; gap: 0.75rem; min-height: 3.5rem; padding: 0.5rem 0.75rem; border: 0; border-radius: 1rem; background: var(--paper); color: var(--ink); font: inherit; font-weight: 600; text-align: left; cursor: pointer; touch-action: manipulation; }
+.film-progress-text { flex: 1; }
+.film-progress .icon { width: 1.25rem; height: 1.25rem; fill: none; stroke: var(--ink-soft); stroke-width: 2; }
+.film-strip-mini { display: flex; gap: 0.375rem; }
+.film-frame-mini { width: 1.375rem; height: 1.875rem; border-radius: 0.3125rem; background: var(--surface-2); border: 2px solid var(--surface-2); box-sizing: border-box; }
+.film-frame-done { background: var(--accent); border-color: var(--accent); }
+.film-frame-current, .film-frame-waiting { border-color: var(--accent); }
+.film-choices { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+.film-choice { display: grid; gap: 0.5rem; justify-items: start; padding: 0.875rem; text-align: left; border: 0; border-radius: 1rem; background: var(--surface-2); color: var(--ink); font: inherit; cursor: pointer; touch-action: manipulation; }
+.film-choice-icon { display: grid; place-items: center; width: 100%; height: 7rem; border-radius: 0.75rem; background: var(--paper); color: var(--accent); }
+.film-choice-title { font-size: 1.25rem; font-weight: 700; }
+.film-dots { display: inline-flex; gap: 0.375rem; align-items: center; }
+.film-dot { width: 0.875rem; height: 0.875rem; border-radius: 50%; box-sizing: border-box; border: 2px solid var(--ink-soft); }
+.film-dot-done { background: var(--accent); border-color: var(--accent); }
+.film-rows { display: grid; gap: 0.625rem; list-style: none; padding: 0; margin: 0; }
+.film-row { display: flex; align-items: center; gap: 0.875rem; width: 100%; min-height: 4.5rem; padding: 0.75rem 0.875rem; box-sizing: border-box; border: 2px solid transparent; border-radius: 1.125rem; background: var(--surface); color: var(--ink); font: inherit; text-align: left; }
+button.film-row { cursor: pointer; touch-action: manipulation; }
+.film-row-current { background: var(--surface-2); border-color: var(--accent); }
+.film-row-locked .film-row-title { color: var(--ink-soft); }
+.film-row-icon { display: grid; place-items: center; flex: none; width: 3.25rem; height: 3.25rem; border-radius: 0.875rem; background: var(--surface-2); color: var(--ink-soft); }
+.film-row-current .film-row-icon, .film-row-done .film-row-icon { background: var(--paper); color: var(--accent); }
+.film-row-icon .icon, .film-mark .icon { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.film-row-text { display: grid; gap: 0.125rem; flex: 1; min-width: 0; }
+.film-row-title { font-weight: 700; font-size: 1.0625rem; }
+.film-row-weeks { flex: none; }
+.film-milestone { display: flex; align-items: center; gap: 0.875rem; min-height: 4.5rem; padding: 0.75rem 0.875rem; border-radius: 1.125rem; background: var(--surface); }
+.film-milestone-next, .film-milestone-doing { background: var(--surface-2); border: 2px solid var(--accent); }
+.film-milestone-later .film-row-title { color: var(--ink-soft); }
+.film-mark { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; border-radius: 50%; box-sizing: border-box; background: var(--surface-2); }
+.film-mark-done { background: var(--accent); color: var(--on-action); }
+.film-mark-next { background: var(--paper); border: 3px solid var(--accent); }
+.film-chip { border-radius: 999px; }
+.film-back { display: flex; align-items: center; gap: 0.5rem; }
+.film-back-button { width: var(--tap); padding: 0; font-size: 1.5rem; line-height: 1; }
+/* Wide screens: picture beside the words, and the strip and a step kept to a readable width. */
+.film-journey, .film-step { max-width: 46rem; }
+@media (min-width: 56rem) {
+  .film-card[data-film="suggestion"] { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); column-gap: 2rem; align-items: start; }
+  .film-card[data-film="suggestion"] > .film-frame { grid-column: 1; grid-row: 1 / span 6; align-self: center; }
+  .film-card[data-film="suggestion"] > :not(.film-frame) { grid-column: 2; }
+  .film-card[data-film="suggestion"] .film-screen { height: 14rem; }
+  .film-card[data-film="progress"] { max-width: 46rem; }
+}
+.film-progress-static { cursor: default; }
+.film-step-head { display: flex; align-items: center; gap: 0.875rem; }
+.film-step-title { gap: 0.375rem; }
+.film-step-count { display: inline-flex; align-items: center; gap: 0.5rem; }
+.film-step .film-start { position: sticky; bottom: 0.75rem; z-index: 3; box-shadow: 0 0 0 0.5rem var(--paper); }
+/* Phones: the student's tabs become a bar along the bottom, icon over label, as in the design canvas. */
+@media (max-width: 40rem) {
+  .student > .tabs:not(.subtabs) {
+    position: fixed; top: auto; bottom: 0; left: 0; right: 0; margin: 0; z-index: 20; justify-content: space-around;
+    padding: 0.375rem 0.5rem calc(0.375rem + env(safe-area-inset-bottom)); overflow: visible;
+    background: var(--surface); border-top: 1px solid var(--rule); border-bottom: 0;
+    -webkit-mask-image: none; mask-image: none;
+  }
+  .student > .tabs:not(.subtabs) .tab { flex-direction: column; gap: 0.125rem; min-width: 4rem; padding: 0.25rem 0.5rem; font-size: 0.75rem; border-radius: 0.75rem; }
+  .student > .tabs:not(.subtabs) .tab[aria-selected="true"] { background: transparent; color: var(--accent); }
+  .student { padding-bottom: 5.5rem; }
+  .film-step .film-start { bottom: 5.5rem; }
+}
+/* One card for the task and its reflection: the task once, then two numbered steps. */
+.composer { max-width: 56rem; }
+.composer .brief { background: transparent; padding: 0; }
+.composer .brief .film-progress { max-width: 24rem; }
+.step-no { display: inline-grid; place-items: center; width: 1.75rem; height: 1.75rem; margin-right: 0.625rem; border-radius: 50%; background: var(--accent); color: var(--on-action); font-family: var(--mono); font-size: 0.8125rem; font-weight: 600; }
+.composer .subhead { display: flex; align-items: center; }
+.part-first-step { color: var(--accent); font-weight: 600; }

@@ -1,0 +1,192 @@
+// The student's journey through a pack project (film first): what to suggest,
+// the five-step strip, and the one next milestone. Pure helpers; nothing here
+// touches storage. Milestones are the project's tasks (docs/SPEC_DISCOVERY.md):
+//
+// - A light milestone is ticked with one tap. The tick is stored as a task
+//   with status "done" and domain "milestone", and no reflection.
+// - The last milestone of a rung is a real task: the student reflects, and the
+//   existing flow claims the rung for a parent to confirm (reflection.js).
+// - A milestone's task carries its id in `bankId`, so nothing new is stored.
+
+import packData from "../data/packs.js";
+import { RUNGS } from "../data/profile.js";
+import { createTask, live, upsertEntry } from "./entries.js";
+import { setAnswer } from "./interests.js";
+import { matchPacks, shapeMilestones } from "./matcher.js";
+import { activeProject, createProject, pendingClaim, rungsReached } from "./profile.js";
+import { RUNG_KEYS } from "./schema.js";
+import { currentTerm } from "./terms.js";
+
+export const MILESTONE_DOMAIN = "milestone";
+// Where a child can say they got stuck (F9 in docs/SPEC_DISCOVERY.md).
+export const STUCK_CHIPS = [
+  { tag: "stuck:idea", label: "Idea" },
+  { tag: "stuck:filming", label: "Filming" },
+  { tag: "stuck:editing", label: "Editing" },
+  { tag: "stuck:sound", label: "Sound" },
+  { tag: "stuck:finishing", label: "Finishing" },
+  { tag: "stuck:showing", label: "Showing it" },
+];
+
+// Used when a pack's arc has no title for a rung (light packs, rungs 1 and 2).
+const DEFAULT_COPY = {
+  try: { title: "Try it", blurb: "Make a first one, small." },
+  measure: { title: "See what works", blurb: "Try two versions. Ask a few people." },
+  use: { title: "Make it for someone", blurb: "A grown-up helps you set it up." },
+  prove: { title: "Show it", blurb: "Let people judge it." },
+  last: { title: "Keep it going", blurb: "Do more, or teach someone." },
+};
+
+export const findPack = (id, data = packData) =>
+  [...data.packs, data.fallback].find((p) => p.id === id) ?? null;
+export const findStarter = (pack, id) => pack?.starters.find((s) => s.id === id) ?? null;
+
+const NO_TAG = ["other", "none"];
+
+// True once a parent has tapped something the matcher can use. Until then the
+// app has nothing real to suggest, so it keeps its older first steps.
+export function hasParentAnswers(student) {
+  return live(student.interests).some(
+    (i) => i.who === "parent" && i.question !== "avoids" && i.question !== "helpWith" && !NO_TAG.includes(i.tag),
+  );
+}
+
+// A starter that shares no tag with `starter`, found by scanning from two
+// along the list, so the two choices feel different (not the next in line).
+function otherStarter(pack, starter) {
+  const at = pack.starters.indexOf(starter);
+  const n = pack.starters.length;
+  for (let step = 2; step < n + 2; step += 1) {
+    const candidate = pack.starters[(at + step) % n];
+    if (candidate !== starter && !candidate.fits.some((t) => starter.fits.includes(t))) return candidate;
+  }
+  return pack.starters.find((s) => s !== starter) ?? null;
+}
+
+// What to offer now: the matched pack and starter, and a second starter for
+// "Which would you rather make?".
+export function suggestion(student, data = packData) {
+  const result = matchPacks(student, data);
+  const pack = findPack(result.packId, data);
+  const starter = findStarter(pack, result.starterId);
+  let other = null;
+  const second = pack.starters.length > 1 ? otherStarter(pack, starter) : null;
+  if (second) other = { pack, starter: second };
+  else if (result.shelf[0]) {
+    const shelfPack = findPack(result.shelf[0].packId, data);
+    other = { pack: shelfPack, starter: findStarter(shelfPack, result.shelf[0].starterId) };
+  }
+  return { result, pack, starter, other };
+}
+
+// The child picks a starter: one tag, said by the student, outranks the
+// parent's guess next time the matcher runs.
+export function chooseStarter(student, starter, now) {
+  return { ...student, interests: setAnswer(student, "makes", [starter.fits[0]], "student", now) };
+}
+
+// A project from a starter. The name is the starter's title for now, in plain
+// words the child can rename. Does nothing if a project is already going.
+export function startProject(student, pack, starter, now) {
+  if (activeProject(student)) return student;
+  const theme = currentTerm(student)?.theme ?? "own";
+  return upsertEntry(student, "projects", createProject({ name: starter.title, theme, pack: pack.id, starter: starter.id }, now));
+}
+
+// The pack project that is going now, with its pack and starter, or null.
+export function filmProject(student, data = packData) {
+  const project = activeProject(student);
+  if (!project?.pack) return null;
+  const pack = findPack(project.pack, data);
+  const starter = findStarter(pack, project.starter);
+  return pack && starter ? { project, pack, starter } : null;
+}
+
+// The milestones of one rung: the starter's own for rungs 1 and 2, the pack's
+// arc steps after that. Pace and audience follow the parent-only "avoids" tags.
+function milestonesOf(pack, starter, rung, avoidTags) {
+  const fromStarter = starter.milestones.some((m) => m.rung === rung);
+  if (fromStarter) {
+    return shapeMilestones(pack, starter, avoidTags).filter((m) => m.rung === rung);
+  }
+  const arc = pack.arc.find((a) => a.rung === rung);
+  const weeks = arc ? arc.weeks[1] - arc.weeks[0] + 1 : 2;
+  return (arc?.steps ?? []).map((text, i) => ({
+    id: `${pack.id}-arc-${rung}-${i + 1}`, rung, text, weeks: Math.max(1, Math.ceil(weeks / arc.steps.length)), audience: null,
+  }));
+}
+
+const avoidTagsOf = (student) => live(student.interests).filter((i) => i.question === "avoids").map((i) => i.tag);
+
+// The strip: five rungs, each done, waiting for a parent, current or locked,
+// and the milestones inside each. `current` is the one thing to do next.
+export function journey(student, found) {
+  const { project, pack, starter } = found;
+  const tasks = live(student.tasks).filter((t) => t.projectId === project.id);
+  const taskFor = (id) => tasks.find((t) => t.bankId === id) ?? null;
+  const reached = rungsReached(student, project.id);
+  const waiting = pendingClaim(student, project.id);
+  const avoid = avoidTagsOf(student);
+  let current = null;
+
+  const rungs = RUNG_KEYS.map((key, i) => {
+    const arc = pack.arc.find((a) => a.rung === key);
+    const copy = { ...DEFAULT_COPY[key], ...(arc?.title ? { title: arc.title, blurb: arc.blurb } : {}) };
+    const state = i < reached ? "done" : i === reached ? (waiting?.rung === key ? "waiting" : "current") : "locked";
+    const list = milestonesOf(pack, starter, key, avoid);
+    let open = true;
+    const milestones = list.map((m, j) => {
+      const task = taskFor(m.id);
+      const last = j === list.length - 1;
+      let mState = "later";
+      if (state === "done" || task?.status === "done") mState = "done";
+      else if (state === "current") {
+        if (task?.status === "assigned") mState = "doing";
+        else if (open) mState = "next";
+        // A light step waits for the ones before it; the last waits for all of them.
+      }
+      if (mState !== "done" && state === "current") open = false;
+      const entry = { ...m, state: mState, kind: last ? "reflect" : "tick", taskId: task?.id ?? null };
+      if (!current && state === "current" && (mState === "next" || mState === "doing")) {
+        current = { rung: key, milestone: entry };
+      }
+      return entry;
+    });
+    const doneCount = milestones.filter((m) => m.state === "done").length;
+    return {
+      key, index: i, title: copy.title, blurb: copy.blurb, weeks: arc?.weeks ?? null, state, milestones,
+      doneCount, rungLabel: RUNGS[i].label,
+    };
+  });
+  return { project, pack, starter, rungs, current, reached, waiting };
+}
+
+// One tap on a light milestone: stored as a finished task, no reflection.
+export function tickMilestone(student, found, milestoneId, now) {
+  const trip = journey(student, found);
+  const hit = trip.current;
+  if (!hit || hit.milestone.id !== milestoneId || hit.milestone.kind !== "tick") return student;
+  const task = createTask({
+    projectId: found.project.id, rung: hit.rung, title: hit.milestone.text.slice(0, 200),
+    domain: MILESTONE_DOMAIN, bankId: milestoneId, status: "done", updatedAt: now,
+  });
+  return upsertEntry(student, "tasks", task);
+}
+
+// The last milestone of a rung becomes the task on Today, with its reflection.
+export function beginReflection(student, found, milestoneId, now) {
+  const trip = journey(student, found);
+  const hit = trip.current;
+  if (!hit || hit.milestone.id !== milestoneId || hit.milestone.kind !== "reflect" || hit.milestone.taskId) return student;
+  const task = createTask({
+    projectId: found.project.id, rung: hit.rung, title: hit.milestone.text.slice(0, 200),
+    prompt: "When you have done it, say what you did.",
+    bankId: milestoneId, status: "assigned", updatedAt: now,
+  });
+  return upsertEntry(student, "tasks", task);
+}
+
+// "Stuck? Where?" The tag is the child's own and is kept with their other taps.
+export function saveStuck(student, tag, now) {
+  return { ...student, interests: setAnswer(student, "stuck", [tag], "student", now) };
+}

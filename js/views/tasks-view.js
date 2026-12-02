@@ -242,7 +242,8 @@ export function tasksPanel(student, { saveEntry, removeEntry }) {
 
   const current = currentTask(student);
   const open = assignedTasks(student);
-  const finished = live(student.tasks).filter((t) => t.status !== "assigned");
+  // A milestone tick is a task with no reflection; it shows in the strip, not here.
+  const finished = live(student.tasks).filter((t) => t.status !== "assigned" && t.domain !== "milestone");
 
   const row = (task) =>
     taskRow(student, task, {

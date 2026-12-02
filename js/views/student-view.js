@@ -9,6 +9,7 @@ import { formatClock } from "../recorder.js";
 import { QUESTIONS } from "../reflection.js";
 import { agreePanel } from "./agree-view.js";
 import { studentNextStep, studentProject, taskProjectLine } from "./record-view.js";
+import { filmTab, filmToday, tabLabelFor } from "./film-view.js";
 
 // One playable address per recording while the app is open.
 const playable = new Map();
@@ -60,30 +61,30 @@ function playButton(entry, getAudio) {
 const dateText = (iso) =>
   new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
-function taskCard(task, student) {
-  if (!task) {
-    return h(
-      "section",
-      { class: "card stack" },
-      h("h2", { class: "section-title" }, "Your challenge"),
-      h("p", {}, "You have no challenge right now."),
-    );
-  }
+// With no task there is nothing to do. With one, it is shown inside the
+// reflection card (see composer-view.js), once, so nothing repeats.
+function noTaskCard() {
   return h(
     "section",
     { class: "card stack" },
-    h("span", { class: "mono" }, task.durationMin ? `Your challenge · ${task.durationMin} minutes` : "Your challenge"),
-    h("h2", { class: "section-title" }, task.title),
-    taskProjectLine(student, task),
-    h("p", { class: "prompt" }, task.prompt),
-    task.hints.length > 0 &&
-      h(
-        "details",
-        {},
-        h("summary", {}, "Need a starting hint?"),
-        h("ul", {}, task.hints.map((hint) => h("li", {}, hint))),
-      ),
+    h("h2", { class: "section-title" }, "Your challenge"),
+    h("p", {}, "You have no challenge right now."),
   );
+}
+
+// The lines around the task's title in that card: where it comes from, and hints.
+function taskAround(task, student, film) {
+  if (!task) return {};
+  return {
+    kicker: h("div", { class: "stack" },
+      h("span", { class: "mono" }, task.durationMin ? `Your challenge · ${task.durationMin} minutes` : "Your challenge"),
+      taskProjectLine(student, task),
+      film.strip),
+    below: task.hints.length > 0 &&
+      h("details", {},
+        h("summary", {}, "Need a starting hint?"),
+        h("ul", {}, task.hints.map((hint) => h("li", {}, hint)))),
+  };
 }
 
 // The termly question. Answering is optional, and "Not now" puts it off.
@@ -179,6 +180,8 @@ export function studentView(app) {
     );
   }
   const task = currentTask(student);
+  // A suggestion or the next milestone, once a parent has answered the starter questions.
+  const film = filmToday(student, app);
   const entries = live(student.reflections);
   const askWellbeing = !app.wellbeingLater && wellbeingDue(student, new Date(), undefined, app.wellbeingAskedAt);
   const portfolio = h(
@@ -208,19 +211,24 @@ export function studentView(app) {
     {
       key: "today",
       label: "Today",
-      content: h("div", { class: "stack" }, taskCard(task, student), composer && composer.node(), studentNextStep(student, app)),
+      icon: "home",
+      content: h("div", { class: "stack" }, film.node, askWellbeing && wellbeingCard(app), task ? null : noTaskCard(),
+        composer && composer.node(taskAround(task, student, film)),
+        film.hideNudge ? null : studentNextStep(student, app)),
     },
     {
       key: "project",
-      label: "My project",
+      label: tabLabelFor(student),
+      icon: "film",
       content: studentProject(student, app, {
+        film: filmTab(student, app),
         starter: studentStarter(student, onSave),
         step: studentStep(student, ui),
         answers: studentAnswers(student, ui, onSave),
       }),
     },
-    { key: "portfolio", label: "Portfolio", content: portfolio },
-    { key: "more", label: "More", content: tabs(ui, "student-more", more, { className: "subtabs", label: "More" }) },
+    { key: "portfolio", label: "Portfolio", icon: "do", content: portfolio },
+    { key: "more", label: "More", icon: "more", content: tabs(ui, "student-more", more, { className: "subtabs", label: "More" }) },
   ];
-  return h("main", { class: "student" }, askWellbeing && wellbeingCard(app), tabs(ui, "student", items));
+  return h("main", { class: "student" }, tabs(ui, "student", items));
 }

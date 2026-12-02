@@ -20,7 +20,7 @@ import packData, { MODES } from "../data/packs.js";
 import { live } from "./entries.js";
 
 // How much each question's tag counts. Help-with and avoids do not pick a pack.
-export const QUESTION_WEIGHT = { longTime: 3, makes: 3, wantToTry: 2, helpWith: 0, avoids: 0 };
+export const QUESTION_WEIGHT = { longTime: 3, makes: 3, wantToTry: 2, helpWith: 0, avoids: 0, stuck: 0 };
 // The child's own tap outranks the parent's guess.
 export const STUDENT_FACTOR = 2;
 // A second pack within this share of the first is "close": offer a combined project.
@@ -67,7 +67,7 @@ function fallbackStarter(fallback, interests) {
   const counts = new Map();
   for (const i of interests) {
     if (i.question === "avoids") continue;
-    const mode = MODE_OF[i.tag] ?? MODE_OF[base(i.tag)];
+    const mode = i.tag.startsWith("mode:") ? i.tag.slice(5) : MODE_OF[i.tag] ?? MODE_OF[base(i.tag)];
     if (mode) counts.set(mode, (counts.get(mode) ?? 0) + (i.who === "student" ? STUDENT_FACTOR : 1));
   }
   const mode = MODES.map((m) => [m, counts.get(m) ?? 0]).sort((a, b) => b[1] - a[1])[0];

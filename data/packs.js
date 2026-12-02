@@ -24,11 +24,15 @@
 const ms = (starterId, rung, ...texts) =>
   texts.map((text, i) => ({ id: `${starterId}-${rung}-${i + 1}`, rung, text }));
 
-const starter = (id, title, pitch, fits, try1, measure2) => ({
+// `icon` is optional: a starter without one uses its pack's icon (names in js/dom.js).
+// `short` and `teaser` are optional: the choice screen uses them instead of title and pitch.
+const starter = (id, title, pitch, fits, try1, measure2, icon = null, extra = {}) => ({
   id,
   title,
   pitch,
   fits,
+  ...(icon ? { icon } : {}),
+  ...extra,
   milestones: [...ms(id, "try", ...try1), ...ms(id, "measure", ...measure2)],
 });
 
@@ -61,6 +65,9 @@ const film = {
   lastReviewed: "2026-12-02",
   draftedBy: "Claude",
   reviewed: false,
+  // The student tab for a project made from this pack.
+  tabLabel: "My film",
+  icon: "film",
   source: "docs/research/pack-film-video.md",
   triggerTags: ["film"],
   narrowingTags: ["format:*", "role:*"],
@@ -74,6 +81,8 @@ const film = {
       ["format:funny", "role:acting", "role:idea"],
       ["Write a three-line idea", "Film it on a phone", "Show one person"],
       ["Make two openings", "Ask three people which they remembered and why"],
+      "smile",
+      { short: "A funny scene", teaser: "60 seconds. You and a friend." },
     ),
     starter(
       "film-how-to", "A how-to for something you know",
@@ -81,6 +90,7 @@ const film = {
       ["format:how-to", "role:presenting"],
       ["Pick one skill you are good at", "Film a 60-second lesson"],
       ["Ask someone to follow it", "Note where they got stuck", "Cut the confusing part"],
+      "steps",
     ),
     starter(
       "film-mini-documentary", "A mini-documentary about one place or person nearby",
@@ -88,6 +98,8 @@ const film = {
       ["format:documentary", "role:filming"],
       ["Choose a subject", "Ask permission", "Film three shots and one short interview"],
       ["Compare two edits", "Ask the subject and one viewer what they would change"],
+      "pin",
+      { short: "A mini documentary", teaser: "A place or person near you." },
     ),
     starter(
       "film-stop-motion", "A stop-motion or animated scene",
@@ -95,6 +107,7 @@ const film = {
       ["format:animation"],
       ["Plan 10 seconds on paper", "Shoot it frame by frame"],
       ["Show two viewers", "Count how many understood the story without help"],
+      "frames",
     ),
     starter(
       "film-music-edit", "A short edit to music",
@@ -102,17 +115,18 @@ const film = {
       ["format:edits", "role:editing"],
       ["Cut 30 seconds of your own footage to a track you may use"],
       ["Try two pacings", "Ask which felt better and why"],
+      "music",
     ),
   ],
   // The six-month arc on the five rungs (docs/SPEC_DISCOVERY.md). The student's
   // choices win; this is a suggestion. Rung 3 needs an adult to arrange it.
   arc: [
     {
-      rung: "try", weeks: [1, 3],
+      rung: "try", weeks: [1, 3], title: "Try it", blurb: "Make a first one, small.",
       steps: ["Pick a subject they care about", "Shoot a 60-second film on a phone", "Show one person"],
     },
     {
-      rung: "measure", weeks: [4, 8],
+      rung: "measure", weeks: [4, 8], title: "See what works", blurb: "Two versions. Three viewers.",
       steps: [
         "Make two cuts with a different opening",
         "Ask 3 people what they remembered",
@@ -120,17 +134,17 @@ const film = {
       ],
     },
     {
-      rung: "use", weeks: [9, 16],
+      rung: "use", weeks: [9, 16], title: "Make it for someone", blurb: "A grown-up helps you set it up.",
       steps: ["Make a short clip for someone outside the family (a club, a cause, a class, a neighbour's business); an adult arranges it"],
       need: "No curated card fits this reliably, so the partner flow is hand-built: the family finds a small outside audience.",
     },
     {
-      rung: "prove", weeks: [17, 22],
+      rung: "prove", weeks: [17, 22], title: "Screen it", blurb: "Let people judge it.",
       steps: ["Show it where people can judge it: a school or club screening, a competition, or an online channel with the parent's consent"],
       need: "Competition cards below are mostly for 13 and over or unverified.",
     },
     {
-      rung: "last", weeks: [23, 26],
+      rung: "last", weeks: [23, 26], title: "Keep it going", blurb: "A series, or teach someone.",
       steps: ["Make a short series, or teach a younger child the basics", "An adult who knows the work writes a dated note"],
       need: "Adult note, planned in the partner flow.",
     },
@@ -296,6 +310,7 @@ const lightPack = (id, name, promise, tag, starters, arc) => ({
   id,
   name,
   level: "light",
+  icon: id,
   promise,
   version: 1,
   lastReviewed: "2026-12-02",
@@ -441,6 +456,7 @@ const fallback = {
   id: "fallback",
   name: "Something to try",
   level: "fallback",
+  icon: "spark",
   promise: "Try one small thing and see what you notice.",
   version: 1,
   lastReviewed: "2026-12-02",

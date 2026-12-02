@@ -324,14 +324,14 @@ export function studentNextStep(student, app) {
 }
 
 // Student, My project: the theme (with its example), the projects and nothing else.
-export function studentProject(student, app, { starter, step, answers }) {
+export function studentProject(student, app, { film, starter, step, answers }) {
   const list = projects(student);
   const onStatus = (project, status) => app.saveEntry("projects", { ...project, status }, "Saved.");
   const onRename = (project, name) => app.saveEntry("projects", { ...project, name }, "Renamed.");
   return h(
     "div",
     { class: "stack" },
-    h("h2", { class: "section-title" }, "My project"),
+    film ?? h("h2", { class: "section-title" }, "My project"),
     starter,
     !starter && termCard(student, app, { forParent: false }),
     step,
