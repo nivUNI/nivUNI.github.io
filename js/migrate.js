@@ -265,8 +265,17 @@ function migrateV5(data, report) {
   return { ...data, students, schemaVersion: 6 };
 }
 
+// Version 7 adds the cards a parent has checked, which begin empty.
+function migrateV6(data, report) {
+  report.changes.push("Upgraded from version 6 to version 7. Checked opportunity cards are new.");
+  const students = Array.isArray(data.students)
+    ? data.students.map((s) => (isObject(s) ? { ...s, cardChecks: Array.isArray(s.cardChecks) ? s.cardChecks : [] } : s))
+    : data.students;
+  return { ...data, students, schemaVersion: 7 };
+}
+
 // Keyed by the version each step upgrades FROM.
-const MIGRATIONS = { 1: migrateV1, 2: migrateV2, 3: migrateV3, 4: migrateV4, 5: migrateV5 };
+const MIGRATIONS = { 1: migrateV1, 2: migrateV2, 3: migrateV3, 4: migrateV4, 5: migrateV5, 6: migrateV6 };
 
 export function migrateToCurrent(data) {
   let version = detectVersion(data);

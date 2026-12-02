@@ -1,4 +1,4 @@
-// Schema version 6: constructors and strict validation.
+// Schema version 7: constructors and strict validation.
 // Every record is rebuilt from known fields only, so unknown data (including
 // anything resembling an API key) never enters storage or an export.
 
@@ -19,7 +19,7 @@ export const REFLECTION_SOURCES = [
 ];
 export const SCORE_KEYS = ["reasoning", "transparency", "counterArgs", "iteration"];
 export const ALLOCATION_KEYS = ["stem", "humanities", "inquiry", "viva", "rest"];
-export const COLLECTIONS = ["effort", "wellbeingChecks", "tasks", "reflections", "vivaReviews", "strengths", "terms", "doneSteps", "agreeAnswers", "projects", "profileEvents", "skippedNudges", "interests"];
+export const COLLECTIONS = ["effort", "wellbeingChecks", "tasks", "reflections", "vivaReviews", "strengths", "terms", "doneSteps", "agreeAnswers", "projects", "profileEvents", "skippedNudges", "interests", "cardChecks"];
 export const STARTER_KEYS = {
   parent: ["unprompted", "strength", "worry", "success"],
   child: ["absorbed", "better", "wantToTry"],
@@ -100,6 +100,7 @@ export function createStudent(fields = {}) {
     profileEvents: [],
     skippedNudges: [],
     interests: [],
+    cardChecks: [],
     starter: createStarter(),
     createdAt: now,
     updatedAt: now,
@@ -221,6 +222,11 @@ const ENTRY_BUILDERS = {
       pack: r.optionalId("pack"),
       starter: r.optionalId("starter"),
     };
+  },
+  // A card (app/data/packs.js) the parent opened and checked, so the child may see it.
+  // Removing the check marks the record deleted, which takes it back to parent-only.
+  cardChecks(r) {
+    return { id: r.id("id"), date: r.iso("date"), cardId: r.id("cardId"), packId: r.id("packId") };
   },
   // One tag from an answer to a parent tap question. A tag with no evidence is a
   // hypothesis the child can correct. date is when it was said; who said it.

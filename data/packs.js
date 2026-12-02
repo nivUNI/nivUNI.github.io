@@ -223,7 +223,7 @@ const film = {
       source: null,
       lastChecked: null,
       status: "Unverified",
-      note: "Search summary only; no official page found. Not for age 12 until 13 if the rule holds.",
+      note: "Search summary only; no official page found. Not open until age 13 if the rule holds.",
       parentVouched: false,
       fitsRung: 4,
       kind: "live",

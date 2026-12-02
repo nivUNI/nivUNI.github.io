@@ -11,6 +11,7 @@ import { tasksPanel } from "./tasks-view.js";
 import { reflectionCard } from "./student-view.js";
 import { guardrailsPanel } from "./guardrails-view.js";
 import { comingUpPanel } from "./coming-up-view.js";
+import { parentCards } from "./cards-view.js";
 import { moneyPanel } from "./money-view.js";
 import { agreePanel } from "./agree-view.js";
 import { live } from "../entries.js";
@@ -83,6 +84,7 @@ export function parentView(app) {
         "div",
         { class: "stack" },
         parentProjects(student, app),
+        parentCards(student, app),
         block("Tasks", tasksPanel(student, app)),
         flap(ui.open, "parent-submitted", `Submitted work (${live(student.reflections).length})`,
           submittedWork(student, app.getAudio)),

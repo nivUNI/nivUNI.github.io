@@ -1,0 +1,60 @@
+// Opportunity cards and the parent's "Checked" tap. Pure helpers; nothing here
+// touches storage. The cards are in app/data/packs.js; what a family has
+// checked is one record per card in student.cardChecks, so it syncs and
+// exports like everything else (docs/SPEC_LIBRARY_PACK.md, "Statuses").
+//
+// A child sees a card only when its status is Verified, or after the parent has
+// opened the source and tapped Checked. A past example is shown but is never
+// something to join, even when checked.
+
+import { isJoinable } from "../data/packs.js";
+import { filmProject, hasParentAnswers, suggestion } from "./film.js";
+import { live, removeEntry, upsertEntry } from "./entries.js";
+import { newId, nowIso } from "./schema.js";
+
+const checksFor = (student, cardId) => live(student.cardChecks).filter((c) => c.cardId === cardId);
+
+// The pack whose cards a parent should look at: the one in the project that is
+// going, or else the one the matcher would suggest. Null when there is neither.
+export function cardsPack(student) {
+  const found = filmProject(student);
+  if (found) return found.pack;
+  return hasParentAnswers(student) ? suggestion(student).pack : null;
+}
+
+// A card with what this family has done to it.
+export function cardState(student, card) {
+  const check = checksFor(student, card.id)[0] ?? null;
+  const checked = Boolean(check) || card.parentVouched === true;
+  const verified = card.status === "Verified";
+  return {
+    ...card,
+    checked,
+    checkedOn: check?.date ?? null,
+    // The child sees it: the rule was read on the organiser's page, or the parent checked it.
+    childVisible: verified || checked,
+    // The child may pick it: the parent has vouched, and it is not a past example.
+    childCanPick: checked && isJoinable(card),
+    needsCheck: !checked,
+  };
+}
+
+// The pack's cards, live ones first and past examples last, each with its state.
+export function cardsFor(student, pack) {
+  const list = (pack?.cards ?? []).map((card) => cardState(student, card));
+  return [...list.filter((c) => isJoinable(c)), ...list.filter((c) => !isJoinable(c))];
+}
+
+// How many cards still wait for a parent to check them.
+export const toCheckCount = (student, pack) => cardsFor(student, pack).filter((c) => c.needsCheck).length;
+
+// The parent opened the source and confirmed the rules. Saving it twice changes nothing.
+export function checkCard(student, pack, card, now = nowIso()) {
+  if (!pack?.cards.some((c) => c.id === card.id) || checksFor(student, card.id).length) return student;
+  return upsertEntry(student, "cardChecks", { id: newId("chk"), date: now, cardId: card.id, packId: pack.id });
+}
+
+// Takes the check back: the card goes back to parent-only.
+export function uncheckCard(student, card) {
+  return checksFor(student, card.id).reduce((next, c) => removeEntry(next, "cardChecks", c.id), student);
+}
