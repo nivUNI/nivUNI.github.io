@@ -3,7 +3,8 @@
 // the parent has checked (see js/cards.js). Nothing here is shown to the student.
 
 import { flap, h } from "../dom.js";
-import { cardsFor, cardsPack, checkCard, toCheckCount, uncheckCard } from "../cards.js";
+import { cardsFor, cardsForChild, cardsPack, checkCard, pickCard, toCheckCount, uncheckCard, unpickCard } from "../cards.js";
+import { CONTACT_NOTE } from "../../data/guidance.js";
 import { isJoinable } from "../../data/packs.js";
 
 const dateText = (iso) =>
@@ -61,6 +62,7 @@ function cardArticle(student, app, pack, card) {
     card.note && h("p", { class: "hint" }, card.note),
     h("p", { class: "hint", "data-visible": String(card.childVisible) },
       card.childVisible ? `${student.nickname} can see this.` : `Hidden from ${student.nickname} until you check it.`),
+    card.pickedOn && h("p", { class: "tag tag-verified", "data-keen": "" }, `${student.nickname} wants to try this (${dateText(card.pickedOn)})`),
     toggle);
 }
 
@@ -83,4 +85,48 @@ export function parentCards(student, app) {
         h("summary", {}, "Looked at and left out"),
         h("p", { class: "hint" }, pack.checkedNotUsed)),
       pack.review && h("p", { class: "hint" }, pack.review)));
+}
+
+// ---- The student's side: only what a parent has checked ----
+
+// One place, as the child sees it: plain facts, the organiser's own page, and a tap
+// to tell the parent. A grown-up arranges any contact.
+function placeTile(student, app, pack, card, rungTitle) {
+  const joinable = isJoinable(card);
+  const link = card.source && /^https:\/\//.test(card.source)
+    ? h("a", { class: "btn film-place-link", href: card.source, target: "_blank", rel: "noopener",
+      "aria-label": `${card.name}: open their page (new tab)` }, "Their page ↗")
+    : null;
+  const action = !joinable
+    ? h("p", { class: "hint" }, "An example of a good entry. Not one to join.")
+    : card.pickedOn
+      ? h("button", {
+        type: "button", class: "btn", "data-place-pick": card.id, "aria-pressed": "true",
+        onclick: () => app.saveTerm({ cardChecks: unpickCard(student, card).cardChecks }),
+      }, "Your parent knows. Undo")
+      : h("button", {
+        type: "button", class: "btn btn-primary", "data-place-pick": card.id, "aria-pressed": "false",
+        onclick: () => app.saveTerm({ cardChecks: pickCard(student, pack, card).cardChecks }),
+      }, "I want to try this");
+  return h("article", { class: "film-place", "data-place": card.id },
+    h("span", { class: "mono" }, card.organiser),
+    h("h3", { class: "film-place-title" }, card.name),
+    h("p", {}, card.does),
+    h("dl", { class: "film-place-facts" },
+      row("Who can join", card.ageRule),
+      row("Cost", card.cost),
+      row("Next date", card.nextDate),
+      rungTitle && row("Good for", rungTitle)),
+    h("div", { class: "film-place-actions" }, action, link));
+}
+
+// "Places to show it" under the film strip. Nothing at all until a parent has checked one,
+// so the student never sees a card (or its name) that is still parent-only.
+export function studentCards(student, app, pack, trip) {
+  const visible = cardsForChild(student, pack);
+  if (!visible.length) return null;
+  return h("section", { class: "stack film-places", "aria-label": "Places to show it" },
+    h("h3", { class: "section-title" }, "Places to show it"),
+    h("p", { class: "hint" }, `Your parent checked these. ${CONTACT_NOTE}`),
+    visible.map((card) => placeTile(student, app, pack, card, trip.rungs[card.fitsRung - 1]?.title ?? null)));
 }

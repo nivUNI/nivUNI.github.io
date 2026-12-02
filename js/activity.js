@@ -4,6 +4,7 @@
 // twice and nothing is lost. No new data is stored here.
 
 import { EVIDENCE_KINDS } from "../data/profile.js";
+import packData from "../data/packs.js";
 import { live } from "./entries.js";
 import { themeFor } from "./terms.js";
 
@@ -29,6 +30,14 @@ export function recentActivity(student, { seenAt = null, limit = 8 } = {}) {
   }
   for (const p of live(student.projects)) {
     items.push({ id: `project:${p.id}`, date: p.date, kind: "project", state: "done", text: `Started a project: ${p.name}` });
+  }
+  // A place the parent checked and the child wants to try.
+  const cardName = (id) => [...packData.packs, packData.fallback].flatMap((p) => p.cards).find((c) => c.id === id)?.name;
+  for (const c of live(student.cardChecks).filter((x) => x.pickedAt)) {
+    items.push({
+      id: `pick:${c.id}`, date: c.pickedAt, kind: "pick", state: "done",
+      text: `Wants to try: ${cardName(c.cardId) ?? "a place you checked"}`,
+    });
   }
   for (const t of live(student.terms)) {
     items.push({

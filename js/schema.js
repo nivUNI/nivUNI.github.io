@@ -1,4 +1,4 @@
-// Schema version 7: constructors and strict validation.
+// Schema version 8: constructors and strict validation.
 // Every record is rebuilt from known fields only, so unknown data (including
 // anything resembling an API key) never enters storage or an export.
 
@@ -226,7 +226,8 @@ const ENTRY_BUILDERS = {
   // A card (app/data/packs.js) the parent opened and checked, so the child may see it.
   // Removing the check marks the record deleted, which takes it back to parent-only.
   cardChecks(r) {
-    return { id: r.id("id"), date: r.iso("date"), cardId: r.id("cardId"), packId: r.id("packId") };
+    // pickedAt: when the child said they want to try it (empty until they do).
+    return { id: r.id("id"), date: r.iso("date"), cardId: r.id("cardId"), packId: r.id("packId"), pickedAt: r.nullableIso("pickedAt") };
   },
   // One tag from an answer to a parent tap question. A tag with no evidence is a
   // hypothesis the child can correct. date is when it was said; who said it.

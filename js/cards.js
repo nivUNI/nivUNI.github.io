@@ -31,6 +31,8 @@ export function cardState(student, card) {
     ...card,
     checked,
     checkedOn: check?.date ?? null,
+    // When the child said they want to try it, or null.
+    pickedOn: check?.pickedAt ?? null,
     // The child sees it: the rule was read on the organiser's page, or the parent checked it.
     childVisible: verified || checked,
     // The child may pick it: the parent has vouched, and it is not a past example.
@@ -45,13 +47,34 @@ export function cardsFor(student, pack) {
   return [...list.filter((c) => isJoinable(c)), ...list.filter((c) => !isJoinable(c))];
 }
 
+// What a child may see: only cards that are Verified or that a parent has checked.
+// Nothing about the others (not even their names) reaches the student's screens.
+export const cardsForChild = (student, pack) => cardsFor(student, pack).filter((c) => c.childVisible);
+
 // How many cards still wait for a parent to check them.
 export const toCheckCount = (student, pack) => cardsFor(student, pack).filter((c) => c.needsCheck).length;
 
 // The parent opened the source and confirmed the rules. Saving it twice changes nothing.
 export function checkCard(student, pack, card, now = nowIso()) {
   if (!pack?.cards.some((c) => c.id === card.id) || checksFor(student, card.id).length) return student;
-  return upsertEntry(student, "cardChecks", { id: newId("chk"), date: now, cardId: card.id, packId: pack.id });
+  return upsertEntry(student, "cardChecks", { id: newId("chk"), date: now, cardId: card.id, packId: pack.id, pickedAt: null });
+}
+
+// The child says they want to try a place. Only a card they may pick; the parent is
+// told through the Home feed. Saving it twice changes nothing.
+export function pickCard(student, pack, card, now = nowIso()) {
+  const state = cardState(student, card);
+  if (!state.childCanPick || state.pickedOn) return student;
+  const check = checksFor(student, card.id)[0];
+  if (check) return upsertEntry(student, "cardChecks", { ...check, pickedAt: now });
+  // A card the data marks parent-vouched has no check record yet; make one to hold the pick.
+  return upsertEntry(student, "cardChecks", { id: newId("chk"), date: now, cardId: card.id, packId: pack.id, pickedAt: now });
+}
+
+// Changes their mind. The parent's check stays.
+export function unpickCard(student, card) {
+  const check = checksFor(student, card.id)[0];
+  return check?.pickedAt ? upsertEntry(student, "cardChecks", { ...check, pickedAt: null }) : student;
 }
 
 // Takes the check back: the card goes back to parent-only.

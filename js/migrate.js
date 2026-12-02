@@ -274,8 +274,19 @@ function migrateV6(data, report) {
   return { ...data, students, schemaVersion: 7 };
 }
 
+// Version 8 lets a child say they want to try a checked card, which begins unset.
+function migrateV7(data, report) {
+  report.changes.push("Upgraded from version 7 to version 8. A child can now say they want to try a checked place.");
+  const students = Array.isArray(data.students)
+    ? data.students.map((s) => (isObject(s) && Array.isArray(s.cardChecks)
+      ? { ...s, cardChecks: s.cardChecks.map((c) => (isObject(c) ? { pickedAt: null, ...c } : c)) }
+      : s))
+    : data.students;
+  return { ...data, students, schemaVersion: 8 };
+}
+
 // Keyed by the version each step upgrades FROM.
-const MIGRATIONS = { 1: migrateV1, 2: migrateV2, 3: migrateV3, 4: migrateV4, 5: migrateV5, 6: migrateV6 };
+const MIGRATIONS = { 1: migrateV1, 2: migrateV2, 3: migrateV3, 4: migrateV4, 5: migrateV5, 6: migrateV6, 7: migrateV7 };
 
 export function migrateToCurrent(data) {
   let version = detectVersion(data);

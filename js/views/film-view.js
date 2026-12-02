@@ -11,6 +11,7 @@ import {
 } from "../film.js";
 import { live } from "../entries.js";
 import { RUNG_KEYS } from "../schema.js";
+import { studentCards } from "./cards-view.js";
 
 const filmState = (ui) => (ui.film ??= { screen: "journey", rung: null, pick: false });
 
@@ -168,7 +169,8 @@ function strip(student, app, found) {
     h("ol", { class: "film-rows" }, trip.rungs.map((r) => rungRow(r, () => {
       state.screen = "step"; state.rung = r.key; app.redraw();
     }))),
-    h("p", { class: "hint" }, "About 6 months. Go at your pace."));
+    h("p", { class: "hint" }, "About 6 months. Go at your pace."),
+    studentCards(student, app, found.pack, trip));
 }
 
 function milestoneRow(m) {
