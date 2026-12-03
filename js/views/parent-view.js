@@ -4,7 +4,7 @@ import { profileForm } from "./profile-view.js";
 import { backupPanel } from "./backup-view.js";
 import { privacyPanel } from "./privacy-view.js";
 import { universityPicker } from "./university-view.js";
-import { parentTerm } from "./term-view.js";
+import { firstQuestions, parentTerm } from "./term-view.js";
 import { parentGuide } from "./guide-view.js";
 import { tasksPanel } from "./tasks-view.js";
 import { reflectionCard } from "./student-view.js";
@@ -56,6 +56,11 @@ export function parentView(app) {
       );
     }
     return h("main", { class: "parent split split-wide-first" }, step, h("div", { class: "stack" }, backup, privacy));
+  }
+
+  if (app.askingQuestions) {
+    return h("main", { class: "parent" },
+      firstQuestions(student, { onSave: app.answerQuestions, onSkip: app.skipQuestions }));
   }
 
   const chosen = student.universities.length + student.customUniversities.length;

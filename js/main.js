@@ -50,6 +50,8 @@ async function start() {
   let draft = null;
   // True while the parent PIN is being asked for.
   let unlocking = false;
+  // The student whose starter questions are on screen (after adding them, or from Needs you).
+  let askFor = null;
   // Whether the browser has agreed to keep the app's data (null: not known).
   let storageKept = null;
   navigator.storage?.persisted?.().then((kept) => {
@@ -131,8 +133,11 @@ async function start() {
       change(async () => {
         // A new student starts on this term.
         if (!store.get(student.id)) showSection("home", "term");
+        const isNew = !store.get(student.id);
         const saved = await store.saveStudent(student);
         settings.set("activeStudentId", saved.id);
+        // A new student: ask the starter questions next, so a first idea is ready.
+        if (isNew) askFor = saved.id;
         adding = false;
         draft = null;
         keepStorage();
@@ -232,6 +237,20 @@ async function start() {
       settings.set("lastBackupAt", new Date().toISOString());
       render();
       notify("success", "Backup saved. Keep the file somewhere private.");
+    },
+    askQuestions: () => {
+      askFor = activeStudent()?.id ?? null;
+      render();
+      window.scrollTo({ top: 0 });
+    },
+    skipQuestions: () => {
+      askFor = null;
+      render();
+    },
+    answerQuestions: (fields) => {
+      askFor = null;
+      showSection("home", "term");
+      return actions.saveTerm(fields);
     },
     dismissHomeTip: () => {
       settings.set("homeTipDismissed", true);
@@ -388,6 +407,7 @@ async function start() {
             adding,
             ui,
             moneySettings: settings.get("moneyPlan"),
+            askingQuestions: Boolean(student && askFor === student.id && !adding),
             openDays: settings.get("openDays"),
             pilotNote: settings.get("pilotNote"),
             lastBackupAt: settings.get("lastBackupAt"),

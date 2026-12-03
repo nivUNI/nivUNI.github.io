@@ -2,7 +2,7 @@
 // for each part, the one nudge to show next, and the parent's confirmations.
 
 import { banner, field, flap, h, icon, select } from "../dom.js";
-import { shelfIdeas } from "../film.js";
+import { hasParentAnswers, shelfIdeas } from "../film.js";
 import { THEMES } from "../../data/guidance.js";
 import {
   EVIDENCE_KINDS, PART_GOAL, PART_STATES, PROFILE_GUARDRAILS, PROFILE_INTRO, PROFILE_REVIEW_NOTE, RUNGS,
@@ -618,6 +618,7 @@ export function parentParts(student, app) {
 export function needsYou(student, app) {
   const waiting = waitingCount(student);
   const open = live(student.tasks).filter((t) => t.status === "assigned").length;
+  const noAnswers = !hasParentAnswers(student);
   const items = [open === 0 && "No task is set"].filter(Boolean);
   const feed = recentActivity(student, { seenAt: app.seenAt });
   const anyNew = feed.some((i) => i.isNew);
@@ -626,8 +627,12 @@ export function needsYou(student, app) {
       h("h2", { class: "subhead" }, "Needs you"),
       // Steps and evidence to confirm are confirmed right here (pilot week 2).
       toConfirm(student, app),
+      noAnswers && h("div", { class: "stack", "data-needs": "questions" },
+        h("p", {}, `Answer a few quick questions so ${student.nickname} gets a first thing to make.`),
+        h("div", { class: "actions" },
+          h("button", { type: "button", class: "btn btn-primary", onclick: app.askQuestions }, "Answer them"))),
       items.length > 0 && h("ul", { class: "plain-list" }, items.map((t) => h("li", {}, t))),
-      waiting === 0 && items.length === 0 && h("p", { class: "hint" }, "Nothing is waiting for you."),
+      waiting === 0 && items.length === 0 && !noAnswers && h("p", { class: "hint" }, "Nothing is waiting for you."),
       items.length > 0 && h("div", { class: "actions" },
         h("button", { type: "button", class: "btn", onclick: () => app.openParent("record") }, "Set a task in Child"))),
     h("section", { class: "card stack", "aria-label": `What ${student.nickname} did` },

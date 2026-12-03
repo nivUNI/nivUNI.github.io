@@ -173,6 +173,19 @@ function themeLine(student, term, app) {
     }, "See it in Child"));
 }
 
+// Right after a student is added (and from Needs you): the starter questions on
+// their own screen, so the child's first thing to make is ready (MoSCoW Must,
+// docs/AUDIT.md). The same form as in This term; nothing is asked twice.
+export function firstQuestions(student, { onSave, onSkip }) {
+  return h("section", { class: "card stack first-questions", "data-onboard": "questions", "aria-label": "First questions" },
+    h("span", { class: "mono" }, "One minute"),
+    h("h2", { class: "section-title" }, `What does ${student.nickname} like doing?`),
+    h("p", {}, `Your answers pick ${student.nickname}'s first thing to make. ` +
+      "Answers marked \"Only you see this\" are never shown to your child. You can change everything later in Home → This term."),
+    parentQuestions(student, onSave),
+    h("div", { class: "actions" }, h("button", { type: "button", class: "btn", onclick: onSkip }, "Skip for now")));
+}
+
 export function parentTerm(student, { ui, onSave, app, now = new Date() }) {
   const strength = currentStrength(student);
   const term = currentTerm(student);
