@@ -87,7 +87,7 @@ export const QUIET_WEEKS = 6;
 export const STATUS_CHOICES = [
   { tag: "status:keep", label: "Keep going", reply: "Good. Pick it up when you are ready." },
   { tag: "status:smaller", label: "Make it smaller", reply: "Okay. Do the smallest bit you can." },
-  { tag: "status:switch", label: "Try something else", reply: "Fine. Tell your parent. You can start a different one." },
+  { tag: "status:switch", label: "Try something else", reply: "Fine. It's waiting under Next up in My film. Tell your parent, and start something new on Today." },
 ];
 
 export const PACK_LEVELS = ["full", "light", "fallback"];

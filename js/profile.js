@@ -42,6 +42,24 @@ export function activeProject(student) {
   return projects(student).find((p) => p.status === "going") ?? null;
 }
 
+// One active project at a time (docs/SPEC_LIBRARY_PACK.md): the projects list
+// after setting one project's status. Making one "going" pauses any other
+// that is going, so it waits on the shelf instead of being lost.
+export function withStatus(student, projectId, status, now = nowIso()) {
+  return student.projects.map((p) => {
+    if (p.deletedAt) return p;
+    if (p.id === projectId) return { ...p, status, updatedAt: now };
+    if (status === "going" && p.status === "going") return { ...p, status: "paused", updatedAt: now };
+    return p;
+  });
+}
+
+// The shelf: projects paused or stopped, newest first. Stopping is fine; a
+// stopped project waits here, not on a "failed" list.
+export function shelfProjects(student) {
+  return projects(student).filter((p) => p.status !== "going");
+}
+
 export function projectById(student, id) {
   return live(student.projects).find((p) => p.id === id) ?? null;
 }

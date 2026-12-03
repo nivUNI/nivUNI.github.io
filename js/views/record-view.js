@@ -1,7 +1,8 @@
 // The profile, in both views: projects climbing the five rungs, the evidence
 // for each part, the one nudge to show next, and the parent's confirmations.
 
-import { banner, field, flap, h, select } from "../dom.js";
+import { banner, field, flap, h, icon, select } from "../dom.js";
+import { shelfIdeas } from "../film.js";
 import { THEMES } from "../../data/guidance.js";
 import {
   EVIDENCE_KINDS, PART_GOAL, PART_STATES, PROFILE_GUARDRAILS, PROFILE_INTRO, PROFILE_REVIEW_NOTE, RUNGS,
@@ -9,7 +10,8 @@ import {
 import { live } from "../entries.js";
 import {
   activeProject, claimRung, confirm, createEvidence, createProject, createSkip, nextNudge,
-  pendingClaim, profileParts, projectById, projectFromTerm, projects, rungFor, rungsReached, stretchTask, termLink,
+  pendingClaim, profileParts, projectById, projectFromTerm, projects, rungFor, rungsReached, shelfProjects, stretchTask, termLink,
+  withStatus,
   weeksKeptGoing,
 } from "../profile.js";
 import { currentTerm, dayText, themeFor } from "../terms.js";
@@ -115,10 +117,11 @@ function projectCard(student, project, { forParent, onStatus, onSubject, onRenam
         h("h3", { class: "subhead" }, project.name),
         h("span", { class: "mono" }, `${theme.label} · since ${dateText(project.date)}`)),
       h("span", { class: "tag" }, STATUS_LABELS[project.status])),
-    ladder(student, project),
+    // A pack project's steps are on its film strip, so the student card does not repeat them.
+    !(project.pack && !forParent) && ladder(student, project),
     project.subject && h("p", { class: "hint", "data-subject": "" }, `Links to: ${project.subject}`),
     h("p", { class: "hint" }, weeks > 0 ? `Kept going for ${weeksText(weeks)}.` : "Just started."),
-    waiting && h("p", { class: "hint" },
+    waiting && !(project.pack && !forParent) && h("p", { class: "hint" },
       forParent
         ? `Waiting for you to confirm: ${rungFor(waiting.rung).label}.`
         : `Waiting for your parent to confirm: ${rungFor(waiting.rung).label}.`),
@@ -207,7 +210,7 @@ export function termCard(student, app, { forParent }) {
         ? `Not a project yet. ${student.nickname} can start it as one in My project.`
         : "Not a project yet. Start it as one to climb the rungs."),
     !forParent && h("div", { class: "actions" },
-      !link.project && h("button", {
+      !link.project && !activeProject(student) && h("button", {
         type: "button", class: "btn btn-primary",
         onclick: () => app.saveEntry("projects", projectFromTerm(term), "Project started from this term."),
       }, "Start it as a project"),
@@ -325,9 +328,29 @@ export function studentNextStep(student, app) {
 }
 
 // Student, My project: the theme (with its example), the projects and nothing else.
+// "Next up, no rush": paused and stopped projects, and ideas from other
+// reviewed packs. Not tasks: no deadline and no count (docs/SPEC_LIBRARY_PACK.md).
+function shelf(student, app, onStatus) {
+  const waiting = shelfProjects(student);
+  const ideas = shelfIdeas(student);
+  if (!waiting.length && !ideas.length) return null;
+  const going = activeProject(student);
+  return h("section", { class: "stack shelf", "aria-label": "Next up" },
+    h("h3", { class: "section-title" }, "Next up, no rush"),
+    going && waiting.length > 0 && h("p", { class: "hint" }, `One at a time. Picking one up again pauses "${going.name}".`),
+    waiting.length > 0 && h("ul", { class: "shelf-list" }, waiting.map((p) => h("li", { class: "shelf-item", "data-shelf-project": p.id },
+      h("span", { class: "part-icon", "aria-hidden": "true" }, themeFor(p.theme).icon),
+      h("span", { class: "shelf-text" }, h("strong", {}, p.name), h("span", { class: "hint" }, STATUS_LABELS[p.status])),
+      h("button", { type: "button", class: "btn", onclick: () => onStatus(p, "going") }, "Pick up again")))),
+    ideas.length > 0 && h("ul", { class: "shelf-list" }, ideas.map(({ pack, starter }) => h("li", { class: "shelf-item", "data-shelf-idea": starter.id },
+      h("span", { class: "shelf-icon", "aria-hidden": "true" }, icon(starter.icon ?? pack.icon ?? "film")),
+      h("span", { class: "shelf-text" }, h("strong", {}, starter.short ?? starter.title), h("span", { class: "hint" }, pack.name))))));
+}
+
 export function studentProject(student, app, { film, starter, step, answers }) {
-  const list = projects(student);
-  const onStatus = (project, status) => app.saveEntry("projects", { ...project, status }, "Saved.");
+  const going = activeProject(student);
+  // One active project at a time: picking one up again pauses the other.
+  const onStatus = (project, status) => app.saveTerm({ projects: withStatus(student, project.id, status) });
   const onRename = (project, name) => app.saveEntry("projects", { ...project, name }, "Renamed.");
   return h(
     "div",
@@ -336,11 +359,9 @@ export function studentProject(student, app, { film, starter, step, answers }) {
     starter,
     !starter && termCard(student, app, { forParent: false }),
     step,
-    list.length > 0 && h("h3", { class: "section-title" }, "My projects"),
-    list.map((p) => projectCard(student, p, { forParent: false, onStatus, onRename })),
-    activeProject(student) &&
-      flap(app.ui.open, "child-new-project", "Start another project",
-        projectForm("child-more", (p) => app.saveEntry("projects", p, "Project started."), fromTerm(student))),
+    going && h("h3", { class: "section-title" }, "My project now"),
+    going && projectCard(student, going, { forParent: false, onStatus, onRename }),
+    shelf(student, app, onStatus),
     // The six parts are the result of the work above, so they sit under it.
     h("h3", { class: "section-title" }, "My six parts"),
     h("p", { class: "hint" }, "Each dot is one thing a grown-up has confirmed. Tap a part to see more."),
@@ -561,7 +582,7 @@ function projectsEmpty(student) {
 export function parentProjects(student, app) {
   const nudge = nextNudge(student);
   const list = projects(student);
-  const onStatus = (project, status) => app.saveEntry("projects", { ...project, status }, "Project updated.");
+  const onStatus = (project, status) => app.saveTerm({ projects: withStatus(student, project.id, status) });
   const onSubject = (project, subject) => app.saveEntry("projects", { ...project, subject }, "Subject saved.");
   return h(
     "div",

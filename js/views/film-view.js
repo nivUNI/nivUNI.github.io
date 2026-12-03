@@ -4,7 +4,7 @@
 // parent has answered the starter questions.
 
 import { flap, h, icon } from "../dom.js";
-import { activeProject } from "../profile.js";
+import { activeProject, withStatus } from "../profile.js";
 import { STATUS_CHOICES } from "../../data/packs.js";
 import {
   audienceLine, beginReflection, chooseStarter, filmProject, filmQuiet, finishSmallBit, hasParentAnswers, journey, saveStatus,
@@ -139,12 +139,18 @@ function smallBit(student, app, smaller) {
 }
 
 // Six quiet weeks: keep going, make it smaller, or try something else. Asked once.
-function quietCard(student, app) {
+function quietCard(student, app, found) {
   return h("section", { class: "card stack film-card", "data-film": "quiet", "aria-label": "Still keen?" },
     h("h2", { class: "section-title" }, "It has been a while. What now?"),
     h("div", { class: "toggle-group" }, STATUS_CHOICES.map((c) => h("button", {
       type: "button", class: "chip film-chip", "data-tag": c.tag,
-      onclick: () => { filmState(app.ui).reply = c.reply; app.saveTerm({ interests: saveStatus(student, c.tag).interests }); },
+      onclick: () => {
+        filmState(app.ui).reply = c.reply;
+        const fields = { interests: saveStatus(student, c.tag).interests };
+        // "Try something else" really pauses the project: it moves to the shelf (F3).
+        if (c.tag === "status:switch") fields.projects = withStatus(student, found.project.id, "paused");
+        app.saveTerm(fields);
+      },
     }, c.label))),
     h("p", { class: "hint" }, "No wrong answer."));
 }
@@ -204,11 +210,16 @@ export function filmToday(student, app) {
     const reply = state.reply && h("p", { class: "hint", role: "status" }, state.reply);
     state.reply = null;
     const card = progressCard(student, app, found);
-    const quiet = filmQuiet(student, found) && h("div", { class: "stack" }, quietCard(student, app), card);
+    const quiet = filmQuiet(student, found) && h("div", { class: "stack" }, quietCard(student, app, found), card);
     return { node: quiet || (reply ? h("div", { class: "stack" }, reply, card) : card), strip: null, hideNudge: true };
   }
   if (!activeProject(student) && hasParentAnswers(student)) {
-    return { node: suggestionCard(student, app), strip: null, hideNudge: true };
+    // After "Try something else", say where the old project went.
+    const state = filmState(app.ui);
+    const reply = state.reply && h("p", { class: "hint", role: "status" }, state.reply);
+    state.reply = null;
+    const card = suggestionCard(student, app);
+    return { node: reply ? h("div", { class: "stack" }, reply, card) : card, strip: null, hideNudge: true };
   }
   return { node: null, strip: null, hideNudge: false };
 }

@@ -92,6 +92,25 @@ export function suggestion(student, data = packData, { reviewedOnly = true } = {
   return { result, pack, starter, other };
 }
 
+// "Next up, no rush": other reviewed packs that fit, one starter each, as ideas
+// for later (no deadline, no count). Packs the child already has a project in
+// are left out, so nothing is offered twice.
+export function shelfIdeas(student, data = packData) {
+  const shown = childPackData(data);
+  const result = matchPacks(student, shown);
+  if (!result) return [];
+  const used = new Set(live(student.projects).map((p) => p.pack).filter(Boolean));
+  const picks = [...(result.combined ? [{ packId: result.combined.packIds[1], starterId: result.combined.starterIds[1] }] : []),
+    ...result.shelf];
+  return picks
+    .filter((s) => !used.has(s.packId) && s.packId !== result.packId)
+    .map((s) => {
+      const pack = findPack(s.packId, shown);
+      return { pack, starter: findStarter(pack, s.starterId) };
+    })
+    .filter((s) => s.pack && s.starter);
+}
+
 // The child picks a starter: one tag, said by the student, outranks the
 // parent's guess next time the matcher runs.
 export function chooseStarter(student, starter, now) {
