@@ -19,7 +19,7 @@ const checksFor = (student, cardId) => live(student.cardChecks).filter((c) => c.
 export function cardsPack(student) {
   const found = filmProject(student);
   if (found) return found.pack;
-  return hasParentAnswers(student) ? suggestion(student).pack : null;
+  return hasParentAnswers(student) ? suggestion(student, undefined, { reviewedOnly: false })?.pack ?? null : null;
 }
 
 // A card with what this family has done to it.

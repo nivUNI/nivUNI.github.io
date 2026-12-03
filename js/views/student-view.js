@@ -10,6 +10,7 @@ import { QUESTIONS } from "../reflection.js";
 import { agreePanel } from "./agree-view.js";
 import { studentNextStep, studentProject, taskProjectLine } from "./record-view.js";
 import { filmTab, filmToday, tabLabelFor } from "./film-view.js";
+import { shown } from "../../data/pilot.js";
 
 // One playable address per recording while the app is open.
 const playable = new Map();
@@ -155,6 +156,16 @@ function wellbeingCard({ answerWellbeing, wellbeingNotNow }) {
   return card;
 }
 
+// Safari only, until put away: the app is safer and opens like an app from the
+// Home Screen (Safari can clear a website's saved data after weeks unused).
+function homeTipCard({ dismissHomeTip }) {
+  return h("section", { class: "card stack", "data-tip": "home-screen", "aria-label": "Add to Home Screen" },
+    h("span", { class: "mono" }, "Tip"),
+    h("p", {}, "Add NivUNI to your Home Screen: tap Share (the square with an arrow), then Add to Home Screen. " +
+      "It opens like an app, and your work is kept safer."),
+    h("div", { class: "actions" }, h("button", { type: "button", class: "btn", onclick: dismissHomeTip }, "Got it")));
+}
+
 export function reflectionCard(entry, getAudio) {
   return h(
     "article",
@@ -206,13 +217,13 @@ export function studentView(app) {
       label: "Universities",
       content: studentUniversities(student, ui),
     },
-  ].filter(Boolean);
+  ].filter((part) => part && shown(part.key));
   const items = [
     {
       key: "today",
       label: "Today",
       icon: "home",
-      content: h("div", { class: "stack" }, film.node, askWellbeing && wellbeingCard(app), task ? null : noTaskCard(),
+      content: h("div", { class: "stack today" }, app.homeTip && homeTipCard(app), film.node, askWellbeing && wellbeingCard(app), task ? null : noTaskCard(),
         composer && composer.node(taskAround(task, student, film)),
         film.hideNudge ? null : studentNextStep(student, app)),
     },

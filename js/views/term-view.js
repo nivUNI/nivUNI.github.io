@@ -10,6 +10,7 @@ import { setAnswer, tagsFor } from "../interests.js";
 import { chooseStrength, currentStrength, guideFor, guideWeek } from "../strengths.js";
 import { currentTerm, planTerm, themeFor } from "../terms.js";
 import { exampleCard } from "./example-view.js";
+import { shown } from "../../data/pilot.js";
 
 const answered = (answers) => Object.values(answers).some((value) => value.trim());
 
@@ -78,14 +79,14 @@ function parentQuestions(student, onSave) {
         }
         fields.interests = withTags.interests;
         // "Not sure yet" leaves any earlier guess as it is.
-        if (pick.value) fields.strengths = chooseStrength(student, pick.value, own.value);
+        if (shown("strength") && pick.value) fields.strengths = chooseStrength(student, pick.value, own.value);
         onSave(fields);
       },
     },
     h("p", { class: "hint" }, "Tap up to three for each, or skip any. Describe what you have seen them do, not what they are."),
     INTEREST_PROMPTS.map((q) => tapQuestion(q, picks)),
-    field("Early strength to build on", pick, "Your best guess. You can change it at any time."),
-    ownField,
+    shown("strength") && field("Early strength to build on", pick, "Your best guess. You can change it at any time."),
+    shown("strength") && ownField,
     h("h3", { class: "row-title" }, "Anything else"),
     h("p", { class: "hint" }, "In your own words. These stay on this device."),
     boxes.map(([key, box]) => field(PARENT_QUESTIONS.find((q) => q.key === key).label, box)),
@@ -180,10 +181,10 @@ export function parentTerm(student, { ui, onSave, app, now = new Date() }) {
     "div",
     { class: "stack term" },
     themeLine(student, term, app),
-    strength && parentStep(strength, ui, now),
+    strength && shown("strength") && parentStep(strength, ui, now),
     !done && h("section", { class: "card stack" },
       h("h2", { class: "section-title" }, "Starter questions"), parentQuestions(student, onSave)),
-    done && flap(ui.open, "term-parent", "Strength and starter answers", parentQuestions(student, onSave)),
+    done && flap(ui.open, "term-parent", shown("strength") ? "Strength and starter answers" : "Starter answers", parentQuestions(student, onSave)),
     answered(student.starter.child) &&
       flap(ui.open, "term-child", "What your child said", childAnswers(student)),
     milestones(),
@@ -286,7 +287,7 @@ export function studentAnswers(student, ui, onSave) {
 // Student: this week's step for the strength being built.
 export function studentStep(student, ui, now = new Date()) {
   const strength = currentStrength(student);
-  if (!strength || !answered(student.starter.child)) return null;
+  if (!shown("strength") || !strength || !answered(student.starter.child)) return null;
   const guide = guideFor(strength.key);
   const number = guideWeek(strength.date, now, guide.weeks.length);
   const week = guide.weeks[number - 1];

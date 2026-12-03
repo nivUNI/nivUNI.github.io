@@ -1,5 +1,4 @@
-import { banner, flap, h, tabs } from "../dom.js";
-import { getSchool } from "../../data/schools/index.js";
+import { flap, h, tabs } from "../dom.js";
 import { roadmapSection } from "./roadmap-view.js";
 import { profileForm } from "./profile-view.js";
 import { backupPanel } from "./backup-view.js";
@@ -11,11 +10,13 @@ import { tasksPanel } from "./tasks-view.js";
 import { reflectionCard } from "./student-view.js";
 import { guardrailsPanel } from "./guardrails-view.js";
 import { comingUpPanel } from "./coming-up-view.js";
-import { parentCards } from "./cards-view.js";
+import { packWaitingNote, parentCards, parentFilmRules } from "./cards-view.js";
 import { moneyPanel } from "./money-view.js";
 import { agreePanel } from "./agree-view.js";
 import { live } from "../entries.js";
+import { shown } from "../../data/pilot.js";
 import { needsYou, parentParts, parentProjects } from "./record-view.js";
+import { parentNotices, pinSettings, pinSetupForm, welcomeCard } from "./lock-view.js";
 
 function block(title, ...children) {
   return h("section", { class: "stack" }, h("h2", { class: "section-title" }, title), children);
@@ -35,22 +36,25 @@ export function parentView(app) {
 
   if (adding || !student) {
     const first = store.students().length === 0;
-    return h(
-      "main",
-      { class: "parent split split-wide-first" },
-      block(
+    const { lock } = app;
+    // First run: welcome and the quick consent, then a PIN (or skip), then the profile.
+    let step;
+    if (first && !lock.consentAt) step = welcomeCard({ onConsent: app.giveConsent });
+    else if (first && !lock.hasPin && !lock.pinSkippedAt) {
+      step = pinSetupForm({ onSet: app.setPin, onSkip: app.skipPin, supported: lock.supported });
+    } else {
+      step = block(
         first ? "Set up the first student" : "Add a student",
         profileForm(app.draft(), {
           isNew: true,
           onSave: app.saveStudent,
           onCancel: first ? null : app.cancelAdd,
         }),
-      ),
-      h("div", { class: "stack" }, backup, privacy),
-    );
+      );
+    }
+    return h("main", { class: "parent split split-wide-first" }, step, h("div", { class: "stack" }, backup, privacy));
   }
 
-  const school = getSchool(student.schoolId);
   const chosen = student.universities.length + student.customUniversities.length;
   const profile = block(
     "Student profile",
@@ -60,18 +64,8 @@ export function parentView(app) {
       onRemove: () => app.removeStudent(student.id),
     }),
   );
-  const balancer =
-    school.optionLists === null &&
-    block(
-      "Course balancer",
-      banner(
-        "info",
-        `Subject option lists for ${school.id === "other" ? "this school" : school.name} have not been provided, so no subject checks are made.`,
-      ),
-    );
-
   const sections = {
-    term: { key: "term", label: "This term", content: h("div", { class: "stack" }, needsYou(student, app), parentTerm(student, { ui, onSave: app.saveTerm, app })) },
+    term: { key: "term", label: "This term", content: h("div", { class: "stack" }, parentNotices(app), needsYou(student, app), parentTerm(student, { ui, onSave: app.saveTerm, app })) },
     checkin: { key: "checkin", label: "Check-in", content: block("Effort and wellbeing", guardrailsPanel(student, app)) },
     coming: { key: "coming", label: "Coming up", content: block("Coming up", comingUpPanel(student, app)) },
     agree: { key: "agree", label: "Do we agree?", content: block("Do we agree?", agreePanel(student, app, "parent")) },
@@ -83,7 +77,9 @@ export function parentView(app) {
       content: h(
         "div",
         { class: "stack" },
+        packWaitingNote(student),
         parentProjects(student, app),
+        parentFilmRules(student, app),
         parentCards(student, app),
         block("Tasks", tasksPanel(student, app)),
         flap(ui.open, "parent-submitted", `Submitted work (${live(student.reflections).length})`,
@@ -99,20 +95,23 @@ export function parentView(app) {
     },
     money: { key: "money", label: "Money", content: block("Money planner", moneyPanel(student, app)) },
     guide: { key: "guide", label: "Guide", content: parentGuide(student, { ui }) },
-    profile: { key: "profile", label: "Settings", content: h("div", { class: "split split-wide-first" }, profile, balancer) },
+    profile: { key: "profile", label: "Settings", content: h("div", { class: "split split-wide-first" }, profile, pinSettings(app)) },
     data: { key: "data", label: "Backup and privacy", content: h("div", { class: "split" }, backup, privacy) },
   };
 
   // Five tabs at most, as Apple advises for a phone tab bar. A tab with
   // several parts shows them as a second row of tabs inside it.
-  const group = (key, label, iconName, parts) => ({
+  const group = (key, label, iconName, all) => {
+    const parts = all.filter((part) => shown(part.key));
+    return {
     key,
     label,
     icon: iconName,
     content: parts.length === 1
       ? parts[0].content
       : tabs(ui, `parent-${key}`, parts, { className: "subtabs", label }),
-  });
+    };
+  };
   const { term, checkin, coming, agree, child, plan, universities, money, guide, data } = sections;
   return h(
     "main",

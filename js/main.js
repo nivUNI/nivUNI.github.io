@@ -10,6 +10,8 @@ import { APP_VERSION } from "./version.js";
 import { parentView } from "./views/parent-view.js";
 import { studentView } from "./views/student-view.js";
 import { createComposer } from "./views/composer-view.js";
+import { pinPrompt } from "./views/lock-view.js";
+import { checkPin, hashPin, newSalt, pinSupported } from "./lock.js";
 
 const demo = new URLSearchParams(location.search).get("demo") === "1";
 const root = document.getElementById("app");
@@ -26,6 +28,9 @@ function notify(kind, text) {
 async function start() {
   const name = demo ? "pathway-hub-demo" : "pathway-hub";
   const settings = createSettings(name);
+  // With a parent PIN, the app always opens on the student's side, so a child
+  // never lands on the parent side after a parent's visit.
+  if (settings.get("pinHash") && settings.get("mode") === "parent") settings.set("mode", "student");
   const db = await openDatabase(name, {
     onClosedElsewhere: () =>
       notify("warning", "The app was updated or its data was deleted in another tab. Reload this page."),
@@ -42,6 +47,8 @@ async function start() {
 
   let adding = false;
   let draft = null;
+  // True while the parent PIN is being asked for.
+  let unlocking = false;
   // One reflection composer per student, kept while the app is open.
   const composers = new Map();
 
@@ -183,6 +190,34 @@ async function start() {
       render();
       notify("success", `Import finished: ${applied.length} student(s) added or updated.`);
     },
+    // First run and the parent PIN (docs/AUDIT.md, pilot week 1).
+    giveConsent: () => {
+      settings.set("consentAt", new Date().toISOString());
+      render();
+    },
+    setPin: async (pin) => {
+      const salt = newSalt();
+      const hash = await hashPin(pin, salt);
+      settings.set("pinSalt", salt);
+      settings.set("pinHash", hash);
+      settings.set("pinResetAt", null);
+      render();
+      notify("success", "PIN saved. From now on the app opens on your child's side; tap Parent and enter the PIN.");
+    },
+    skipPin: () => {
+      settings.set("pinSkippedAt", new Date().toISOString());
+      render();
+    },
+    removePin: () => {
+      settings.set("pinHash", null);
+      settings.set("pinSalt", null);
+      render();
+      notify("success", "PIN removed.");
+    },
+    dismissHomeTip: () => {
+      settings.set("homeTipDismissed", true);
+      render();
+    },
     deleteAll: async () => {
       await store.destroy();
       settings.clear();
@@ -198,12 +233,18 @@ async function start() {
         {
           type: "button",
           class: "toggle",
-          "aria-pressed": String(mode === value),
+          "aria-pressed": String(mode === value && !(unlocking && value === "student")),
           onclick: () => {
+            messages.replaceChildren();
+            adding = false;
+            if (value === "parent" && mode !== "parent" && settings.get("pinHash")) {
+              unlocking = true;
+              render();
+              return;
+            }
+            unlocking = false;
             if (value !== "student") stopAllRecording();
             settings.set("mode", value);
-            adding = false;
-            messages.replaceChildren();
             render();
           },
         },
@@ -270,14 +311,45 @@ async function start() {
     );
   }
 
+  function lockScreen() {
+    return pinPrompt({
+      onUnlock: async (pin) => {
+        const ok = await checkPin(pin, { pinHash: settings.get("pinHash"), pinSalt: settings.get("pinSalt") });
+        if (ok) {
+          unlocking = false;
+          stopAllRecording();
+          settings.set("mode", "parent");
+          render();
+          window.scrollTo({ top: 0 });
+        }
+        return ok;
+      },
+      onCancel: () => {
+        unlocking = false;
+        render();
+      },
+      onReset: () => {
+        settings.set("pinHash", null);
+        settings.set("pinSalt", null);
+        settings.set("pinResetAt", new Date().toISOString());
+        unlocking = false;
+        stopAllRecording();
+        settings.set("mode", "parent");
+        render();
+        notify("warning", "The PIN was removed. Set a new one on Home.");
+      },
+    });
+  }
+
   function render() {
     const student = activeStudent();
     const mode = settings.get("mode");
     const theme = mode === "student" ? "student" : "parent";
     document.documentElement.dataset.theme = theme;
     document.querySelector('meta[name="theme-color"]').content = THEME_COLOURS[theme];
-    const view =
-      mode === "student"
+    const view = unlocking
+      ? lockScreen()
+      : mode === "student"
         ? studentView({
             ...actions,
             student,
@@ -287,6 +359,7 @@ async function start() {
             onSave: actions.saveTerm,
             wellbeingAskedAt: student ? settings.get("wellbeingAskedAt")[student.id] ?? null : null,
             wellbeingLater: student ? wellbeingLater.has(student.id) : false,
+            homeTip: !settings.get("homeTipDismissed") && navigator.standalone === false,
           })
         : parentView({
             ...actions,
@@ -296,6 +369,13 @@ async function start() {
             adding,
             ui,
             moneySettings: settings.get("moneyPlan"),
+            lock: {
+              consentAt: settings.get("consentAt"),
+              hasPin: Boolean(settings.get("pinHash")),
+              pinSkippedAt: settings.get("pinSkippedAt"),
+              pinResetAt: settings.get("pinResetAt"),
+              supported: pinSupported(),
+            },
             seenAt: student ? settings.get("parentSeenAt")[student.id] ?? null : null,
             wellbeingAskedAt: student ? settings.get("wellbeingAskedAt")[student.id] ?? null : null,
           });

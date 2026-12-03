@@ -9,7 +9,7 @@
 // It stores only the app's own files. Family data lives in IndexedDB and
 // localStorage and is never touched here.
 
-const BUILD = "c07b218eb6dbe2f0";
+const BUILD = "14f3933627fbf95a";
 const PREFIX = "pathway-hub-app-";
 const CACHE = PREFIX + BUILD;
 
@@ -34,6 +34,7 @@ const FILES = [
   "data/guidance.js",
   "data/parent-guide.js",
   "data/packs.js",
+  "data/pilot.js",
   "data/pathway.js",
   "data/prepare.js",
   "data/profile.js",
@@ -55,6 +56,7 @@ const FILES = [
   "js/focus.js",
   "js/film.js",
   "js/interests.js",
+  "js/lock.js",
   "js/logos.js",
   "js/matcher.js",
   "js/main.js",
@@ -80,6 +82,7 @@ const FILES = [
   "js/views/composer-view.js",
   "js/views/guardrails-view.js",
   "js/views/guide-view.js",
+  "js/views/lock-view.js",
   "js/views/money-view.js",
   "js/views/parent-view.js",
   "js/views/prepare-view.js",
@@ -96,7 +99,6 @@ const FILES = [
   "js/views/term-view.js",
   "js/views/university-view.js",
   "js/views/year-path.js",
-  "vendor/chart.umd.min.js",
   "vendor/fonts/geist-mono-latin-wght-normal.woff2",
   "vendor/fonts/plus-jakarta-sans-latin-wght-normal.woff2",
   "vendor/fonts/source-serif-4-latin-wght-italic.woff2",

@@ -2,7 +2,9 @@
 // is and is not known about each. Parent only. A card the child can see is one
 // the parent has checked (see js/cards.js). Nothing here is shown to the student.
 
-import { flap, h } from "../dom.js";
+import { banner, flap, h } from "../dom.js";
+import { filmProject, hasParentAnswers, suggestion } from "../film.js";
+import { activeProject } from "../profile.js";
 import { cardsFor, cardsForChild, cardsPack, checkCard, pickCard, toCheckCount, uncheckCard, unpickCard } from "../cards.js";
 import { CONTACT_NOTE } from "../../data/guidance.js";
 import { isJoinable } from "../../data/packs.js";
@@ -64,6 +66,29 @@ function cardArticle(student, app, pack, card) {
       card.childVisible ? `${student.nickname} can see this.` : `Hidden from ${student.nickname} until you check it.`),
     card.pickedOn && h("p", { class: "tag tag-verified", "data-keen": "" }, `${student.nickname} wants to try this (${dateText(card.pickedOn)})`),
     toggle);
+}
+
+// Shown on the Child page while the child's would-be pack is not reviewed, so
+// the parent knows why the child sees no idea yet. Null otherwise.
+export function packWaitingNote(student) {
+  if (filmProject(student) || activeProject(student) || !hasParentAnswers(student)) return null;
+  if (suggestion(student)) return null;
+  const pack = cardsPack(student);
+  return banner("info",
+    `${student.nickname}'s first idea is not ready yet. The ${pack?.name ?? "idea"} pack is still being checked ` +
+    `before any child sees it (set reviewed: true in app/data/packs.js once it has been read). ` +
+    `Until then ${student.nickname} sees "Your first idea is being got ready."`);
+}
+
+// The pack's filming rules, folded on the Child page, for the parent to read
+// with the child. Null when the pack has none.
+export function parentFilmRules(student, app) {
+  const pack = cardsPack(student);
+  if (!pack?.safetyRules?.length) return null;
+  return flap(app.ui.open, "parent-film-rules", "Filming rules",
+    h("div", { class: "stack" },
+      h("p", { class: "hint" }, `${student.nickname} sees these before each new film starts. Read them together.`),
+      h("ol", { class: "film-rules" }, pack.safetyRules.map((rule) => h("li", {}, rule)))));
 }
 
 // The folded section for the Child tab, or null when no pack applies yet.

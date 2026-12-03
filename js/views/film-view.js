@@ -3,7 +3,7 @@
 // follow the owner's design canvas. Nothing here is shown to a child until a
 // parent has answered the starter questions.
 
-import { h, icon } from "../dom.js";
+import { flap, h, icon } from "../dom.js";
 import { activeProject } from "../profile.js";
 import { STATUS_CHOICES } from "../../data/packs.js";
 import {
@@ -38,15 +38,49 @@ function frame() {
     h("span", { class: "film-holes" }));
 }
 
-function pickScreen(student, app, offer) {
+// The filming rules, as a numbered list (data/packs.js `safetyRules`).
+export const rulesList = (pack) =>
+  h("ol", { class: "film-rules" }, pack.safetyRules.map((rule) => h("li", {}, rule)));
+
+const hasRules = (pack) => (pack.safetyRules?.length ?? 0) > 0;
+
+// Before each new project: the rules, then start. `chose` is true when the
+// child picked from "Which would you rather make?", which saves their tap.
+function rulesCard(student, app) {
   const state = filmState(app.ui);
-  const choose = (pack, starter) => {
-    let next = chooseStarter(student, starter);
+  const { pack, starter, chose } = state.rules;
+  const start = () => {
+    let next = chose ? chooseStarter(student, starter) : student;
     next = startProject(next, pack, starter);
-    state.pick = false;
+    state.rules = null;
     state.screen = "journey";
     commit(app, next, "Started.");
   };
+  return h("section", { class: "card stack film-card", "data-film": "rules", "aria-label": "Before you film" },
+    h("span", { class: "mono" }, starter.title),
+    h("h2", { class: "section-title" }, "Before you film"),
+    rulesList(pack),
+    h("button", { type: "button", class: "btn btn-primary film-start", onclick: start }, "Got it, start"),
+    h("button", { type: "button", class: "btn", onclick: () => { state.rules = null; app.redraw(); } }, "Back"));
+}
+
+// Start a project, showing the filming rules first when the pack has them.
+function begin(student, app, pack, starter, chose) {
+  const state = filmState(app.ui);
+  state.pick = false;
+  if (hasRules(pack)) {
+    state.rules = { pack, starter, chose };
+    app.redraw();
+    return;
+  }
+  const next = startProject(chose ? chooseStarter(student, starter) : student, pack, starter);
+  state.screen = "journey";
+  commit(app, next, "Started.");
+}
+
+function pickScreen(student, app, offer) {
+  const state = filmState(app.ui);
+  const choose = (pack, starter) => begin(student, app, pack, starter, true);
   const tile = ({ pack, starter }) => h("button", {
     type: "button", class: "film-choice", "data-starter": starter.id, onclick: () => choose(pack, starter),
   }, h("span", { class: "film-choice-icon", "aria-hidden": "true" }, icon(starter.icon ?? pack.icon ?? "film")),
@@ -59,9 +93,19 @@ function pickScreen(student, app, offer) {
     h("button", { type: "button", class: "btn", onclick: () => { state.pick = false; app.redraw(); } }, "Skip for now"));
 }
 
+// No reviewed pack fits yet: nothing to make, and no unchecked text shown.
+function waitingCard() {
+  return h("section", { class: "card stack film-card", "data-film": "waiting" },
+    h("span", { class: "mono" }, "Your next thing to make"),
+    h("p", { class: "film-pitch" }, "Your first idea is being got ready. Ask your parent."));
+}
+
 function suggestionCard(student, app) {
-  const { pack, starter, other } = suggestion(student);
+  const offer = suggestion(student);
+  if (!offer) return waitingCard();
+  const { pack, starter, other } = offer;
   const state = filmState(app.ui);
+  if (state.rules) return rulesCard(student, app);
   if (state.pick) return pickScreen(student, app, { main: { pack, starter }, other: other ?? { starter: null } });
   return h("section", { class: "card stack film-card", "data-film": "suggestion" },
     h("span", { class: "mono" }, "Your next thing to make"),
@@ -70,7 +114,7 @@ function suggestionCard(student, app) {
     h("p", { class: "film-pitch" }, starter.pitch),
     h("button", {
       type: "button", class: "btn btn-primary film-start",
-      onclick: () => commit(app, startProject(student, pack, starter), "Started."),
+      onclick: () => begin(student, app, pack, starter, false),
     }, "Start"),
     other && h("button", {
       type: "button", class: "btn btn-quiet-ink",
@@ -199,6 +243,7 @@ function strip(student, app, found) {
       state.screen = "step"; state.rung = r.key; app.redraw();
     }))),
     h("p", { class: "hint" }, "About 6 months. Go at your pace."),
+    hasRules(found.pack) && flap(app.ui.open, "film-rules", "Filming rules", rulesList(found.pack)),
     studentCards(student, app, found.pack, trip));
 }
 
@@ -284,6 +329,6 @@ export function filmTab(student, app) {
 export function tabLabelFor(student) {
   const found = filmProject(student);
   if (found) return found.pack.tabLabel ?? "My project";
-  if (!activeProject(student) && hasParentAnswers(student)) return suggestion(student).pack.tabLabel ?? "My project";
+  if (!activeProject(student) && hasParentAnswers(student)) return suggestion(student)?.pack.tabLabel ?? "My project";
   return "My project";
 }

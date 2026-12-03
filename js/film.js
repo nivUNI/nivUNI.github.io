@@ -63,10 +63,23 @@ function otherStarter(pack, starter) {
   return pack.starters.find((s) => s !== starter) ?? null;
 }
 
+// Only packs marked `reviewed: true` reach the child (docs/AUDIT.md, finding 4).
+// A project already going keeps its pack (filmProject reads the full data).
+export function childPackData(data = packData) {
+  return {
+    ...data,
+    packs: data.packs.filter((p) => p.reviewed === true),
+    fallback: data.fallback?.reviewed === true ? data.fallback : null,
+  };
+}
+
 // What to offer now: the matched pack and starter, and a second starter for
-// "Which would you rather make?".
-export function suggestion(student, data = packData) {
+// "Which would you rather make?". Null when no reviewed pack fits. The parent's
+// cards screen passes reviewedOnly: false, to see the pack it is reviewing.
+export function suggestion(student, data = packData, { reviewedOnly = true } = {}) {
+  if (reviewedOnly) data = childPackData(data);
   const result = matchPacks(student, data);
+  if (!result) return null;
   const pack = findPack(result.packId, data);
   const starter = findStarter(pack, result.starterId);
   let other = null;

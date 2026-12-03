@@ -45,6 +45,12 @@ export function profileForm(student, { isNew, onSave, onCancel, onRemove }) {
     ["", "Not set"],
     ...SCHOOL_YEARS.map((y) => [String(y), `Year ${y}`]),
   ]);
+  // Pilot: the ideas are written for Years 8 and 9 (docs/AUDIT.md).
+  const yearNote = h("p", { class: "hint", "data-note": "pilot-years" },
+    "During the trial, the ideas to make are written for Years 8 and 9.");
+  const syncYearNote = () => { yearNote.hidden = ["", "8", "9"].includes(schoolYear.value); };
+  schoolYear.addEventListener("change", syncYearNote);
+  syncYearNote();
   const sixthForm = select("p-sixth-form", student.pathway.sixthForm, [
     ["", "Undecided"], ["IB", "IB Diploma"], ["ALevel", "A Levels"],
   ]);
@@ -131,7 +137,7 @@ export function profileForm(student, { isNew, onSave, onCancel, onRemove }) {
       ),
       field("School", school),
       schoolNameField,
-      field("School year now", schoolYear),
+      h("div", {}, field("School year now", schoolYear), yearNote),
       field("Sixth Form plan", sixthForm),
       h(
         "fieldset",

@@ -335,6 +335,17 @@ const film = {
     later: ["F4", "F8", "F10", "F12"],
     spec: "docs/SPEC_DISCOVERY.md",
   },
+  // Shown to the child before each new film starts, and folded on My film and
+  // the parent's Child page. From docs/TRIAL_PROTOCOL.md "Safety rules"; owner
+  // to agree the wording as part of reviewing this pack.
+  safetyRules: [
+    "Anyone you film says yes first. If they are under 18, their parent says yes too.",
+    "Ask before you film inside a shop, a school or a home that isn't yours.",
+    "Nothing goes online for everyone to see. You show it only to people you and your parent choose.",
+    "Use only music and clips you made yourself or are allowed to use.",
+    "No AI-made pictures or videos of real people.",
+    "Write down the tools you used, AI tools too, in your own words.",
+  ],
   guardrails: [
     "Nothing is posted publicly without the parent's yes. Filming other people needs their permission; filming at a location needs its rules checked.",
     "No scores or ranks. No \"AI-proof\" or \"AI-doomed\" wording.",

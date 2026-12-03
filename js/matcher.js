@@ -145,6 +145,8 @@ export function matchPacks(student, data = packData) {
       a.order - b.order);
 
   if (!ranked.length) {
+    // No pack fits and no fallback may be shown (it is not reviewed yet).
+    if (!data.fallback) return null;
     const starter = fallbackStarter(data.fallback, interests);
     return {
       kind: "fallback", packId: data.fallback.id, starterId: starter.id, combined: null, shelf: [],
