@@ -102,9 +102,10 @@ const film = {
   level: "full",
   promise: "Make short films people want to watch.",
   version: 1,
-  lastReviewed: "2026-12-02",
+  lastReviewed: "2026-12-03",
   draftedBy: "Claude",
-  reviewed: false,
+  // Owner reviewed the starters, steps, small first steps and filming rules on 3 Dec 2026.
+  reviewed: true,
   // The student tab for a project made from this pack.
   tabLabel: "My film",
   icon: "film",
@@ -352,7 +353,7 @@ const film = {
     "Music, footage and tools used are recorded; no copyrighted music in public posts.",
   ],
   review:
-    "Drafted by Claude on 2 Dec 2026. Owner has not reviewed any starter, claim or card. Before any child sees it, the parent opens each card's source and taps \"Checked\", and the career claims are re-read on their own pages.",
+    "Drafted by Claude on 2 Dec 2026; starters, steps and filming rules reviewed by the owner on 3 Dec 2026. Each opportunity card still reaches the child only after the parent opens its source and taps \"Checked\".",
 };
 
 // ---- Light packs: starters and arc only ----
