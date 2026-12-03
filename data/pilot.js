@@ -10,3 +10,11 @@
 export const PILOT_HIDDEN = new Set(["money", "agree", "start", "strength"]);
 
 export const shown = (key, hidden = PILOT_HIDDEN) => !hidden.has(key);
+
+// A feedback form for pilot families (for example a Google Form), opened in a
+// new tab from More → Pilot. null: no link is shown, and families share the
+// summary and their note instead.
+export const FEEDBACK_URL = null;
+
+// The parent's Home reminds them to back up when the last backup is older than this.
+export const BACKUP_REMINDER_DAYS = 14;

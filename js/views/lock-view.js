@@ -3,6 +3,8 @@
 
 import { banner, h } from "../dom.js";
 import { PIN_PATTERN } from "../lock.js";
+import { live } from "../entries.js";
+import { BACKUP_REMINDER_DAYS } from "../../data/pilot.js";
 
 const RESET_WAIT_SECONDS = 30;
 
@@ -160,11 +162,27 @@ export function pinPrompt({ onUnlock, onCancel, onReset }) {
   return h("main", { class: "student lock" }, form);
 }
 
+// True when there is work worth keeping and no backup in the last BACKUP_REMINDER_DAYS days.
+export function backupDue(student, lastBackupAt, now = new Date()) {
+  const hasWork = ["reflections", "projects", "profileEvents", "tasks"].some((k) => live(student[k] ?? []).length > 0);
+  if (!hasWork) return false;
+  if (!lastBackupAt) return true;
+  return now.getTime() - Date.parse(lastBackupAt) > BACKUP_REMINDER_DAYS * 24 * 60 * 60 * 1000;
+}
+
 // Top of the parent's Home: the quick consent (for installs made before it
-// existed) and a nudge to set a PIN. Null when there is nothing to say.
+// existed), a nudge to set a PIN, and a backup reminder. Null when there is nothing to say.
 export function parentNotices(app) {
   const { lock } = app;
   const items = [];
+  if (app.student && backupDue(app.student, app.lastBackupAt)) {
+    items.push(h("section", { class: "card stack", "data-notice": "backup" },
+      h("p", {}, app.lastBackupAt
+        ? `Your last backup was more than ${BACKUP_REMINDER_DAYS} days ago. Save a new one so the work is safe if this device is lost or cleared.`
+        : "Save a backup so the work is safe if this device is lost or cleared."),
+      h("div", { class: "actions" },
+        h("button", { type: "button", class: "btn btn-primary", onclick: () => app.openParent("more", "data") }, "Back up now"))));
+  }
   if (!lock.consentAt) items.push(welcomeCard({ onConsent: app.giveConsent }));
   if (!lock.hasPin) {
     const area = h("div", { class: "stack" });

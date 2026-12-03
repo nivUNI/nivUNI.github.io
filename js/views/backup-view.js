@@ -10,7 +10,21 @@ const ACTION_LABELS = {
   skip: "Removed student; nothing to add",
 };
 
-export function backupPanel(store, { onImported }) {
+const dateText = (iso) =>
+  new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+
+// Whether the browser has agreed to keep the data, and when a backup was last saved.
+function keepingLine(storageKept, lastBackupAt) {
+  return h("ul", { class: "plain-list", "data-storage": String(storageKept) },
+    h("li", {}, lastBackupAt ? `Last backup saved: ${dateText(lastBackupAt)}.` : "No backup saved from this device yet."),
+    h("li", {}, storageKept === true
+      ? "This browser has agreed to keep the app's data."
+      : "This browser may clear the app's data if the device runs low on space or, in Safari, after weeks without use. " +
+        "Add NivUNI to the Home Screen and save a backup regularly."),
+    h("li", {}, "Backups hold the written work, not the sound of recordings."));
+}
+
+export function backupPanel(store, { onImported, onExported, lastBackupAt = null, storageKept = null }) {
   const output = h("div", { class: "stack", "aria-live": "polite" });
   const show = (...nodes) => output.replaceChildren(...nodes);
 
@@ -20,6 +34,7 @@ export function backupPanel(store, { onImported }) {
       if (result === "cancelled") show(banner("info", "Export cancelled."));
       else {
         show(banner("success", result === "shared" ? "Backup shared." : "Backup file downloaded."));
+        onExported?.();
       }
     } catch (err) {
       show(banner("error", `Export failed. ${err.message}`));
@@ -119,6 +134,7 @@ export function backupPanel(store, { onImported }) {
       {},
       "A backup file holds every profile and written entry. It contains personal information, so keep it somewhere private.",
     ),
+    keepingLine(storageKept, lastBackupAt),
     h("div", { class: "actions" },
       h("button", { type: "button", class: "btn btn-primary", onclick: exportNow }, "Export backup")),
     h(

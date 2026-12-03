@@ -361,9 +361,9 @@ function toConfirm(student, app) {
   const waiting = live(student.profileEvents).filter((e) => !e.confirmed);
   if (waiting.length === 0) return null;
   return h(
-    "section",
-    { class: "card stack", "aria-label": "To confirm" },
-    h("h3", { class: "subhead" }, `To confirm (${waiting.length})`),
+    "div",
+    { class: "stack", role: "region", "aria-label": "To confirm" },
+    h("h3", { class: "row-title" }, `To confirm (${waiting.length})`),
     h("p", { class: "hint" }, "Confirm only what you have seen done. \"Not yet\" removes it, and your child can send it again."),
     h("ul", { class: "task-list" }, waiting.map((e) => {
       const project = e.projectId ? projectById(student, e.projectId) : null;
@@ -567,7 +567,9 @@ export function parentProjects(student, app) {
     "div",
     { class: "stack profile-record" },
     termCard(student, app, { forParent: true }),
-    toConfirm(student, app),
+    waitingCount(student) > 0 && h("div", { class: "actions", "data-confirm-link": "" },
+      h("p", { class: "hint" }, `${waitingCount(student)} waiting for you to confirm, on Home.`),
+      h("button", { type: "button", class: "btn btn-primary", onclick: () => app.openParent("home", "term") }, "Confirm on Home")),
     nudge && h("p", { class: "hint", "aria-label": "The next gap" },
       `Next gap: ${nudge.parent} (${student.nickname} sees: "${nudge.child}")`),
     h("h3", { class: "section-title" }, "Projects"),
@@ -595,21 +597,18 @@ export function parentParts(student, app) {
 export function needsYou(student, app) {
   const waiting = waitingCount(student);
   const open = live(student.tasks).filter((t) => t.status === "assigned").length;
-  const items = [
-    waiting > 0 && `${waiting} to confirm`,
-    open === 0 && "No task is set",
-  ].filter(Boolean);
+  const items = [open === 0 && "No task is set"].filter(Boolean);
   const feed = recentActivity(student, { seenAt: app.seenAt });
   const anyNew = feed.some((i) => i.isNew);
   return h("div", { class: "stack" },
     h("section", { class: "card stack", "aria-label": "Needs you" },
       h("h2", { class: "subhead" }, "Needs you"),
-      items.length > 0
-        ? h("ul", { class: "plain-list" }, items.map((t) => h("li", {}, t)))
-        : h("p", { class: "hint" }, "Nothing is waiting for you."),
+      // Steps and evidence to confirm are confirmed right here (pilot week 2).
+      toConfirm(student, app),
+      items.length > 0 && h("ul", { class: "plain-list" }, items.map((t) => h("li", {}, t))),
+      waiting === 0 && items.length === 0 && h("p", { class: "hint" }, "Nothing is waiting for you."),
       items.length > 0 && h("div", { class: "actions" },
-        h("button", { type: "button", class: "btn btn-primary", onclick: () => app.openParent("record") },
-          waiting > 0 ? "Confirm in Child" : "Set a task in Child"))),
+        h("button", { type: "button", class: "btn", onclick: () => app.openParent("record") }, "Set a task in Child"))),
     h("section", { class: "card stack", "aria-label": `What ${student.nickname} did` },
       h("h2", { class: "subhead" }, `What ${student.nickname} did`),
       feed.length === 0

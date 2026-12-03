@@ -12,6 +12,7 @@ import { studentView } from "./views/student-view.js";
 import { createComposer } from "./views/composer-view.js";
 import { pinPrompt } from "./views/lock-view.js";
 import { checkPin, hashPin, newSalt, pinSupported } from "./lock.js";
+import { noteOpen } from "./usage.js";
 
 const demo = new URLSearchParams(location.search).get("demo") === "1";
 const root = document.getElementById("app");
@@ -49,6 +50,12 @@ async function start() {
   let draft = null;
   // True while the parent PIN is being asked for.
   let unlocking = false;
+  // Whether the browser has agreed to keep the app's data (null: not known).
+  let storageKept = null;
+  navigator.storage?.persisted?.().then((kept) => {
+    storageKept = kept;
+    render();
+  }).catch(() => {});
   // One reflection composer per student, kept while the app is open.
   const composers = new Map();
 
@@ -104,7 +111,12 @@ async function start() {
 
   function keepStorage() {
     // Asks the browser not to clear the records when space runs low.
-    navigator.storage?.persist?.().catch(() => {});
+    navigator.storage?.persist?.().then((kept) => {
+      if (kept !== storageKept) {
+        storageKept = kept;
+        render();
+      }
+    }).catch(() => {});
   }
 
   // Parent tabs are grouped: a tab, then a part inside it.
@@ -213,6 +225,13 @@ async function start() {
       settings.set("pinSalt", null);
       render();
       notify("success", "PIN removed.");
+    },
+    // Pilot measures (js/usage.js).
+    savePilotNote: (text) => settings.set("pilotNote", text.slice(0, 2000)),
+    backedUp: () => {
+      settings.set("lastBackupAt", new Date().toISOString());
+      render();
+      notify("success", "Backup saved. Keep the file somewhere private.");
     },
     dismissHomeTip: () => {
       settings.set("homeTipDismissed", true);
@@ -369,6 +388,10 @@ async function start() {
             adding,
             ui,
             moneySettings: settings.get("moneyPlan"),
+            openDays: settings.get("openDays"),
+            pilotNote: settings.get("pilotNote"),
+            lastBackupAt: settings.get("lastBackupAt"),
+            storageKept,
             lock: {
               consentAt: settings.get("consentAt"),
               hasPin: Boolean(settings.get("pinHash")),
@@ -379,6 +402,12 @@ async function start() {
             seenAt: student ? settings.get("parentSeenAt")[student.id] ?? null : null,
             wellbeingAskedAt: student ? settings.get("wellbeingAskedAt")[student.id] ?? null : null,
           });
+    // A day this student's side (or the parent's) was shown: the only new pilot measure.
+    if (student && !unlocking && !adding) {
+      const days = settings.get("openDays");
+      const next = noteOpen(days, student.id, mode === "student" ? "student" : "parent");
+      if (next !== days) settings.set("openDays", next);
+    }
     root.replaceChildren(
       header(student),
       view,

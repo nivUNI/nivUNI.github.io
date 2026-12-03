@@ -760,3 +760,6 @@ button.film-row { cursor: pointer; touch-action: manipulation; }
 /* Filming rules: before each new film, and folded on My film and Child. */
 .film-rules { display: grid; gap: 0.5rem; margin: 0; padding-left: 1.25rem; }
 .film-rules li { line-height: 1.45; }
+
+/* More → Pilot: the summary as plain text, as it will be shared. */
+.pilot-summary { margin: 0; padding: 1rem; border-radius: var(--card-radius); background: var(--surface); border: 1px solid var(--rule); font-family: var(--mono); font-size: 0.8125rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }

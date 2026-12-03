@@ -17,6 +17,7 @@ import { live } from "../entries.js";
 import { shown } from "../../data/pilot.js";
 import { needsYou, parentParts, parentProjects } from "./record-view.js";
 import { parentNotices, pinSettings, pinSetupForm, welcomeCard } from "./lock-view.js";
+import { pilotPanel } from "./pilot-view.js";
 
 function block(title, ...children) {
   return h("section", { class: "stack" }, h("h2", { class: "section-title" }, title), children);
@@ -31,7 +32,9 @@ function submittedWork(student, getAudio) {
 
 export function parentView(app) {
   const { store, student, adding, ui } = app;
-  const backup = block("Backup and restore", backupPanel(store, { onImported: app.imported }));
+  const backup = block("Backup and restore", backupPanel(store, {
+    onImported: app.imported, onExported: app.backedUp, lastBackupAt: app.lastBackupAt, storageKept: app.storageKept,
+  }));
   const privacy = block("Privacy and your data", privacyPanel({ onDeleteAll: app.deleteAll }));
 
   if (adding || !student) {
@@ -97,6 +100,7 @@ export function parentView(app) {
     guide: { key: "guide", label: "Guide", content: parentGuide(student, { ui }) },
     profile: { key: "profile", label: "Settings", content: h("div", { class: "split split-wide-first" }, profile, pinSettings(app)) },
     data: { key: "data", label: "Backup and privacy", content: h("div", { class: "split" }, backup, privacy) },
+    pilot: { key: "pilot", label: "Pilot", content: block("Pilot summary", pilotPanel(student, app)) },
   };
 
   // Five tabs at most, as Apple advises for a phone tab bar. A tab with
@@ -120,7 +124,7 @@ export function parentView(app) {
       group("home", "Home", "home", [term, coming, agree, checkin]),
       group("record", "Child", "child", [child]),
       group("planning", "Plan", "plan", [plan, universities, money, guide]),
-      group("more", "More", "more", [sections.profile, data]),
+      group("more", "More", "more", [sections.profile, data, sections.pilot]),
     ], { className: "main-tabs", label: "Sections" }),
   );
 }

@@ -6,7 +6,12 @@ const DEFAULTS = {
   // Pilot (docs/AUDIT.md): the parent's quick consent, the parent PIN (a salted
   // hash, js/lock.js) and whether the Home Screen tip was put away.
   consentAt: null, pinHash: null, pinSalt: null, pinSkippedAt: null, pinResetAt: null, homeTipDismissed: false,
+  // Pilot measures (js/usage.js): days open per student and side, the parent's
+  // note for the summary, and when a backup was last saved.
+  openDays: {}, pilotNote: "", lastBackupAt: null,
 };
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const dayList = (v) => (Array.isArray(v) ? v.filter((d) => typeof d === "string" && DAY.test(d)).slice(-400) : []);
 const ID = /^[A-Za-z0-9_-]{1,80}$/;
 const HEX = /^[0-9a-f]{16,128}$/;
 const isDate = (v) => typeof v === "string" && !Number.isNaN(Date.parse(v));
@@ -36,7 +41,15 @@ export function createSettings(prefix) {
     }
     // Money planner assumptions; checked again where they are used (js/money.js).
     if (stored.moneyPlan && typeof stored.moneyPlan === "object") values.moneyPlan = stored.moneyPlan;
-    for (const name of ["consentAt", "pinSkippedAt", "pinResetAt"]) {
+    if (stored.openDays && typeof stored.openDays === "object") {
+      values.openDays = Object.fromEntries(
+        Object.entries(stored.openDays)
+          .filter(([id, sides]) => ID.test(id) && sides && typeof sides === "object")
+          .map(([id, sides]) => [id, { student: dayList(sides.student), parent: dayList(sides.parent) }]),
+      );
+    }
+    if (typeof stored.pilotNote === "string") values.pilotNote = stored.pilotNote.slice(0, 2000);
+    for (const name of ["consentAt", "pinSkippedAt", "pinResetAt", "lastBackupAt"]) {
       if (isDate(stored[name])) values[name] = stored[name];
     }
     // A PIN counts only with both parts; otherwise there is no PIN.
