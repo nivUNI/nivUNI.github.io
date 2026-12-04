@@ -6,7 +6,8 @@ import { banner, flap, h } from "../dom.js";
 import { filmProject, hasParentAnswers, suggestion } from "../film.js";
 import { activeProject } from "../profile.js";
 import {
-  cardsDue, cardsFor, cardsForChildNow, cardsPack, checkCard, pickCard, toCheckCount, uncheckCard, unpickCard,
+  cardsDue, cardsFor, cardsForChildNow, cardsPack, checkCard, childWaitReason, isPastCard, pickCard, toCheckCount,
+  uncheckCard, unpickCard,
 } from "../cards.js";
 import { CONTACT_NOTE } from "../../data/guidance.js";
 import { isJoinable } from "../../data/packs.js";
@@ -19,6 +20,29 @@ const STATUS_HELP = {
   Partly: "The page was read, but it does not give the age or school rule.",
   Unverified: "Not read on an official page. Treat everything here as a lead to check.",
 };
+
+// The round's date label as a tag: green when open now, plain otherwise.
+const ROUND_TAG = { open: "tag-verified", upcoming: "", ongoing: "", closed: "", unknown: "tag-unverified", past: "" };
+function roundTag(card) {
+  return h("span", { class: `tag round-tag ${ROUND_TAG[card.round.kind] ?? ""}`.trim(), "data-round": card.round.kind }, card.round.label);
+}
+
+const monthText = (iso) => new Date(iso).toLocaleDateString(undefined, { month: "short", year: "numeric" });
+
+// What the parent reads about the child seeing this card: now, later (and when), or not.
+function visibilityLine(student, pack, card) {
+  const name = student.nickname;
+  if (!card.childVisible) return `Hidden from ${name} until you check it.`;
+  const wait = childWaitReason(student, pack, card);
+  if (!wait) return `${name} can see this now.`;
+  if (wait.kind === "project") return `Checked. ${name} sees it once a project from ${pack.name} is going.`;
+  if (wait.kind === "step") {
+    const step = pack.arc[wait.rung - 1]?.title;
+    return `Checked. ${name} sees it when the project reaches step ${wait.rung}${step ? ` (${step})` : ""}.`;
+  }
+  if (wait.kind === "over") return `Checked, but this round is over. ${name} sees it again once a new date is added.`;
+  return `Checked, but held back by your answer on who ${name} is happy to show work to.`;
+}
 
 // One fact: a label over its value. Wrapped so the facts can sit in a grid.
 function row(label, value) {
@@ -51,7 +75,9 @@ function cardArticle(student, app, pack, card) {
       h("div", { class: "part-title" },
         h("h4", { class: "subhead" }, card.name),
         h("span", { class: "mono" }, card.organiser)),
-      h("span", { class: `tag tag-${card.status.toLowerCase()}`, title: STATUS_HELP[card.status] }, card.status)),
+      h("div", { class: "row-tags" },
+        roundTag(card),
+        h("span", { class: `tag tag-${card.status.toLowerCase()}`, title: STATUS_HELP[card.status] }, card.status))),
     !joinable && h("p", { class: "hint" }, "A past example. It shows what a good entry looks like. It is not something to join."),
     card.needsCheck && h("p", { class: "hint", "data-warning": "" },
       "Check before you tell them. Open the source and read the rules yourself first."),
@@ -62,10 +88,10 @@ function cardArticle(student, app, pack, card) {
       row("Cost", card.cost),
       row("Next date", card.nextDate),
       row("Source", sourceLine(card)),
-      row("Last read", card.lastChecked ? dateText(card.lastChecked) : "Not opened yet")),
+      row("Last read", !card.lastChecked ? "Not opened yet"
+        : card.staleSince ? `Not checked since ${monthText(card.staleSince)}. Dates may be out of date` : dateText(card.lastChecked))),
     card.note && h("p", { class: "hint" }, card.note),
-    h("p", { class: "hint", "data-visible": String(card.childVisible) },
-      card.childVisible ? `${student.nickname} can see this.` : `Hidden from ${student.nickname} until you check it.`),
+    h("p", { class: "hint", "data-visible": String(card.childVisible) }, visibilityLine(student, pack, card)),
     card.pickedOn && h("p", { class: "tag tag-verified", "data-keen": "" }, `${student.nickname} wants to try this (${dateText(card.pickedOn)})`),
     toggle);
 }
@@ -112,7 +138,11 @@ export function parentCards(student, app) {
         "Nothing to check yet: these are for later steps (Use and Prove). You can read them now if you like."),
       cards.length === 0
         ? h("p", { "data-no-cards": "" }, pack.partnersNote ?? "We haven't found verified partners for this yet.")
-        : cards.map((card) => cardArticle(student, app, pack, card)),
+        : cards.filter((c) => !isPastCard(c)).map((card) => cardArticle(student, app, pack, card)),
+      cards.some(isPastCard) && h("details", { class: "part-why", "data-past-rounds": "" },
+        h("summary", {}, `Past rounds and examples (${cards.filter(isPastCard).length})`),
+        h("p", { class: "hint" }, "These have ended. Many come back each year: check the source for a new date."),
+        cards.filter(isPastCard).map((card) => cardArticle(student, app, pack, card))),
       pack.checkedNotUsed && h("details", { class: "part-why" },
         h("summary", {}, "Looked at and left out"),
         h("p", { class: "hint" }, pack.checkedNotUsed)),
@@ -147,7 +177,7 @@ function placeTile(student, app, pack, card, rungTitle) {
     h("dl", { class: "film-place-facts" },
       row("Who can join", card.ageRule),
       row("Cost", card.cost),
-      row("Next date", card.nextDate),
+      row("When", card.round?.label ?? card.nextDate),
       rungTitle && row("Good for", rungTitle)),
     h("div", { class: "film-place-actions" }, action, link));
 }

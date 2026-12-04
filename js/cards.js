@@ -14,6 +14,50 @@ import { audienceFor } from "./matcher.js";
 import { rungsReached } from "./profile.js";
 import { newId, nowIso, RUNG_KEYS } from "./schema.js";
 
+// ---- Dates: is this round open, coming up, or over? (4 Dec 2026) ----
+// Each card's `round` in data/packs.js holds YYYY-MM-DD dates the app can read:
+// opens, closes (entries), happens (the event), ends, plus repeats ("yearly")
+// or ongoing (a service that runs all year). The words in nextDate stay as the
+// detail; the label below is worked out from the dates.
+
+// A card nobody has re-read for this many days says so.
+export const STALE_DAYS = 90;
+// Kinds of round, in the order a parent sees them.
+export const ROUND_ORDER = ["open", "upcoming", "ongoing", "closed", "unknown", "past"];
+
+const todayIso = () => new Date().toISOString().slice(0, 10);
+const dayOf = (iso) => Date.parse(`${iso}T00:00:00Z`);
+const fmt = (iso, opts) => new Date(dayOf(iso)).toLocaleDateString("en-GB", { ...opts, timeZone: "UTC" });
+const dmy = (iso) => fmt(iso, { day: "numeric", month: "short", year: "numeric" });
+const my = (iso) => fmt(iso, { month: "short", year: "numeric" });
+
+// Where a card's round stands today: { kind, label }.
+export function roundOf(card, today = todayIso()) {
+  const r = card.round ?? {};
+  const t = dayOf(today);
+  const ahead = (iso) => iso && dayOf(iso) >= t;
+  if (r.ongoing) return { kind: "ongoing", label: "Runs all year" };
+  if (r.opens && dayOf(r.opens) > t) return { kind: "upcoming", label: `Opens ${dmy(r.opens)}` };
+  if (ahead(r.closes)) return { kind: "open", label: `Open now · closes ${dmy(r.closes)}` };
+  if (ahead(r.happens) || ahead(r.ends)) {
+    const when = ahead(r.happens) ? `event ${dmy(r.happens)}` : `ends ${dmy(r.ends)}`;
+    return r.closes
+      ? { kind: "closed", label: `Entries closed · ${when}` }
+      : { kind: "upcoming", label: `Coming up · ${when}` };
+  }
+  const latest = [r.opens, r.closes, r.happens, r.ends].filter(Boolean).sort().pop();
+  if (latest) {
+    return { kind: "past", label: `Last round ended ${my(latest)}${r.repeats === "yearly" ? " · usually yearly" : ""}` };
+  }
+  return { kind: "unknown", label: "Date not known" };
+}
+
+// The date it was last read, when that is longer ago than STALE_DAYS; else null.
+export function staleSince(card, today = todayIso()) {
+  if (!card.lastChecked) return null;
+  return dayOf(today) - dayOf(card.lastChecked) > STALE_DAYS * 86400000 ? card.lastChecked : null;
+}
+
 const checksFor = (student, cardId) => live(student.cardChecks).filter((c) => c.cardId === cardId);
 
 // The pack whose cards a parent should look at: the one in the project that is
@@ -25,7 +69,7 @@ export function cardsPack(student) {
 }
 
 // A card with what this family has done to it.
-export function cardState(student, card) {
+export function cardState(student, card, today = todayIso()) {
   const check = checksFor(student, card.id)[0] ?? null;
   const checked = Boolean(check) || card.parentVouched === true;
   const verified = card.status === "Verified";
@@ -40,14 +84,21 @@ export function cardState(student, card) {
     // The child may pick it: the parent has vouched, and it is not a past example.
     childCanPick: checked && isJoinable(card),
     needsCheck: !checked,
+    round: roundOf(card, today),
+    staleSince: staleSince(card, today),
   };
 }
 
-// The pack's cards, live ones first and past examples last, each with its state.
-export function cardsFor(student, pack) {
-  const list = (pack?.cards ?? []).map((card) => cardState(student, card));
-  return [...list.filter((c) => isJoinable(c)), ...list.filter((c) => !isJoinable(c))];
+// The pack's cards with their state: open rounds first, then coming up, all
+// year, entries closed, date unknown, rounds that are over, and past examples last.
+export function cardsFor(student, pack, today = todayIso()) {
+  const list = (pack?.cards ?? []).map((card) => cardState(student, card, today));
+  const rank = (c) => (isJoinable(c) ? ROUND_ORDER.indexOf(c.round.kind) : ROUND_ORDER.length);
+  return list.map((c, i) => [c, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([c]) => c);
 }
+
+// A card for "Past rounds" on the parent's page: its round is over, or it is a past example.
+export const isPastCard = (card) => !isJoinable(card) || card.round?.kind === "past";
 
 // What a child may see: only cards that are Verified or that a parent has checked.
 // Nothing about the others (not even their names) reaches the student's screens.
@@ -68,14 +119,25 @@ const tagsOf = (student, question) => live(student.interests).filter((i) => i.qu
 // is near, and never a place to show work that the parent's "who are they happy
 // to show" answer holds back (the same rule the steps follow, matcher.js
 // audienceFor). A past example shows nothing to anyone, so only its step counts.
-export function cardsForChildNow(student, pack) {
-  const reached = stepsDone(student);
+// A joinable card whose round is over is not shown: there is nothing to join now.
+export function cardsForChildNow(student, pack, today = todayIso()) {
+  return cardsFor(student, pack, today).filter((c) => c.childVisible && !childWaitReason(student, pack, c, today));
+}
+
+// Why a card the parent checked is not on the child's screen now, or null when it
+// is. kind: "project" (no project from this pack is going), "step" (the project is
+// not near the card's step yet), "over" (the round is over), "audience" (held back
+// by "who are they happy to show"). rung is the 1-based step it waits for.
+export function childWaitReason(student, pack, card, today = todayIso()) {
+  const state = card.childVisible === undefined ? cardState(student, card, today) : card;
+  if (!state.childVisible) return null;
+  if (filmProject(student)?.pack.id !== pack?.id) return { kind: "project" };
+  if (!isNear(state, stepsDone(student))) return { kind: "step", rung: state.fitsRung };
+  if (!isJoinable(state)) return null;
+  if (state.round?.kind === "past") return { kind: "over" };
   const tags = { avoidTags: tagsOf(student, "avoids"), shareTags: tagsOf(student, "share") };
-  return cardsForChild(student, pack).filter((c) => {
-    if (!isNear(c, reached)) return false;
-    if (!isJoinable(c)) return true;
-    return !audienceFor({ rung: RUNG_KEYS[(c.fitsRung ?? 3) - 1], shares: true }, tags).held;
-  });
+  if (audienceFor({ rung: RUNG_KEYS[(state.fitsRung ?? 3) - 1], shares: true }, tags).held) return { kind: "audience" };
+  return null;
 }
 
 // True when at least one card's step is near, so checking cards is worth the parent's time now.

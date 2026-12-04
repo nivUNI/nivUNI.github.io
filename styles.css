@@ -292,6 +292,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tag-verified { background: var(--good-soft); color: var(--good); }
 .tag-unverified { background: var(--amber-soft); color: var(--amber-ink); }
 .tag-draft { background: var(--amber-soft); color: var(--amber-ink); }
+.row-tags { display: flex; flex-wrap: wrap; gap: 0.375rem; justify-content: flex-end; }
+.round-tag { text-transform: none; letter-spacing: 0; }
 .starter-tasks > .hint, .starter-tasks > .task-list { margin-top: 0.75rem; }
 
 /* Phases of the year path */
