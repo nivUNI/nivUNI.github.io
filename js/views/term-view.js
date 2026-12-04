@@ -10,7 +10,7 @@ import { setAnswer, tagsFor } from "../interests.js";
 import { chooseStrength, currentStrength, guideFor, guideWeek } from "../strengths.js";
 import {
   answerNoticed, childHasAnswered, childToAnswer, chooseOpportunity, compareAnswers, currentOpportunity,
-  noticedForChild, noticedState, opportunityFor, shareNoticed, suggestedOpportunities,
+  noticedForChild, noticedState, opportunityFor, shareNoticed,
 } from "../noticed.js";
 import { currentTerm, planTerm, themeFor } from "../terms.js";
 import { exampleCard } from "./example-view.js";
@@ -28,7 +28,7 @@ function answerBox(id, value) {
 const valuesOf = (boxes) => Object.fromEntries(boxes.map(([key, box]) => [key, box.value.trim()]));
 
 // One tap question: up to MAX_PICKS option buttons. picks maps a question key to a Set of tags.
-function tapQuestion(prompt, picks, legendId = null) {
+function tapQuestion(prompt, picks, legendId = null, onChange = null) {
   const chosen = picks[prompt.key];
   const note = h("p", { class: "hint", role: "status" });
   const buttons = prompt.options.map((option) => h("button", {
@@ -41,6 +41,7 @@ function tapQuestion(prompt, picks, legendId = null) {
       } else chosen.add(option.tag);
       note.textContent = "";
       buttons.forEach((b) => b.setAttribute("aria-pressed", String(chosen.has(b.dataset.tag))));
+      onChange?.();
     },
   }, option.label));
   return h("fieldset", { class: "field", "data-question": prompt.key },
@@ -62,13 +63,23 @@ function parentQuestions(student, onSave) {
     id: "start-own", class: "control", maxlength: "200", value: current?.key === "own" ? current.label : "",
   });
   const ownField = field("Name the strength", own);
-  // Worth growing next: the ones matching their "avoids" answers come first.
-  const suggested = suggestedOpportunities(student);
-  const growthPick = select("start-growth", currentOpportunity(student)?.key ?? "", [
-    ["", "None for now"],
-    ...suggested.map((o) => [o.key, `${o.label} (from what you said they avoid)`]),
-    ...OPPORTUNITIES.filter((o) => !suggested.includes(o)).map((o) => [o.key, o.label]),
-  ]);
+  // Worth growing next: chosen from what they avoid (the question above), kept
+  // in step as the parent taps, so the same list is never asked twice.
+  const growthPick = select("start-growth", currentOpportunity(student)?.key ?? "", []);
+  const growthField = field("Worth growing next", growthPick,
+    "Pick one of the things they avoid to share as something to grow gently. Your child sees why it matters and one small step.");
+  const growthNone = h("p", { class: "hint", "data-growth-none": "" },
+    "Worth growing next: tap what they avoid above, then pick one here to share.");
+  const refreshGrowth = () => {
+    const keep = growthPick.value || currentOpportunity(student)?.key || "";
+    const avoided = OPPORTUNITIES.filter((o) => picks.avoids.has(`avoid:${o.key}`) || o.key === keep);
+    growthPick.replaceChildren(...[["", "None for now"], ...avoided.map((o) => [o.key, o.label])]
+      .map(([v, label]) => h("option", { value: v }, label)));
+    growthPick.value = avoided.some((o) => o.key === keep) ? keep : "";
+    growthField.hidden = avoided.length === 0;
+    growthNone.hidden = avoided.length > 0;
+  };
+  refreshGrowth();
   const problem = h("p", { class: "banner banner-error", role: "alert", hidden: "" });
   const showOwn = () => { ownField.hidden = pick.value !== "own"; };
   pick.addEventListener("change", showOwn);
@@ -99,11 +110,11 @@ function parentQuestions(student, onSave) {
       },
     },
     h("p", { class: "hint" }, "Tap up to three for each, or skip any. Describe what you have seen them do, not what they are."),
-    INTEREST_PROMPTS.map((q) => tapQuestion(q, picks)),
+    INTEREST_PROMPTS.map((q) => tapQuestion(q, picks, null, q.key === "avoids" ? refreshGrowth : null)),
     shown("strength") && field("Early strength to build on", pick, "Your best guess. You can change it at any time."),
     shown("strength") && ownField,
-    shown("strength") && field("Worth growing next", growthPick,
-      "Something to grow gently, never a weakness. Your child sees why it matters and one small step."),
+    shown("strength") && growthField,
+    shown("strength") && growthNone,
     h("h3", { class: "row-title" }, "Anything else"),
     h("p", { class: "hint" }, "In your own words. These stay on this device."),
     boxes.map(([key, box]) => field(PARENT_QUESTIONS.find((q) => q.key === key).label, box)),
@@ -357,6 +368,17 @@ function childQuestions(student, onSave) {
 export function studentStarter(student, onSave) {
   if (childHasAnswered(student)) return null;
   return h("section", { class: "card stack" }, childQuestions(student, onSave));
+}
+
+// Student, Today: a pointer to the starter questions until they are answered
+// (they live in My project, which a child may not open first).
+export function studentQuestionsNudge(student, app) {
+  if (childHasAnswered(student)) return null;
+  return h("section", { class: "card stack", "data-nudge": "child-questions", "aria-label": "Questions about you" },
+    h("span", { class: "mono" }, "One minute"),
+    h("p", {}, "A few quick taps about what you like doing."),
+    h("div", { class: "actions" },
+      h("button", { type: "button", class: "btn btn-primary", onclick: () => app.openStudent("project") }, "Answer them")));
 }
 
 // Student: change the starter answers, folded away.

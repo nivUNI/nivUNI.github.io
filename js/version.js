@@ -1,3 +1,3 @@
-export const APP_VERSION = "2.26.0";
+export const APP_VERSION = "2.26.1";
 export const SCHEMA_VERSION = 9;
 export const APP_ID = "pathway-hub";
