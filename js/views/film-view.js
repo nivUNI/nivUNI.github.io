@@ -8,7 +8,7 @@ import { activeProject, withStatus } from "../profile.js";
 import { STATUS_CHOICES } from "../../data/packs.js";
 import {
   audienceLine, beginReflection, chooseStarter, filmProject, filmQuiet, finishSmallBit, hasParentAnswers, journey, saveStatus,
-  saveStuck, startProject, STUCK_CHIPS, suggestion, tickMilestone,
+  saveStuck, startProject, stuckChipsFor, suggestion, tickMilestone,
 } from "../film.js";
 import { live } from "../entries.js";
 import { RUNG_KEYS } from "../schema.js";
@@ -281,7 +281,7 @@ function stepScreen(student, app, found) {
     .sort((a, b) => Date.parse(b.date) - Date.parse(a.date))[0]?.tag ?? null;
   const note = h("p", { class: "hint", role: "status" }, trip.current?.smaller?.kind === "stuck" ? "Got it. Start with just this bit:" : "");
   const small = trip.current?.rung === rung.key && trip.current.smaller ? smallBit(student, app, trip.current.smaller) : null;
-  const chips = STUCK_CHIPS.map((chip) => h("button", {
+  const chips = stuckChipsFor(found.pack).map((chip) => h("button", {
     type: "button", class: "chip film-chip", "data-tag": chip.tag, "aria-pressed": String(chip.tag === latestStuck),
     onclick: () => app.saveTerm({ interests: saveStuck(student, chip.tag).interests }),
   }, chip.label));

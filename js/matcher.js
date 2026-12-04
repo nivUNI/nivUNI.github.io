@@ -33,7 +33,7 @@ const base = (tag) => tag.split(":")[0];
 
 // The mode a tag points at, for the fallback pack.
 const MODE_OF = {
-  film: "make", design: "make", write: "make", music: "perform", build: "build", games: "build",
+  film: "make", "3d": "build", cook: "make", design: "make", write: "make", music: "perform", build: "build", games: "build",
   research: "research", "help:organise": "organise",
 };
 

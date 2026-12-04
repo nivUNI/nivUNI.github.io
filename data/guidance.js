@@ -18,8 +18,8 @@ export const PARENT_QUESTIONS = [
 
 // The five tap questions at the top of the parent's starter form (docs/SPEC_DISCOVERY.md).
 // Observed behaviour, not labels. Up to three picks each. Each option stores a
-// tag; "film", "design", "build", "write", "music" and "games" are the trigger
-// tags of the packs in data/packs.js. "other" and "none" are kept so the form
+// tag; "film", "3d", "cook", "design", "build", "write", "music" and "games" are
+// the trigger tags of the packs in data/packs.js. "other" and "none" are kept so the form
 // remembers the answer, but they match no pack. The "avoids" question is for the
 // parent only and is never shown to the student.
 export const MAX_PICKS = 3;
@@ -39,7 +39,8 @@ export const INTEREST_PROMPTS = [
     options: [
       opt("film", "Videos or photos"), opt("design:art", "Drawings or digital art"), opt("write", "Stories or scripts"),
       opt("build", "Models or builds"), opt("games", "Code, mods or games"), opt("music", "Music or recordings"),
-      opt("design", "Designs (clothes, rooms, logos)"), opt("none", "Nothing yet"), opt("other", "Other"),
+      opt("design", "Designs (clothes, rooms, logos)"), opt("3d", "3D designs or prints"), opt("cook", "Food or recipes"),
+      opt("none", "Nothing yet"), opt("other", "Other"),
     ],
   },
   {

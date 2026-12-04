@@ -6,7 +6,9 @@
 // owner sets `reviewed: true`.
 //
 // Levels:
-// - full: starters, arc, claims and opportunity cards (film only, for now).
+// - full: starters, arc, claims and opportunity cards (film; 3D printing and food
+//   science added 4 Dec 2026, not yet reviewed). A full pack may carry its own
+//   `stuckChips`; without them the film chips are used.
 // - light: starters and arc only. No cards, no claims, "no verified local
 //   partners yet". The light packs' starters are short drafts with no research
 //   note behind them; check them before a child sees them.
@@ -38,6 +40,8 @@ export const SHARING_STEPS = new Set([
   "Watch three people play without helping", "Let a friend try it", "Explain it to someone",
   "Ask three people what they noticed", "Perform it for one person", "Perform it again for a second person",
   "Ask what they remembered", "Ask the others what worked and what did not",
+  "Ask three people which they prefer, without saying which is which", "Make one batch for five families to try",
+  "Collect a score and one comment from each",
 ]);
 
 const ms = (starterId, rung, ...texts) =>
@@ -80,6 +84,12 @@ export const STUCK_STEPS = {
   "stuck:sound": "Listen once with headphones. Fix only the one bit that is hardest to hear.",
   "stuck:finishing": "Pick one small thing to fix, fix it, and stop there.",
   "stuck:showing": "Show just the first ten seconds to one person you trust.",
+  "stuck:design": "Draw it on paper first with three sizes written on it. Then copy just one part into the app.",
+  "stuck:printing": "Print the smallest test piece you can, just to check the printer works.",
+  "stuck:fit": "Measure the gap again and print only the part that has to fit.",
+  "stuck:recipe": "Make half the amount, and change nothing yet.",
+  "stuck:testing": "Ask just one person to taste two versions without saying which is which.",
+  "stuck:numbers": "Write down one number only: how much of the main ingredient you used.",
 };
 
 // Asked once after this many weeks with no work on a project (F11).
@@ -356,6 +366,434 @@ const film = {
     "Drafted by Claude on 2 Dec 2026; starters, steps and filming rules reviewed by the owner on 3 Dec 2026. Each opportunity card still reaches the child only after the parent opens its source and taps \"Checked\".",
 };
 
+// ---- 3D design and printing: a full pack ----
+// Research in docs/research/pack-3d-food.md (4 Dec 2026). Drafted by Claude; the
+// owner reviews it before a child sees it.
+
+const print3d = {
+  id: "making-3d",
+  name: "3D design and printing",
+  level: "full",
+  promise: "Design a part, print it, and make it work for a real person.",
+  version: 1,
+  lastReviewed: "2026-12-04",
+  draftedBy: "Claude",
+  reviewed: false,
+  tabLabel: "My build",
+  icon: "cube",
+  source: "docs/research/pack-3d-food.md",
+  triggerTags: ["3d"],
+  narrowingTags: ["build", "design", "sport", "games"],
+  ruleOutTags: [],
+  toolNote:
+    "The reflection asks what help or tools were used: the design app, any downloaded model, and any AI tool, each in the child's own words.",
+  stuckChips: [
+    { tag: "stuck:idea", label: "Idea" },
+    { tag: "stuck:design", label: "Designing" },
+    { tag: "stuck:printing", label: "Printing" },
+    { tag: "stuck:fit", label: "It doesn't fit" },
+    { tag: "stuck:finishing", label: "Finishing" },
+    { tag: "stuck:showing", label: "Showing it" },
+  ],
+  starters: [
+    starter(
+      "print-fix", "Print a fix for something annoying",
+      "Find one small everyday problem and print a part that solves it.",
+      ["3d", "build"],
+      ["Ask someone what annoys them", "Measure the thing it must fit", "Design it in a free 3D app"],
+      ["Print it and test it three times", "Change one size and print again", "Let them try it"],
+      "build",
+      { short: "Print a fix", teaser: "One small problem. One part." },
+    ),
+    starter(
+      "print-kit", "A holder, stand or case for your kit",
+      "Design something that makes your sport or hobby kit easier to use or carry.",
+      ["3d", "sport"],
+      ["Pick one piece of kit", "Sketch three ideas", "Design the best one"],
+      ["Print it", "Use it for two weeks and note what fails", "Ask the person who uses it what feels different"],
+      "cube",
+      { short: "Something for your kit", teaser: "A holder, stand or case." },
+    ),
+    starter(
+      "print-scale", "A scale model of something real",
+      "Measure a real object or building and print it small, to scale.",
+      ["3d", "design"],
+      ["Choose the thing and measure it", "Work out the scale"],
+      ["Print it", "Compare it with the real thing and note three differences", "Fix one and print again"],
+      "design",
+    ),
+    starter(
+      "print-play", "A game piece or toy someone else plays with",
+      "Design something for a younger child or a friend to play with.",
+      ["3d", "games"],
+      ["Ask who it is for what they would like", "Sketch it", "Design it"],
+      ["Print it", "Watch three people play without helping", "Change one thing"],
+      "games",
+    ),
+  ],
+  arc: [
+    {
+      rung: "try", weeks: [1, 3], title: "Try it", blurb: "Print one small thing.",
+      steps: ["Learn the basics of a free 3D design app", "Design and print one small part", "Show one person"],
+    },
+    {
+      rung: "measure", weeks: [4, 8], title: "See what works", blurb: "Change one size. Test it.",
+      steps: ["Print two versions with one change", "Test each one three times", "Write down which worked and why"],
+    },
+    {
+      rung: "use", weeks: [9, 16], title: "Make it for someone", blurb: "A grown-up helps you set it up.",
+      steps: ["Design and print a part for someone outside the family (a coach, a club, a neighbour); an adult arranges it"],
+      need: "No curated partner yet: the family finds the person who will use it.",
+    },
+    {
+      rung: "prove", weeks: [17, 22], title: "Show it", blurb: "Let people judge it.",
+      steps: ["Show it where people can judge it: a school fair, or a design or invention competition, with the parent's consent"],
+      need: "The cards below have closed rounds or unknown age rules; check before planning on one.",
+    },
+    {
+      rung: "last", weeks: [23, 26], title: "Keep it going", blurb: "Version three, or teach someone.",
+      steps: ["Make a third version from what the user said, or teach a younger child the basics", "An adult who knows the work writes a dated note"],
+      need: "Adult note, planned in the partner flow.",
+    },
+  ],
+  claims: [
+    {
+      id: "scs-dfs-schools",
+      text: "Science Centre Singapore's Digital Fabrication Space runs its training courses for school groups only; individuals cannot register for them.",
+      source: "https://www.science.edu.sg/stem-inc/digital-fabrication-space",
+      sourceNote: "Read 4 Dec 2026.",
+      status: "Verified",
+    },
+    {
+      id: "sc3dp-research",
+      text: "NTU runs a research centre for 3D printing (the Singapore Centre for 3D Printing), which has also run a 3D printing competition.",
+      source: "https://www.ntu.edu.sg/sc3dp/news-events/news/detail/sc3dp-3d-printing-competition-winners",
+      sourceNote: "Search summary only (results published Nov 2025); page not opened.",
+      status: "Unverified",
+    },
+  ],
+  claimsSummary:
+    "Printers and free design apps make the making easy, so the real skill is noticing a problem, measuring carefully and changing the design after someone uses it. We make no claim about jobs in 3D printing.",
+  cards: [
+    {
+      id: "tkkyia",
+      name: "Tan Kah Kee Young Inventors' Award",
+      organiser: "Tan Kah Kee Foundation, with MOE and Science Centre Singapore",
+      does: "Submit an invention that is \"original, practical and which can be commercialised\".",
+      ageRule: "not stated on the page read (search summaries: school categories, individual or a team of up to 3)",
+      international: "not stated (one listing ties school categories to citizens or PRs)",
+      cost: "not stated",
+      nextDate: "2026 registration closed 30 Apr 2026; 2027 not announced",
+      howToJoin: "https://www.science.edu.sg/whats-on/competitions/tan-kah-kee-young-inventors-award",
+      source: "https://www.science.edu.sg/whats-on/competitions/tan-kah-kee-young-inventors-award",
+      lastChecked: "2026-12-04",
+      status: "Partly",
+      note: "Ask the foundation (email on the page) whether international-school students may enter, and when 2027 opens.",
+      parentVouched: false,
+      fitsRung: 4,
+      kind: "live",
+    },
+    {
+      id: "scs-dfs",
+      name: "Digital Fabrication Space",
+      organiser: "Science Centre Singapore",
+      does: "Prints or laser-cuts a design file you send; 3D printers can be rented by booking, after a safety orientation.",
+      ageRule: "not stated; training courses are for school groups only",
+      international: "not stated",
+      cost: "Science Centre admission applies for rental",
+      nextDate: "Weekdays in opening hours; book at least 3 working days ahead",
+      howToJoin: "https://www.science.edu.sg/stem-inc/digital-fabrication-space",
+      source: "https://www.science.edu.sg/stem-inc/digital-fabrication-space",
+      lastChecked: "2026-12-04",
+      status: "Partly",
+      note: "Useful if the family has no printer. Ask whether a child may book with a parent.",
+      parentVouched: false,
+      fitsRung: 2,
+      kind: "live",
+    },
+    {
+      id: "nlb-makeit",
+      name: "MakeIT at Libraries: 3D printing starter sessions",
+      organiser: "National Library Board",
+      does: "Free sessions at selected libraries on finding designs and running a 3D printer.",
+      ageRule: "One December 2025 session said 13 and over, NLB members only",
+      international: "not stated",
+      cost: "Free (search summary)",
+      nextDate: "not stated",
+      howToJoin: "https://www.nlb.gov.sg/main/services/MakeIT-at-Libraries",
+      source: "https://www.nlb.gov.sg/main/services/MakeIT-at-Libraries",
+      lastChecked: null,
+      status: "Unverified",
+      note: "Page did not load when checked. Likely from age 13; check current listings.",
+      parentVouched: false,
+      fitsRung: 1,
+      kind: "live",
+    },
+    {
+      id: "samsung-sft",
+      name: "Solve for Tomorrow",
+      organiser: "Samsung Singapore",
+      does: "Teams design a solution to a community problem (2026 theme: AI-driven community solutions).",
+      ageRule: "Ages 12 to 18, full-time Secondary 1 to 5 students (search summary)",
+      international: "not stated",
+      cost: "not stated",
+      nextDate: "2026 edition; dates not read",
+      howToJoin: "https://images.samsung.com/is/content/samsung/assets/sg/solvefortomorrow/2026/SFT26_information_pack.pdf",
+      source: "https://images.samsung.com/is/content/samsung/assets/sg/solvefortomorrow/2026/SFT26_information_pack.pdf",
+      lastChecked: null,
+      status: "Unverified",
+      note: "Information pack could not be read. Not 3D-specific; a printed prototype could be part of an entry.",
+      parentVouched: false,
+      fitsRung: 4,
+      kind: "live",
+    },
+    {
+      id: "sutd-vjc-3d",
+      name: "SUTD-VJC 3D Modelling Challenge",
+      organiser: "SUTD and Victoria Junior College",
+      does: "A 3D design and engineering challenge for secondary students.",
+      ageRule: "\"Open to all secondary school students\" (2021 listing)",
+      international: "not stated",
+      cost: "not stated",
+      nextDate: "Only a 2021 edition found",
+      howToJoin: null,
+      source: "https://go.gov.sg/2021vjc3dmodelling",
+      lastChecked: null,
+      status: "Unverified",
+      note: "Past example only, unless a new round is announced.",
+      parentVouched: false,
+      fitsRung: 4,
+      kind: "past_example",
+    },
+  ],
+  checkedNotUsed:
+    "Paid weekend 3D bootcamps on event sites (no age rules or sources to check); a UK Tinkercad challenge (likely UK schools only); polytechnic toy design competitions (old editions, unclear age).",
+  crossThemes: [
+    { theme: "helping", how: "Print something that makes a task easier for someone; the adult note comes from them." },
+    { theme: "business", how: "Print a small product and test whether people would want it; no selling without the parent's yes." },
+    { theme: "sustainability", how: "Print a part that repairs something instead of replacing it." },
+  ],
+  followUps: { core: ["F1", "F3", "F7", "F9", "F11"], later: ["F4", "F8", "F10", "F12"], spec: "docs/SPEC_DISCOVERY.md" },
+  safetyRules: [
+    "A grown-up is nearby while the printer runs. The nozzle and the bed get very hot.",
+    "Keep hands out while it moves. Let a print cool before you take it off.",
+    "Print in a room with fresh air, and not where anyone sleeps.",
+    "No parts for a gun, and nothing a person's safety depends on. Kit holders and cases are fine with your coach's yes.",
+    "Ask before using someone else's design, and say whose it is.",
+    "Write down the tools you used, AI tools too, in your own words.",
+  ],
+  guardrails: [
+    "Nothing is shared or sold outside the family without the parent's yes.",
+    "No scores or ranks. Downloaded models and AI tools are recorded, never passed off as the child's own design.",
+  ],
+  review:
+    "Drafted by Claude on 4 Dec 2026 from docs/research/pack-3d-food.md. Not yet reviewed by the owner. Each opportunity card reaches the child only after the parent opens its source and taps \"Checked\".",
+};
+
+// ---- Food science and small business: a full pack ----
+
+const food = {
+  id: "food-science",
+  name: "Food science",
+  level: "full",
+  promise: "Test food like a scientist, and make something people want.",
+  version: 1,
+  lastReviewed: "2026-12-04",
+  draftedBy: "Claude",
+  reviewed: false,
+  tabLabel: "My food lab",
+  icon: "food",
+  source: "docs/research/pack-3d-food.md",
+  triggerTags: ["cook"],
+  narrowingTags: ["research", "help:organise"],
+  ruleOutTags: [],
+  toolNote:
+    "The reflection asks what help or tools were used: recipes followed, adults who helped, and any AI tool, each in the child's own words.",
+  stuckChips: [
+    { tag: "stuck:idea", label: "Idea" },
+    { tag: "stuck:recipe", label: "The recipe" },
+    { tag: "stuck:testing", label: "Testing it" },
+    { tag: "stuck:numbers", label: "The numbers" },
+    { tag: "stuck:finishing", label: "Finishing" },
+    { tag: "stuck:showing", label: "Showing it" },
+  ],
+  starters: [
+    starter(
+      "food-one-change", "Change one thing in a recipe",
+      "Make the same thing twice with one change, and find out what it does.",
+      ["cook"],
+      ["Pick a simple recipe", "Make it once exactly as written", "Write down how it looks and tastes"],
+      ["Make it again, changing only one thing", "Ask three people which they prefer, without saying which is which", "Write down what changed"],
+      "food",
+      { short: "Change one thing", teaser: "Same recipe. One change." },
+    ),
+    starter(
+      "food-less-sugar", "A lower-sugar version people still like",
+      "Cut the sugar in a snack or drink and see if people notice.",
+      ["cook", "research"],
+      ["Pick a snack or drink", "Find out how much sugar it has"],
+      ["Make two versions with less sugar", "Ask three people which they prefer, without saying which is which", "Work out how much sugar you cut"],
+      "maths",
+    ),
+    starter(
+      "food-snack-lab", "Snack lab: one product, five families",
+      "Make one snack, write its recipe card, and test it with five families.",
+      ["cook", "help:organise"],
+      ["Pick one snack you make well", "Write a recipe card with every ingredient", "Work out what one costs to make"],
+      ["Make one batch for five families to try", "Collect a score and one comment from each", "Change one thing"],
+      "steps",
+      { short: "Snack lab", teaser: "One snack. Five families." },
+    ),
+    starter(
+      "food-why", "Find out why food does something",
+      "Why does bread rise, or a cut apple go brown? Test it.",
+      ["cook", "research"],
+      ["Write down the question", "Plan a fair test"],
+      ["Run the test three times", "Explain what you found without notes"],
+      "spark",
+    ),
+  ],
+  arc: [
+    {
+      rung: "try", weeks: [1, 3], title: "Try it", blurb: "Make one thing and write it down.",
+      steps: ["Pick one recipe or question", "Make it and write down exactly what you did", "Let one person taste it"],
+    },
+    {
+      rung: "measure", weeks: [4, 8], title: "See what works", blurb: "One change. Three tasters.",
+      steps: ["Make two versions with one change", "Ask 3 people which they prefer, without saying which is which", "Write down which worked and why"],
+    },
+    {
+      rung: "use", weeks: [9, 16], title: "Make it for someone", blurb: "A grown-up helps you set it up.",
+      steps: ["Make a batch for a group outside the family (a club, a class, a neighbour); an adult arranges it and checks allergies first"],
+      need: "No curated partner yet: the family finds the group.",
+    },
+    {
+      rung: "prove", weeks: [17, 22], title: "Show it", blurb: "Let people judge it.",
+      steps: ["Let people judge it: a school-run stall, a food or science competition, or a small test sale only after you and your parent check the rules together"],
+      need: "Home-made food has selling rules in Singapore (see the claims); the parent checks them first.",
+    },
+    {
+      rung: "last", weeks: [23, 26], title: "Keep it going", blurb: "A better version, or teach someone.",
+      steps: ["Make a final version from what tasters said, or teach a younger child the recipe", "An adult who knows the work writes a dated note"],
+      need: "Adult note, planned in the partner flow.",
+    },
+  ],
+  claims: [
+    {
+      id: "sfa-home-food",
+      text: "In Singapore, home-based food businesses need no SFA licence but must follow food safety law. They may not sell to licensed food shops, sell home-made food at temporary fairs, or offer catering.",
+      source: "https://www.sfa.gov.sg/food-retail/businesses-that-currently-do-not-need-licence-permit/home-based-food-businesses/requirements-for-home-based-food-businesses",
+      sourceNote: "Read 4 Dec 2026 (page updated 12 Oct 2026). It says nothing about children running one; HDB/URA home business rules also apply.",
+      status: "Verified",
+    },
+    {
+      id: "nus-fst",
+      text: "Food science and technology is taught as its own degree in Singapore, for example at NUS.",
+      source: "https://www.science.nus.edu.sg/annual-report-2023/food-science-and-technology",
+      sourceNote: "Search summary only; page not opened.",
+      status: "Unverified",
+    },
+  ],
+  claimsSummary:
+    "Cooking becomes food science when you change one thing at a time, measure, and ask tasters fairly. Selling is a later step with rules the parent checks first. We make no claim about jobs in food.",
+  cards: [
+    {
+      id: "my-first-1000",
+      name: "My First $1000",
+      organiser: "East Ventures Advisory (listed by the National Youth Council)",
+      does: "A youth programme for turning a business idea into a first S$1,000 of sales.",
+      ageRule: "Secondary 3 and 4, JC, polytechnic and ITE students (search summary)",
+      international: "not stated",
+      cost: "Free (2026 event, search summary)",
+      nextDate: "2026 event was 13 Mar 2026; 2027 not announced",
+      howToJoin: null,
+      source: "https://discover.nyc.gov.sg/omw/Join-Programmes/2026/02/My-First-1000",
+      lastChecked: null,
+      status: "Unverified",
+      note: "The listing page did not show the programme when checked. Not open until Secondary 3 if the rule holds.",
+      parentVouched: false,
+      fitsRung: 5,
+      kind: "live",
+    },
+    {
+      id: "ja-company",
+      name: "Junior Achievement Company Programme",
+      organiser: "Junior Achievement, through schools",
+      does: "Students run a small company in school; the best take part in a Company of the Year awards.",
+      ageRule: "not stated",
+      international: "Run in some international schools (the 2026 awards were hosted at one)",
+      cost: "not stated",
+      nextDate: "2026 awards held; next round not stated",
+      howToJoin: null,
+      source: "https://www.nexus.edu.sg/?p=6585",
+      lastChecked: null,
+      status: "Unverified",
+      note: "A route is to ask the school whether it runs it.",
+      parentVouched: false,
+      fitsRung: 4,
+      kind: "live",
+    },
+    {
+      id: "nus-food-protein",
+      name: "Food Protein Analysis Workshop",
+      organiser: "NUS Department of Biological Sciences",
+      does: "A one-day lab comparing protein in soybeans and plant-based meat.",
+      ageRule: "Pre-university students",
+      international: "Yes: a separate fee for non-MOE and international schools",
+      cost: "SGD 118 (MOE schools) or 148 (non-MOE and international), 2026",
+      nextDate: "2026 workshop was 5 Jun 2026",
+      howToJoin: "https://www.dbs.nus.edu.sg/outreach/workshops-and-field-trips/food-protein-analysis-workshop-for-pre-u-students",
+      source: "https://www.dbs.nus.edu.sg/outreach/workshops-and-field-trips/food-protein-analysis-workshop-for-pre-u-students",
+      lastChecked: null,
+      status: "Unverified",
+      note: "Search summary only. For later years (pre-university); booked through a school.",
+      parentVouched: false,
+      fitsRung: 4,
+      kind: "live",
+    },
+    {
+      id: "tkkyia-food",
+      name: "Tan Kah Kee Young Inventors' Award",
+      organiser: "Tan Kah Kee Foundation, with MOE and Science Centre Singapore",
+      does: "Submit an invention that is \"original, practical and which can be commercialised\"; a food tool or process can count.",
+      ageRule: "not stated on the page read",
+      international: "not stated",
+      cost: "not stated",
+      nextDate: "2026 registration closed 30 Apr 2026; 2027 not announced",
+      howToJoin: "https://www.science.edu.sg/whats-on/competitions/tan-kah-kee-young-inventors-award",
+      source: "https://www.science.edu.sg/whats-on/competitions/tan-kah-kee-young-inventors-award",
+      lastChecked: "2026-12-04",
+      status: "Partly",
+      note: "Same award as in the 3D pack.",
+      parentVouched: false,
+      fitsRung: 4,
+      kind: "live",
+    },
+  ],
+  checkedNotUsed:
+    "Polytechnic food hackathons and AI food product competitions (for polytechnic and ITE students); one school's own Junior Chef competition (for its own students).",
+  crossThemes: [
+    { theme: "business", how: "Cost, price and a test with real tasters; selling only after the parent checks the rules." },
+    { theme: "science", how: "One change at a time, measured, tested three times." },
+    { theme: "helping", how: "A lower-sugar or allergy-safe version for someone who needs it." },
+  ],
+  followUps: { core: ["F1", "F3", "F7", "F9", "F11"], later: ["F4", "F8", "F10", "F12"], spec: "docs/SPEC_DISCOVERY.md" },
+  safetyRules: [
+    "A grown-up is nearby when you use the hob, the oven or sharp knives.",
+    "Wash your hands, keep raw and cooked food apart, and keep cold food cold.",
+    "Ask every taster about allergies first, and list every ingredient on a card.",
+    "Tasters under 18 need their parent's yes.",
+    "No selling until you and your parent have checked the rules together.",
+    "Write down the tools you used, AI tools too, in your own words.",
+  ],
+  guardrails: [
+    "Nothing is sold or given outside the family without the parent's yes and an allergy check.",
+    "No scores or ranks. Recipes followed and AI tools are recorded.",
+  ],
+  review:
+    "Drafted by Claude on 4 Dec 2026 from docs/research/pack-3d-food.md. Not yet reviewed by the owner. Each opportunity card reaches the child only after the parent opens its source and taps \"Checked\".",
+};
+
 // ---- Light packs: starters and arc only ----
 
 const lightPack = (id, name, promise, tag, starters, arc) => ({
@@ -556,7 +994,7 @@ const fallback = {
 export default {
   draftedBy: "Claude",
   draftedOn: "2026-12-02",
-  packs: [film, design, build, write, music, games],
+  packs: [film, print3d, food, design, build, write, music, games],
   fallback,
 };
 

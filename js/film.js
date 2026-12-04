@@ -27,6 +27,8 @@ export const STUCK_CHIPS = [
   { tag: "stuck:finishing", label: "Finishing" },
   { tag: "stuck:showing", label: "Showing it" },
 ];
+// A pack may name its own chips (3D printing, food); otherwise the film ones.
+export const stuckChipsFor = (pack) => pack?.stuckChips ?? STUCK_CHIPS;
 
 // Used when a pack's arc has no title for a rung (light packs, rungs 1 and 2).
 const DEFAULT_COPY = {
