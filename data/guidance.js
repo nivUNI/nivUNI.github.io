@@ -88,8 +88,9 @@ export const CHILD_TAP_PROMPTS = [
 // Shown to the child only once the owner sets reviewed: true on it; until then
 // only the parent sees it. "Worth growing", never "weak at". Each has two or
 // three reasons it matters and one small step that fits the child as they are.
-// Drafted by Claude on 4 Dec 2026; no university claims.
-const growth = (key, label, why, step) => ({ key, label, why, step, reviewed: false });
+// Drafted by Claude on 4 Dec 2026; no university claims. All eight reviewed by
+// the owner on 4 Dec 2026. A new card starts with reviewed: false.
+const growth = (key, label, why, step, reviewed = true) => ({ key, label, why, step, reviewed });
 export const OPPORTUNITIES = [
   growth("team", "Working with a team", [
     "Most big projects, at school, university and work, are made by several people.",
