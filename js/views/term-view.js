@@ -28,9 +28,16 @@ function answerBox(id, value) {
 const valuesOf = (boxes) => Object.fromEntries(boxes.map(([key, box]) => [key, box.value.trim()]));
 
 // One tap question: up to MAX_PICKS option buttons. picks maps a question key to a Set of tags.
-function tapQuestion(prompt, picks, legendId = null, onChange = null) {
+// With place ({ n, of }) the question is numbered and shows how many are picked.
+function tapQuestion(prompt, picks, legendId = null, onChange = null, place = null) {
   const chosen = picks[prompt.key];
   const note = h("p", { class: "hint", role: "status" });
+  const count = place && h("span", { class: "q-count", "aria-hidden": "true" });
+  const showCount = () => {
+    if (!count) return;
+    count.textContent = chosen.size ? `${chosen.size} of ${MAX_PICKS}` : "";
+  };
+  showCount();
   const buttons = prompt.options.map((option) => h("button", {
     type: "button", class: "toggle", "data-tag": option.tag, "aria-pressed": String(chosen.has(option.tag)),
     onclick: () => {
@@ -41,12 +48,17 @@ function tapQuestion(prompt, picks, legendId = null, onChange = null) {
       } else chosen.add(option.tag);
       note.textContent = "";
       buttons.forEach((b) => b.setAttribute("aria-pressed", String(chosen.has(b.dataset.tag))));
+      showCount();
       onChange?.();
     },
   }, option.label));
-  return h("fieldset", { class: "field", "data-question": prompt.key },
-    h("legend", { class: "field-label", id: legendId }, prompt.label),
-    prompt.hint && h("p", { class: "hint" }, prompt.hint),
+  const legend = place
+    ? h("legend", { class: "field-label q-legend", id: legendId },
+      h("span", { class: "q-num" }, `${place.n}`), h("span", {}, prompt.label), count)
+    : h("legend", { class: "field-label", id: legendId }, prompt.label);
+  return h("fieldset", { class: place ? "field q-block" : "field", "data-question": prompt.key },
+    legend,
+    prompt.hint && !place && h("p", { class: "hint" }, prompt.hint),
     h("div", { class: "toggle-group" }, buttons),
     note);
 }
@@ -85,6 +97,28 @@ function parentQuestions(student, onSave) {
   pick.addEventListener("change", showOwn);
   showOwn();
 
+  // Questions about the child first, then the parent-only ones, numbered 1..n
+  // in that order so the parent always knows how many there are.
+  const shared = INTEREST_PROMPTS.filter((q) => !q.parentOnly);
+  const privateOnes = INTEREST_PROMPTS.filter((q) => q.parentOnly);
+  const ordered = [...shared, ...privateOnes];
+  const progress = h("span", { class: "q-progress mono", role: "status" });
+  const showProgress = () => {
+    const done = ordered.filter((q) => picks[q.key].size > 0).length;
+    progress.textContent = `${done} of ${ordered.length} answered`;
+  };
+  showProgress();
+  const ask = (q) => tapQuestion(q, picks, null, () => {
+    showProgress();
+    if (q.key === "avoids") refreshGrowth();
+  }, { n: ordered.indexOf(q) + 1, of: ordered.length });
+  // The free-text questions are optional, so they stay folded unless already answered.
+  const extra = h("details", { class: "q-extra", open: answered(valuesOf(boxes)) || null },
+    h("summary", {}, "Add notes in your own words (optional)"),
+    h("div", { class: "stack" },
+      h("p", { class: "hint" }, "These stay on this device."),
+      boxes.map(([key, box]) => field(PARENT_QUESTIONS.find((q) => q.key === key).label, box))));
+
   return h(
     "form",
     {
@@ -109,18 +143,30 @@ function parentQuestions(student, onSave) {
         onSave(fields);
       },
     },
-    h("p", { class: "hint" }, "Tap up to three for each, or skip any. Describe what you have seen them do, not what they are."),
-    INTEREST_PROMPTS.map((q) => tapQuestion(q, picks, null, q.key === "avoids" ? refreshGrowth : null)),
-    shown("strength") && field("Early strength to build on", pick, "Your best guess. You can change it at any time."),
-    shown("strength") && ownField,
-    shown("strength") && growthField,
-    shown("strength") && growthNone,
-    h("h3", { class: "row-title" }, "Anything else"),
-    h("p", { class: "hint" }, "In your own words. These stay on this device."),
-    boxes.map(([key, box]) => field(PARENT_QUESTIONS.find((q) => q.key === key).label, box)),
+    h("div", { class: "q-intro" },
+      h("p", {}, `${ordered.length} quick questions. Tap up to ${MAX_PICKS} for each, or skip any.`),
+      progress),
+    h("p", { class: "hint" }, "Describe what you have seen them do, not what they are."),
+    part("What you see them do", null, shared.map(ask)),
+    part("Only you see these", "Never shown to your child. Nothing leaves the family without your yes.", privateOnes.map(ask)),
+    shown("strength") && part("Your read", "Your best guess. You can change it at any time.", [
+      field("Early strength to build on", pick),
+      ownField,
+      growthField,
+      growthNone,
+    ]),
+    extra,
     problem,
     h("div", { class: "actions" }, h("button", { type: "submit", class: "btn btn-primary" }, "Save answers")),
   );
+}
+
+// A titled group of questions inside the starter form.
+function part(title, hint, children) {
+  return h("section", { class: "q-part" },
+    h("h3", { class: "q-part-title" }, title),
+    hint && h("p", { class: "hint" }, hint),
+    children);
 }
 
 function parentStep(strength, ui, now) {

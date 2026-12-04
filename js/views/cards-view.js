@@ -6,7 +6,7 @@ import { banner, flap, h } from "../dom.js";
 import { filmProject, hasParentAnswers, suggestion } from "../film.js";
 import { activeProject } from "../profile.js";
 import {
-  cardsDue, cardsFor, cardsForChildNow, cardsPack, checkCard, childWaitReason, isPastCard, pickCard, toCheckCount,
+  cardsFor, cardsForChildNow, cardsPack, checkCard, childWaitReason, isPastCard, laterStep, pickCard, toCheckCount,
   uncheckCard, unpickCard,
 } from "../cards.js";
 import { CONTACT_NOTE } from "../../data/guidance.js";
@@ -34,12 +34,10 @@ function visibilityLine(student, pack, card) {
   const name = student.nickname;
   if (!card.childVisible) return `Hidden from ${name} until you check it.`;
   const wait = childWaitReason(student, pack, card);
-  if (!wait) return `${name} can see this now.`;
+  const later = laterStep(student, card);
+  const step = later && pack.arc[later - 1]?.title;
+  if (!wait) return later ? `${name} can see this now, marked "For later: step ${later}${step ? ` (${step})` : ""}".` : `${name} can see this now.`;
   if (wait.kind === "project") return `Checked. ${name} sees it once a project from ${pack.name} is going.`;
-  if (wait.kind === "step") {
-    const step = pack.arc[wait.rung - 1]?.title;
-    return `Checked. ${name} sees it when the project reaches step ${wait.rung}${step ? ` (${step})` : ""}.`;
-  }
   if (wait.kind === "over") return `Checked, but this round is over. ${name} sees it again once a new date is added.`;
   return `Checked, but held back by your answer on who ${name} is happy to show work to.`;
 }
@@ -124,18 +122,14 @@ export function parentCards(student, app) {
   const pack = cardsPack(student);
   if (!pack) return null;
   const cards = cardsFor(student, pack);
-  // Checking is only worth doing once the project is near a card's step.
-  const due = cardsDue(student, pack);
-  const waiting = due ? toCheckCount(student, pack) : 0;
+  const waiting = toCheckCount(student, pack);
   const title = cards.length
     ? `Places to show it (${cards.length}${waiting ? `, ${waiting} to check` : ""})`
     : "Places to show it";
   return flap(app.ui.open, "parent-cards", title,
     h("div", { class: "stack", "data-cards-pack": pack.id },
-      h("p", { class: "hint" }, `Only you see this. ${student.nickname} sees a place only once you have checked it, ` +
-        "and only when the film gets near the step it is for. Your answer on who they are happy to show still applies."),
-      cards.length > 0 && !due && h("p", { class: "hint", "data-cards-later": "" },
-        "Nothing to check yet: these are for later steps (Use and Prove). You can read them now if you like."),
+      h("p", { class: "hint" }, `Only you see this list. Check a place and ${student.nickname} sees it straight away, ` +
+        "as something to aim for; places for later steps are marked \"For later\". Your answer on who they are happy to show still applies."),
       cards.length === 0
         ? h("p", { "data-no-cards": "" }, pack.partnersNote ?? "We haven't found verified partners for this yet.")
         : cards.filter((c) => !isPastCard(c)).map((card) => cardArticle(student, app, pack, card)),
@@ -153,7 +147,7 @@ export function parentCards(student, app) {
 
 // One place, as the child sees it: plain facts, the organiser's own page, and a tap
 // to tell the parent. A grown-up arranges any contact.
-function placeTile(student, app, pack, card, rungTitle) {
+function placeTile(student, app, pack, card, rungTitle, later) {
   const joinable = isJoinable(card);
   const link = card.source && /^https:\/\//.test(card.source)
     ? h("a", { class: "btn film-place-link", href: card.source, target: "_blank", rel: "noopener",
@@ -171,6 +165,7 @@ function placeTile(student, app, pack, card, rungTitle) {
         onclick: () => app.saveTerm({ cardChecks: pickCard(student, pack, card).cardChecks }),
       }, "I want to try this");
   return h("article", { class: "film-place", "data-place": card.id },
+    later && h("span", { class: "tag", "data-later": "" }, `For later: step ${later}${rungTitle ? ` · ${rungTitle}` : ""}`),
     h("span", { class: "mono" }, card.organiser),
     h("h3", { class: "film-place-title" }, card.name),
     h("p", {}, card.does),
@@ -178,7 +173,7 @@ function placeTile(student, app, pack, card, rungTitle) {
       row("Who can join", card.ageRule),
       row("Cost", card.cost),
       row("When", card.round?.label ?? card.nextDate),
-      rungTitle && row("Good for", rungTitle)),
+      rungTitle && !later && row("Good for", rungTitle)),
     h("div", { class: "film-place-actions" }, action, link));
 }
 
@@ -189,6 +184,6 @@ export function studentCards(student, app, pack, trip) {
   if (!visible.length) return null;
   return h("section", { class: "stack film-places", "aria-label": "Places to show it" },
     h("h3", { class: "section-title" }, "Places to show it"),
-    h("p", { class: "hint" }, `Your parent checked these. ${CONTACT_NOTE}`),
-    visible.map((card) => placeTile(student, app, pack, card, trip.rungs[card.fitsRung - 1]?.title ?? null)));
+    h("p", { class: "hint" }, `Your parent picked these for you. Some are for later steps: something to aim for. ${CONTACT_NOTE}`),
+    visible.map((card) => placeTile(student, app, pack, card, trip.rungs[card.fitsRung - 1]?.title ?? null, laterStep(student, card))));
 }

@@ -115,24 +115,27 @@ const isNear = (card, reached) => !card.fitsRung || reached >= card.fitsRung - 1
 
 const tagsOf = (student, question) => live(student.interests).filter((i) => i.question === question).map((i) => i.tag);
 
-// What the child sees now, on top of the parent's check: only places whose step
-// is near, and never a place to show work that the parent's "who are they happy
-// to show" answer holds back (the same rule the steps follow, matcher.js
-// audienceFor). A past example shows nothing to anyone, so only its step counts.
-// A joinable card whose round is over is not shown: there is nothing to join now.
+// The step a card is for, while the project has not got near it yet; else null.
+// The child still sees a checked card early, labelled "For later" (owner, 4 Dec
+// 2026: the child should see the inspiration before building).
+export const laterStep = (student, card) => (isNear(card, stepsDone(student)) ? null : card.fitsRung);
+
+// What the child sees now, on top of the parent's check: every checked place, the
+// ones for later steps marked as such, but never a place to show work that the
+// parent's "who are they happy to show" answer holds back (the same rule the steps
+// follow, matcher.js audienceFor). A joinable card whose round is over is not
+// shown: there is nothing to join now.
 export function cardsForChildNow(student, pack, today = todayIso()) {
   return cardsFor(student, pack, today).filter((c) => c.childVisible && !childWaitReason(student, pack, c, today));
 }
 
 // Why a card the parent checked is not on the child's screen now, or null when it
-// is. kind: "project" (no project from this pack is going), "step" (the project is
-// not near the card's step yet), "over" (the round is over), "audience" (held back
-// by "who are they happy to show"). rung is the 1-based step it waits for.
+// is. kind: "project" (no project from this pack is going), "over" (the round is
+// over), "audience" (held back by "who are they happy to show").
 export function childWaitReason(student, pack, card, today = todayIso()) {
   const state = card.childVisible === undefined ? cardState(student, card, today) : card;
   if (!state.childVisible) return null;
   if (filmProject(student)?.pack.id !== pack?.id) return { kind: "project" };
-  if (!isNear(state, stepsDone(student))) return { kind: "step", rung: state.fitsRung };
   if (!isJoinable(state)) return null;
   if (state.round?.kind === "past") return { kind: "over" };
   const tags = { avoidTags: tagsOf(student, "avoids"), shareTags: tagsOf(student, "share") };
