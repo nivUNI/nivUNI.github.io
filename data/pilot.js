@@ -18,3 +18,8 @@ export const FEEDBACK_URL = null;
 
 // The parent's Home reminds them to back up when the last backup is older than this.
 export const BACKUP_REMINDER_DAYS = 14;
+
+// During the trial the "anything you want to stop doing?" question comes back
+// every week, as docs/TRIAL_PROTOCOL.md's wellbeing guard needs. null after the
+// pilot: it then comes back once a term (data/guardrails.js).
+export const PILOT_WELLBEING_DAYS = 7;

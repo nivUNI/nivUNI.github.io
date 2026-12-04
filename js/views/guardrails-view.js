@@ -1,8 +1,8 @@
 // Parent: effort check-in (parent versus student time) and the student's
-// own answers to the termly wellbeing question.
+// own answers to the wellbeing question (weekly in the pilot, then termly).
 
 import { banner, field, h, select } from "../dom.js";
-import { createEffort, effortSummary, lastWellbeingCheck, live, wellbeingDue } from "../entries.js";
+import { activeRules, createEffort, effortSummary, lastWellbeingCheck, live, wellbeingDue } from "../entries.js";
 import guardrails from "../../data/guardrails.js";
 
 const dateText = (iso) =>
@@ -123,9 +123,9 @@ function effortList(student, summary, { removeEntry }) {
   );
 }
 
-function wellbeingPanel(student, { askWellbeing, wellbeingAskedAt }) {
+function wellbeingPanel(student, { askWellbeing, wellbeingAskedAt, wellbeingLater }) {
   const last = lastWellbeingCheck(student);
-  const due = wellbeingDue(student, new Date(), guardrails, wellbeingAskedAt);
+  const due = wellbeingDue(student, new Date(), activeRules, wellbeingAskedAt);
   const earlier = live(student.wellbeingChecks).filter((c) => c !== last);
   const shown = (check) =>
     h(
@@ -142,9 +142,10 @@ function wellbeingPanel(student, { askWellbeing, wellbeingAskedAt }) {
     h("h3", { class: "subhead" }, "Wellbeing check-in"),
     h("p", { class: "hint" }, "These are their own words. Talk about them together rather than marking them."),
     last ? shown(last) : h("p", {}, `${student.nickname} has not answered yet.`),
-    due
-      ? h("p", { class: "hint" }, "The question is waiting in the student view.")
-      : h("div", { class: "actions" },
+    due && !wellbeingLater && h("p", { class: "hint" }, "The question is waiting in the student view."),
+    due && wellbeingLater && h("p", { class: "hint" }, `${student.nickname} tapped "Not now" today. It shows again tomorrow.`),
+    (!due || wellbeingLater) &&
+      h("div", { class: "actions" },
           h("button", { type: "button", class: "btn", onclick: askWellbeing }, "Ask again now")),
     earlier.length > 0 &&
       h("details", {}, h("summary", {}, `Earlier answers (${earlier.length})`),

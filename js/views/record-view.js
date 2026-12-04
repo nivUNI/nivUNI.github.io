@@ -7,9 +7,9 @@ import { THEMES } from "../../data/guidance.js";
 import {
   EVIDENCE_KINDS, PART_GOAL, PART_STATES, PROFILE_GUARDRAILS, PROFILE_INTRO, PROFILE_REVIEW_NOTE, RUNGS,
 } from "../../data/profile.js";
-import { live } from "../entries.js";
+import { live, unseenWellbeing } from "../entries.js";
 import {
-  activeProject, claimRung, confirm, createEvidence, createProject, createSkip, nextNudge,
+  activeProject, claimRung, confirm, createEvidence, createProject, createSkip, nextNudge, partOnItsWay,
   pendingClaim, profileParts, projectById, projectFromTerm, projects, rungFor, rungsReached, shelfProjects, stretchTask, termLink,
   withStatus,
   weeksKeptGoing,
@@ -364,7 +364,7 @@ export function studentProject(student, app, { film, starter, step, answers }) {
     shelf(student, app, onStatus),
     // The six parts are the result of the work above, so they sit under it.
     h("h3", { class: "section-title" }, "My six parts"),
-    h("p", { class: "hint" }, "Each dot is one thing a grown-up has confirmed. Tap a part to see more."),
+    h("p", { class: "hint" }, "Dots fill when a grown-up confirms your work, when you record yourself explaining it, and when you keep a project going for months. Tap a part to see how."),
     h("div", { class: "parts-student" }, sixParts(student, app, { forParent: false })),
     answers,
   );
@@ -471,12 +471,18 @@ function partCard(part, thisTerm, student, app, { forParent }) {
         h("span", { class: "part-state", "data-count": String(count) }, state)),
       ring),
     h("p", { class: "part-fills" }, forParent ? part.fills : (part.fillsChild ?? part.fills)),
-    partEvidence(part, { limit: 5, dated: true }),
+    partEvidence(part, { limit: 5, dated: true }) ?? onItsWay(student, part),
     fresh !== null && h("span", { class: `part-term${fresh ? " has-new" : ""}`, "data-this-term": String(fresh) },
       fresh ? `+${fresh} this term` : "Nothing new this term"),
     h("details", { class: "part-why" }, h("summary", {}, "Why this matters"), h("p", { class: "hint why" }, part.why),
-      h("div", { class: "part-sources" }, ...partSources(part))),
+      h("div", { class: "part-sources" }, ...partSources(part, { mine: student.universities }))),
   );
+}
+
+// An empty part: how the project going now is on its way to it. Words, never a dot.
+function onItsWay(student, part) {
+  const text = partOnItsWay(student, part.key);
+  return text && h("p", { class: "part-on-its-way", "data-on-its-way": part.key }, text);
 }
 
 // The evidence list for one part. One function for both views; only the length
@@ -489,18 +495,22 @@ function partEvidence(part, { limit, dated = false }) {
 
 // The real examples and word-for-word university quotes for one part. Shared by
 // the student's detail panel and the parent's card, so both show the same lines.
-function partSources(part, { whyFallback = false } = {}) {
+function partSources(part, { whyFallback = false, mine = [] } = {}) {
+  // The family's own universities first, marked, so the quotes speak to their list.
+  const onList = (q) => mine.includes(q.uni);
+  const quotes = [...(part.said ?? [])].sort((a, b) => Number(onList(b)) - Number(onList(a)));
   const examples = part.examples?.length > 0 && h("div", { class: "part-examples" },
         h("h4", { class: "subhead" }, "Real examples of what counts"),
         h("ul", { class: "plain-list" }, part.examples.map((e) => h("li", {},
           e.summary ? `${e.text} ` : `“${e.text}” `,
           h("a", { href: e.url, target: "_blank", rel: "noopener", "aria-label": `${e.who}: open the page (new tab)` }, `${e.who} ↗`)))));
-  const said = part.said?.length
+  const said = quotes.length
     ? h("div", { class: "part-said" },
           h("h4", { class: "subhead" }, "What universities say"),
-          part.said.map((q) => h("figure", { class: "said" },
+          quotes.map((q) => h("figure", { class: "said", "data-on-list": String(onList(q)) },
             h("blockquote", {}, `“${q.quote}”`),
-            h("figcaption", {}, badge({ id: q.uni, letters: q.uni.slice(0, 3).toUpperCase() }), h("span", {}, `${q.who} · `), h("a", { href: q.url, target: "_blank", rel: "noopener", "aria-label": `${q.who}: open the page (new tab)` }, `${new URL(q.url).hostname.replace(/^www3?\./, "")} ↗`)))))
+            h("figcaption", {}, badge({ id: q.uni, letters: q.uni.slice(0, 3).toUpperCase() }), h("span", {}, `${q.who} · `), h("a", { href: q.url, target: "_blank", rel: "noopener", "aria-label": `${q.who}: open the page (new tab)` }, `${new URL(q.url).hostname.replace(/^www3?\./, "")} ↗`),
+              onList(q) && h("span", { class: "tag tag-current" }, "On your list")))))
     : whyFallback && h("details", { class: "part-why" }, h("summary", {}, "Why universities care"), h("p", { class: "hint why" }, part.why));
   return [examples, said];
 }
@@ -510,7 +520,7 @@ function sixParts(student, app, { forParent }) {
   const thisTerm = termLink(student, currentTerm(student))?.thisTerm;
   const parts = profileParts(student);
   if (forParent) return parts.map((part) => partCard(part, thisTerm, student, app, { forParent }));
-  return partTiles(parts, thisTerm, app);
+  return partTiles(parts, thisTerm, app, student);
 }
 
 // Student: one part as a small tile (big icon, short name, a level shown as
@@ -521,7 +531,7 @@ function sixParts(student, app, { forParent }) {
 // The six tiles stay together in one even grid (3 x 2 on a phone, one row of six
 // on an iPad). Tapping a tile opens ONE detail panel under the grid, so the
 // tiles never move and no empty space opens up beside them.
-function partTiles(parts, thisTerm, app) {
+function partTiles(parts, thisTerm, app, student) {
   const keyOf = (part) => `child-part-${part.key}`;
   const tiles = [];
   const panels = [];
@@ -555,8 +565,11 @@ function partTiles(parts, thisTerm, app) {
     fresh > 0 && h("span", { class: "tile-new" }, `+${fresh}`));
     const panel = h("div", { class: `part-detail part-${part.key}`, id: panelId, "data-part": part.key, hidden: true },
       h("p", { class: "part-fills" }, part.fillsChild ?? part.fills),
-      partEvidence(part, { limit: 3 }) ?? h("p", { class: "part-first-step" }, part.firstStep ?? "Nothing here yet."),
-      ...partSources(part, { whyFallback: true }));
+      partEvidence(part, { limit: 3 }) ?? [
+        onItsWay(student, part),
+        h("p", { class: "part-first-step" }, part.firstStep ?? "Nothing here yet."),
+      ],
+      ...partSources(part, { whyFallback: true, mine: student.universities }));
     tile.addEventListener("click", () => select(tile.getAttribute("aria-expanded") === "true" ? null : part));
     tiles.push(tile);
     panels.push(panel);
@@ -619,6 +632,9 @@ export function needsYou(student, app) {
   const waiting = waitingCount(student);
   const open = live(student.tasks).filter((t) => t.status === "assigned").length;
   const noAnswers = !hasParentAnswers(student);
+  const checkin = unseenWellbeing(student, app.seenAt, app.wellbeingSeenAt);
+  // The pilot also tests "what universities look for": the child sees it only once some are picked.
+  const noUniversities = !noAnswers && student.universities.length + student.customUniversities.length === 0;
   const items = [open === 0 && "No task is set"].filter(Boolean);
   const feed = recentActivity(student, { seenAt: app.seenAt });
   const anyNew = feed.some((i) => i.isNew);
@@ -631,8 +647,18 @@ export function needsYou(student, app) {
         h("p", {}, `Answer a few quick questions so ${student.nickname} gets a first thing to make.`),
         h("div", { class: "actions" },
           h("button", { type: "button", class: "btn btn-primary", onclick: app.askQuestions }, "Answer them"))),
+      // The trial's wellbeing guard: the parent reads the words in Check-in.
+      checkin && h("div", { class: "stack", "data-needs": "checkin" },
+        h("p", {}, `${student.nickname} answered the check-in question (${dateText(checkin.date)}). Read it and talk about it together.`),
+        h("div", { class: "actions" },
+          h("button", { type: "button", class: "btn btn-primary", onclick: app.readCheckin }, "Read it"))),
+      noUniversities && h("div", { class: "stack", "data-needs": "universities" },
+        h("p", {}, `Pick a few universities for ${student.nickname} to explore. ${student.nickname} then sees what each one looks for. Nothing is decided.`),
+        h("div", { class: "actions" },
+          h("button", { type: "button", class: "btn", onclick: () => app.openParent("planning", "universities") }, "Pick universities"))),
       items.length > 0 && h("ul", { class: "plain-list" }, items.map((t) => h("li", {}, t))),
-      waiting === 0 && items.length === 0 && !noAnswers && h("p", { class: "hint" }, "Nothing is waiting for you."),
+      waiting === 0 && items.length === 0 && !noAnswers && !checkin && !noUniversities &&
+        h("p", { class: "hint" }, "Nothing is waiting for you."),
       items.length > 0 && h("div", { class: "actions" },
         h("button", { type: "button", class: "btn", onclick: () => app.openParent("record") }, "Set a task in Child"))),
     h("section", { class: "card stack", "aria-label": `What ${student.nickname} did` },

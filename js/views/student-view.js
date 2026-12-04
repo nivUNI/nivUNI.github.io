@@ -1,5 +1,5 @@
 import { banner, h, tabs } from "../dom.js";
-import { createWellbeingCheck, currentTask, live, wellbeingDue } from "../entries.js";
+import { createWellbeingCheck, currentTask, live, wellbeingDue, wellbeingPeriod } from "../entries.js";
 import { STRESS_LABELS } from "./guardrails-view.js";
 import { prepareSection } from "./prepare-view.js";
 import { studentPath } from "./student-path.js";
@@ -138,7 +138,7 @@ function wellbeingCard({ answerWellbeing, wellbeingNotNow }) {
     "section",
     { class: "card stack wellbeing", "aria-label": "A quick check-in" },
     h("span", { class: "mono" }, "A quick check-in"),
-    h("p", {}, "There's one question for you this term."),
+    h("p", {}, `There's one question for you ${wellbeingPeriod()}.`),
     h(
       "div",
       { class: "actions" },
@@ -166,12 +166,15 @@ function homeTipCard({ dismissHomeTip }) {
     h("div", { class: "actions" }, h("button", { type: "button", class: "btn", onclick: dismissHomeTip }, "Got it")));
 }
 
-export function reflectionCard(entry, getAudio) {
+// student (optional): adds which project and step the work was for, from its task.
+export function reflectionCard(entry, getAudio, student = null) {
+  const task = student && entry.taskId ? live(student.tasks).find((t) => t.id === entry.taskId) : null;
   return h(
     "article",
     { class: "card stack" },
     h("span", { class: "mono" }, dateText(entry.date)),
     h("h3", { class: "subhead" }, entry.taskTitle || "Reflection"),
+    task && taskProjectLine(student, task),
     h(
       "dl",
       { class: "answers" },
@@ -200,12 +203,15 @@ export function studentView(app) {
     { class: "stack" },
     h("h2", { class: "section-title" }, "Your portfolio"),
     entries.length === 0
-      ? h("p", { class: "hint" }, "Nothing saved yet.")
-      : h("div", { class: "split" }, entries.map((entry) => reflectionCard(entry, getAudio))),
+      ? h("div", { class: "card stack", "data-portfolio-empty": "" },
+          h("p", {}, "Nothing here yet. Finish a challenge on Today and it is kept here, with your recording and what you wrote."),
+          h("div", { class: "actions" },
+            h("button", { type: "button", class: "btn", onclick: () => app.openStudent("today") }, "Go to Today")))
+      : h("div", { class: "split" }, entries.map((entry) => reflectionCard(entry, getAudio, student))),
   );
   // Three daily tabs. The look-ahead pages sit together under More.
   const more = [
-    { key: "path", label: "My path", content: studentPath(student, ui) },
+    { key: "path", label: "My path", content: studentPath(student, ui, app.openStudent) },
     { key: "start", label: "Start now", content: prepareSection(student, ui) },
     {
       key: "agree",
@@ -215,7 +221,7 @@ export function studentView(app) {
     chosenUniversities(student).length > 0 && {
       key: "universities",
       label: "Universities",
-      content: studentUniversities(student, ui),
+      content: studentUniversities(student, app),
     },
   ].filter((part) => part && shown(part.key));
   const items = [

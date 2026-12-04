@@ -8,6 +8,10 @@ import {
 } from "../../data/parent-guide.js";
 import { currentSchoolYear, deriveBranch, startYearOfSchoolYear } from "../branch.js";
 import { schoolYearLabel } from "../roadmap.js";
+import { shown } from "../../data/pilot.js";
+
+// Up to this school year, "How to help your child stand out" sits right under This year.
+const STAND_OUT_FIRST_UNTIL = 9;
 
 // Whether an entry applies to this student's countries and NS branch.
 function applies(entry, student) {
@@ -78,6 +82,22 @@ export function parentGuide(student, { ui, today = new Date() }) {
   const others = GUIDE_YEARS.filter((y) => y !== now);
   const fold = (key, title, ...children) => flap(ui.open, `${student.id}-guide-${key}`, title, ...children);
   const standOut = GUIDE_STAND_OUT;
+  const standOutFold = fold(
+    "stand-out",
+    "How to help your child stand out",
+    h("p", {}, standOut.intro),
+    pairs(standOut.steps),
+    standOut.inTheApp && h("p", { class: "hint", "data-in-the-app": "" }, standOut.inTheApp),
+    h("h4", { class: "row-title" }, "Examples that are not apps"),
+    pairs(standOut.examples),
+    h("h4", { class: "row-title" }, "Your role"),
+    list("ul", standOut.role),
+    h("h4", { class: "row-title" }, "Three tests before saying yes"),
+    list("ol", standOut.tests),
+    sourceLine(standOut.source),
+  );
+  // In the early years the most useful part sits next to This year.
+  const standOutFirst = current !== null && current <= STAND_OUT_FIRST_UNTIL;
 
   return h(
     "div",
@@ -92,29 +112,19 @@ export function parentGuide(student, { ui, today = new Date() }) {
         h("h3", { class: "subhead" }, yearTitle(now, student)),
         yearBody(now, student),
       ),
+    standOutFirst && standOutFold,
     h("h3", { class: "subhead" }, now ? "Other years" : "Year by year"),
     others.map((entry) => fold(`year-${entry.year}`, yearTitle(entry, student), yearBody(entry, student))),
     h("h3", { class: "subhead" }, "Get ahead"),
-    fold(
-      "stand-out",
-      "How to help your child stand out",
-      h("p", {}, standOut.intro),
-      pairs(standOut.steps),
-      h("h4", { class: "row-title" }, "Examples that are not apps"),
-      pairs(standOut.examples),
-      h("h4", { class: "row-title" }, "Your role"),
-      list("ul", standOut.role),
-      h("h4", { class: "row-title" }, "Three tests before saying yes"),
-      list("ol", standOut.tests),
-      sourceLine(standOut.source),
-    ),
+    !standOutFirst && standOutFold,
     fold("beyond", "Press, awards, endorsements and service",
       h("p", {}, GUIDE_BEYOND.intro), cards(GUIDE_BEYOND.items, student)),
     fold("competitions", "Competitions and awards from age 12",
       h("p", {}, GUIDE_COMPETITIONS.intro), cards(GUIDE_COMPETITIONS.items, student)),
     fold("rewards", "What each country rewards",
       h("p", {}, GUIDE_REWARDS.intro), cards(GUIDE_REWARDS.cards, student)),
-    fold("money", "Money", h("p", {}, GUIDE_MONEY.intro), cards(GUIDE_MONEY.items, student)),
+    // Hidden with the Money planner during the pilot (data/pilot.js).
+    shown("money") && fold("money", "Money", h("p", {}, GUIDE_MONEY.intro), cards(GUIDE_MONEY.items, student)),
     fold("ai", "AI and applications", h("p", {}, GUIDE_AI.intro), cards(GUIDE_AI.items, student)),
     fold("counsellor", "Questions for the school counsellor",
       h("p", {}, GUIDE_COUNSELLOR.intro), counsellorQuestions(student, current)),

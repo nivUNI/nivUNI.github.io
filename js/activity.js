@@ -20,6 +20,10 @@ export function recentActivity(student, { seenAt = null, limit = 8 } = {}) {
       text: `Submitted: ${r.taskTitle || "a reflection"}${r.audioRef ? " (with a recording)" : ""}`,
     });
   }
+  // Only that there is an answer: the words stay in Check-in.
+  for (const c of live(student.wellbeingChecks)) {
+    items.push({ id: `checkin:${c.id}`, date: c.date, kind: "checkin", state: "done", text: "Answered the check-in question" });
+  }
   // Only what the student sent. Evidence the parent added is the parent's own.
   for (const e of live(student.profileEvents).filter((x) => x.by === "student")) {
     const what = e.kind === "rung" ? "reached a new step" : EVIDENCE_KINDS.find((k) => k.key === e.kind)?.label ?? "evidence";

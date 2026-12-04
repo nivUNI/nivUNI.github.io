@@ -186,6 +186,25 @@ export function profileParts(student, rules = PROFILE_RULES) {
   }));
 }
 
+// Which step of a project first fills a part (see profileParts above).
+const PART_RUNG = { impact: "use", proof: "prove" };
+
+// For a part with nothing in it yet: how the project now going is on its way
+// to filling it, in words. No dot is ever given before the work is done (and,
+// for steps, confirmed). Null when there is no project going or nothing to say.
+export function partOnItsWay(student, partKey, rules = PROFILE_RULES) {
+  const project = activeProject(student);
+  if (!project) return null;
+  if (partKey === "depth") {
+    const weeks = weeksKeptGoing(student, project);
+    return `On its way: ${project.name}, kept going ${weeks} ${weeks === 1 ? "week" : "weeks"} so far. ` +
+      `About ${rules.depthWeeks} weeks counts as depth.`;
+  }
+  const at = PART_RUNG[partKey];
+  if (!at || rungsReached(student, project.id) > rungIndex(at)) return null;
+  return `${project.name} fills this at the ${rungFor(at).label} step (step ${rungIndex(at) + 1} of ${RUNGS.length}).`;
+}
+
 // ---- The next nudge ----
 
 function skippedKeys(student, now, rules) {

@@ -162,6 +162,10 @@ export const GUIDE_STAND_OUT = {
     "Ask: “How do you know?”, “What went wrong?”, “What next?”",
     "Do not write, design or negotiate for your child.",
   ],
+  // How these stages meet the five steps of a project in the app (data/profile.js RUNGS).
+  inTheApp: "In the app, these stages are your child's project steps. Notice and Question come before the first " +
+    "project (your starter answers and the first idea). Do is Try and Measure. Test is Use and Prove. " +
+    "Give back is Last.",
   tests: [
     "Would your child still do it if no university ever heard of it?",
     "Can they explain it, including its mistakes, for ten minutes without notes?",

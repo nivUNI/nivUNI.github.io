@@ -37,7 +37,15 @@ function decisionCard({ row, kind, student: words }) {
   );
 }
 
-function yearPanel(year, { currentYear, openKeys, studentId }) {
+// The exploring years link back to what the child is making now.
+function exploringLine(year, openProject) {
+  if (year.phase.id !== "explore" || !openProject) return null;
+  return h("div", { class: "actions", "data-exploring": "" },
+    h("p", {}, "What you are making now is the exploring."),
+    h("button", { type: "button", class: "btn", onclick: openProject }, "Go to my project"));
+}
+
+function yearPanel(year, { currentYear, openKeys, studentId, openProject }) {
   const when = whenText(year.key, currentYear);
   return h(
     "div",
@@ -54,6 +62,7 @@ function yearPanel(year, { currentYear, openKeys, studentId }) {
       ),
     ),
     year.phase.student && h("p", { class: "big-answer phase-line" }, year.phase.student),
+    exploringLine(year, openProject),
     year.decisions.length === 0
       ? h("p", { class: "calm" }, "Nothing to decide this year.")
       : h("div", { class: "decisions" }, year.decisions.map(decisionCard)),
@@ -76,10 +85,13 @@ function yearPanel(year, { currentYear, openKeys, studentId }) {
   );
 }
 
-export function studentPath(student, ui) {
+export function studentPath(student, ui, openStudent = null) {
   const roadmap = buildRoadmap(student);
   const focus = buildFocus(roadmap);
-  const context = { currentYear: roadmap.currentYear, openKeys: ui.open, studentId: student.id };
+  const context = {
+    currentYear: roadmap.currentYear, openKeys: ui.open, studentId: student.id,
+    openProject: openStudent && (() => openStudent("project")),
+  };
   const panels = focus.years.map((year) => yearPanel(year, context));
   const key = `you-${student.id}`;
   const next = h("div", { class: "next" });

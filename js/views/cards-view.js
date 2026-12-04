@@ -5,7 +5,9 @@
 import { banner, flap, h } from "../dom.js";
 import { filmProject, hasParentAnswers, suggestion } from "../film.js";
 import { activeProject } from "../profile.js";
-import { cardsFor, cardsForChild, cardsPack, checkCard, pickCard, toCheckCount, uncheckCard, unpickCard } from "../cards.js";
+import {
+  cardsDue, cardsFor, cardsForChildNow, cardsPack, checkCard, pickCard, toCheckCount, uncheckCard, unpickCard,
+} from "../cards.js";
 import { CONTACT_NOTE } from "../../data/guidance.js";
 import { isJoinable } from "../../data/packs.js";
 
@@ -75,9 +77,9 @@ export function packWaitingNote(student) {
   if (suggestion(student)) return null;
   const pack = cardsPack(student);
   return banner("info",
-    `${student.nickname}'s first idea is not ready yet. The ${pack?.name ?? "idea"} pack is still being checked ` +
-    `before any child sees it (set reviewed: true in app/data/packs.js once it has been read). ` +
-    `Until then ${student.nickname} sees "Your first idea is being got ready."`);
+    `${student.nickname}'s first idea is not ready yet. Ideas for ${pack?.name ?? "this interest"} are still being ` +
+    `checked by a person before any child sees them. Until then ${student.nickname} sees ` +
+    `"Your first idea is being got ready." Nothing for you to do.`);
 }
 
 // The pack's filming rules, folded on the Child page, for the parent to read
@@ -96,13 +98,18 @@ export function parentCards(student, app) {
   const pack = cardsPack(student);
   if (!pack) return null;
   const cards = cardsFor(student, pack);
-  const waiting = toCheckCount(student, pack);
+  // Checking is only worth doing once the project is near a card's step.
+  const due = cardsDue(student, pack);
+  const waiting = due ? toCheckCount(student, pack) : 0;
   const title = cards.length
     ? `Places to show it (${cards.length}${waiting ? `, ${waiting} to check` : ""})`
     : "Places to show it";
   return flap(app.ui.open, "parent-cards", title,
     h("div", { class: "stack", "data-cards-pack": pack.id },
-      h("p", { class: "hint" }, `Only you see this. ${student.nickname} sees a place only once you have checked it.`),
+      h("p", { class: "hint" }, `Only you see this. ${student.nickname} sees a place only once you have checked it, ` +
+        "and only when the film gets near the step it is for. Your answer on who they are happy to show still applies."),
+      cards.length > 0 && !due && h("p", { class: "hint", "data-cards-later": "" },
+        "Nothing to check yet: these are for later steps (Use and Prove). You can read them now if you like."),
       cards.length === 0
         ? h("p", { "data-no-cards": "" }, pack.partnersNote ?? "We haven't found verified partners for this yet.")
         : cards.map((card) => cardArticle(student, app, pack, card)),
@@ -148,7 +155,7 @@ function placeTile(student, app, pack, card, rungTitle) {
 // "Places to show it" under the film strip. Nothing at all until a parent has checked one,
 // so the student never sees a card (or its name) that is still parent-only.
 export function studentCards(student, app, pack, trip) {
-  const visible = cardsForChild(student, pack);
+  const visible = cardsForChildNow(student, pack);
   if (!visible.length) return null;
   return h("section", { class: "stack film-places", "aria-label": "Places to show it" },
     h("h3", { class: "section-title" }, "Places to show it"),

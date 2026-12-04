@@ -12,7 +12,7 @@ import { studentView } from "./views/student-view.js";
 import { createComposer } from "./views/composer-view.js";
 import { pinPrompt } from "./views/lock-view.js";
 import { checkPin, hashPin, newSalt, pinSupported } from "./lock.js";
-import { noteOpen } from "./usage.js";
+import { dayKey, LOOK_PAGES, noteLook, noteOpen } from "./usage.js";
 
 const demo = new URLSearchParams(location.search).get("demo") === "1";
 const root = document.getElementById("app");
@@ -90,8 +90,12 @@ async function start() {
       event.returnValue = "";
     }
   });
-  // Student ids whose wellbeing question was put off with "Not now" in this visit.
-  const wellbeingLater = new Set();
+  // "Not now" on the wellbeing question puts it off until the next day.
+  const laterToday = (id) => settings.get("wellbeingLaterOn")[id] === dayKey(new Date());
+  const setLater = (id, day) => {
+    const { [id]: _drop, ...rest } = settings.get("wellbeingLaterOn");
+    settings.set("wellbeingLaterOn", day ? { ...rest, [id]: day } : rest);
+  };
   // What is unfolded and which year is in view. Kept only while the app is open.
   const ui = { open: new Set(), years: new Map(), topic: null, tab: {} };
 
@@ -165,17 +169,23 @@ async function start() {
       settings.set("parentSeenAt", { ...settings.get("parentSeenAt"), [id]: new Date().toISOString() });
       render();
     },
+    // From Home's Needs you: open Check-in and stop pointing at this answer.
+    readCheckin: () => {
+      const id = activeStudent().id;
+      settings.set("wellbeingSeenAt", { ...settings.get("wellbeingSeenAt"), [id]: new Date().toISOString() });
+      actions.openParent("home", "checkin");
+    },
     askWellbeing: () => {
       const id = activeStudent().id;
       settings.set("wellbeingAskedAt", { ...settings.get("wellbeingAskedAt"), [id]: new Date().toISOString() });
-      wellbeingLater.delete(id);
+      setLater(id, null);
       render();
       notify("success", "The question will show in the student view.");
     },
     answerWellbeing: (check) =>
       change(() => store.saveEntry(activeStudent().id, "wellbeingChecks", check), "Thank you. Saved."),
     wellbeingNotNow: () => {
-      wellbeingLater.add(activeStudent().id);
+      setLater(activeStudent().id, dayKey(new Date()));
       render();
     },
     setUniversities: (lists) =>
@@ -396,7 +406,7 @@ async function start() {
             ui,
             onSave: actions.saveTerm,
             wellbeingAskedAt: student ? settings.get("wellbeingAskedAt")[student.id] ?? null : null,
-            wellbeingLater: student ? wellbeingLater.has(student.id) : false,
+            wellbeingLater: student ? laterToday(student.id) : false,
             homeTip: !settings.get("homeTipDismissed") && navigator.standalone === false,
           })
         : parentView({
@@ -409,6 +419,8 @@ async function start() {
             moneySettings: settings.get("moneyPlan"),
             askingQuestions: Boolean(student && askFor === student.id && !adding),
             openDays: settings.get("openDays"),
+            // A getter: tab taps note look days without a redraw.
+            lookDays: () => settings.get("lookDays"),
             pilotNote: settings.get("pilotNote"),
             lastBackupAt: settings.get("lastBackupAt"),
             storageKept,
@@ -420,6 +432,8 @@ async function start() {
               supported: pinSupported(),
             },
             seenAt: student ? settings.get("parentSeenAt")[student.id] ?? null : null,
+            wellbeingSeenAt: student ? settings.get("wellbeingSeenAt")[student.id] ?? null : null,
+            wellbeingLater: student ? laterToday(student.id) : false,
             wellbeingAskedAt: student ? settings.get("wellbeingAskedAt")[student.id] ?? null : null,
           });
     // A day this student's side (or the parent's) was shown: the only new pilot measure.
@@ -433,7 +447,23 @@ async function start() {
       view,
       h("footer", { class: "mono footer" }, `Version ${APP_VERSION}`),
     );
+    noteLooks();
   }
+
+  // Pilot measure: a look-ahead page (Universities, Year plan, Guide, My path)
+  // that is on screen now. Tab taps do not redraw, so clicks call this too.
+  function noteLooks() {
+    const student = activeStudent();
+    if (!student || unlocking || adding) return;
+    let days = settings.get("lookDays");
+    const before = days;
+    for (const page of LOOK_PAGES) {
+      const panel = document.getElementById(`${page.key}-panel`);
+      if (panel && !panel.closest("[hidden]")) days = noteLook(days, student.id, page.key);
+    }
+    if (days !== before) settings.set("lookDays", days);
+  }
+  root.addEventListener("click", noteLooks);
 
   await loadLogos();
   render();

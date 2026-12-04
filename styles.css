@@ -464,6 +464,9 @@ textarea.control { resize: vertical; }
 .uni-title { display: flex; flex: 1; align-items: center; gap: 0.75rem; font-family: var(--sans); font-size: 1.15rem; }
 .uni-parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 0.75rem; }
 .uni-part { display: grid; gap: 0.5rem; align-content: start; padding: 0.875rem; border-radius: var(--radius); background: var(--surface-2); }
+.uni-later { grid-column: 1 / -1; }
+.uni-later > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+.uni-later > .uni-part { margin-top: 0.5rem; }
 .official { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-weight: 600; }
 
 .footer { padding-top: 0.5rem; border-top: 1px solid var(--rule); }
@@ -723,6 +726,7 @@ button.film-row { cursor: pointer; touch-action: manipulation; }
 .step-no { display: inline-grid; place-items: center; width: 1.75rem; height: 1.75rem; margin-right: 0.625rem; border-radius: 50%; background: var(--accent); color: var(--on-action); font-family: var(--mono); font-size: 0.8125rem; font-weight: 600; }
 .composer .subhead { display: flex; align-items: center; }
 .part-first-step { color: var(--accent); font-weight: 600; }
+.part-on-its-way { margin: 0; color: var(--ink-soft); font-size: 0.9375rem; }
 .part-said { display: grid; gap: 0.5rem; }
 .part-said .subhead { margin: 0; font-size: 0.875rem; color: var(--ink-soft); }
 .said { display: grid; gap: 0.125rem; margin: 0; padding-left: 0.75rem; border-left: 3px solid var(--accent); }

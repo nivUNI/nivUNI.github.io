@@ -69,7 +69,19 @@ function part(title, items, family) {
   );
 }
 
-function universityCard(u, openKeys, keyPrefix) {
+// The three parts in the usual order, or, for a student still exploring, what
+// the university looks for first and the grades, tests and deadlines folded.
+function cardParts(u, family, exploring) {
+  const need = part("What you need", u.need, family);
+  const look = part("What they look for", u.look, family);
+  const standOut = part("How to stand out", u.standOut, family);
+  if (!exploring) return [need, look, standOut];
+  return [look, standOut,
+    h("details", { class: "uni-later", "data-later": "" },
+      h("summary", {}, "Grades, tests and deadlines (for later)"), need)];
+}
+
+function universityCard(u, openKeys, keyPrefix, { exploring = false } = {}) {
   const family = u.status === "family";
   const title = h("span", { class: "uni-title" }, badge(u), h("span", {}, u.name));
   let status = h("span", { class: "tag tag-unverified" }, "Unverified");
@@ -90,31 +102,31 @@ function universityCard(u, openKeys, keyPrefix) {
         h("span", { class: "mono" },
           family ? `${u.country} · Added by your family` : `${u.country} · ${UNIVERSITY_CYCLE}`),
       ),
-      h(
-        "div",
-        { class: "uni-parts" },
-        part("What you need", u.need, family),
-        part("What they look for", u.look, family),
-        part("How to stand out", u.standOut, family),
-      ),
+      h("div", { class: "uni-parts" }, cardParts(u, family, exploring)),
     ),
   );
 }
 
-export function studentUniversities(student, ui) {
+export function studentUniversities(student, { ui, openStudent }) {
   const chosen = chosenUniversities(student);
   if (!chosen.length) return null;
+  const exploring = isExploring(student);
   return h(
     "section",
     { class: "stack" },
-    h("h2", { class: "section-title" }, isExploring(student) ? "Universities you are exploring" : "Your universities"),
+    h("h2", { class: "section-title" }, exploring ? "Universities you are exploring" : "Your universities"),
     h(
       "p",
       { class: "hint" },
-      "Tap one to see what it asks for. These are today's rules. They differ by course and will change before you apply.",
+      "Tap one to see what it looks for. These are today's rules. They differ by course and will change before you apply.",
     ),
     h("div", { class: "uni-list" },
-      chosen.map((u) => universityCard(u, ui.open, `you-uni-${student.id}`))),
+      chosen.map((u) => universityCard(u, ui.open, `you-uni-${student.id}`, { exploring }))),
+    // The bridge back to the child's own work: the six parts are what these ask for.
+    h("div", { class: "card stack", "data-uni-bridge": "" },
+      h("p", {}, "Your six parts show what your own work adds up to, with quotes from universities' own pages."),
+      h("div", { class: "actions" },
+        h("button", { type: "button", class: "btn", onclick: () => openStudent("project") }, "See my six parts"))),
   );
 }
 

@@ -4,6 +4,16 @@
 import { COLLECTIONS, newId, nowIso } from "./schema.js";
 import { academicYearStart } from "./branch.js";
 import guardrails from "../data/guardrails.js";
+import { PILOT_WELLBEING_DAYS } from "../data/pilot.js";
+
+// The family's rules, with the pilot's weekly wellbeing question while it runs.
+export const activeRules = {
+  ...guardrails,
+  wellbeingIntervalDays: PILOT_WELLBEING_DAYS ?? guardrails.wellbeingIntervalDays,
+};
+
+// "this week" or "this term", for the student's card.
+export const wellbeingPeriod = (rules = activeRules) => (rules.wellbeingIntervalDays <= 7 ? "this week" : "this term");
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -146,10 +156,20 @@ export function lastWellbeingCheck(student) {
 
 // The question is due when the student has never answered it, or answered it
 // longer ago than the interval, or the parent asked for it again since.
-export function wellbeingDue(student, today = new Date(), rules = guardrails, askedAt = null) {
+export function wellbeingDue(student, today = new Date(), rules = activeRules, askedAt = null) {
   const last = lastWellbeingCheck(student);
   if (!last) return true;
   const lastTime = Date.parse(last.date);
   if (askedAt && Date.parse(askedAt) > lastTime) return true;
   return today.getTime() - lastTime >= rules.wellbeingIntervalDays * DAY_MS;
+}
+
+// The newest answer the parent has not marked as seen, or null. Home says only
+// that there is one; the words stay in Check-in.
+// Seen means after "Mark all as seen" or after "Read it", whichever is later.
+export function unseenWellbeing(student, ...seen) {
+  const last = lastWellbeingCheck(student);
+  if (!last) return null;
+  const latest = Math.max(0, ...seen.map((at) => Date.parse(at ?? "") || 0));
+  return Date.parse(last.date) > latest ? last : null;
 }

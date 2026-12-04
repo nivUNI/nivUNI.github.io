@@ -11,7 +11,8 @@ export function pilotPanel(student, app) {
     id: "pilot-note", class: "control textarea", rows: "4", maxlength: "2000", value: app.pilotNote ?? "",
     placeholder: "What worked, what was confusing, what your child said about it.",
   });
-  const text = () => summaryText(student, app.openDays ?? {}, { appVersion: APP_VERSION, note: note.value });
+  const text = () => summaryText(student, app.openDays ?? {},
+    { appVersion: APP_VERSION, note: note.value, lookDays: app.lookDays?.() ?? {} });
   const preview = h("pre", { class: "pilot-summary", "data-summary": "" }, text());
   const status = h("div", { "aria-live": "polite" });
   note.addEventListener("input", () => {
@@ -22,6 +23,8 @@ export function pilotPanel(student, app) {
   async function share() {
     status.replaceChildren();
     const body = text();
+    // Pages looked at since this screen was drawn are in it too.
+    preview.textContent = body;
     if (navigator.share) {
       try {
         await navigator.share({ title: "NivUNI pilot summary", text: body });

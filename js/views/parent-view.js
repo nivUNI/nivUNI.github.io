@@ -27,7 +27,7 @@ function block(title, ...children) {
 function submittedWork(student, getAudio) {
   const entries = live(student.reflections);
   if (entries.length === 0) return h("p", {}, `Nothing submitted by ${student.nickname} yet.`);
-  return h("div", { class: "split" }, entries.map((entry) => reflectionCard(entry, getAudio)));
+  return h("div", { class: "split" }, entries.map((entry) => reflectionCard(entry, getAudio, student)));
 }
 
 export function parentView(app) {

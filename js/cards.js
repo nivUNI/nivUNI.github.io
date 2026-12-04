@@ -10,7 +10,9 @@
 import { isJoinable } from "../data/packs.js";
 import { filmProject, hasParentAnswers, suggestion } from "./film.js";
 import { live, removeEntry, upsertEntry } from "./entries.js";
-import { newId, nowIso } from "./schema.js";
+import { audienceFor } from "./matcher.js";
+import { rungsReached } from "./profile.js";
+import { newId, nowIso, RUNG_KEYS } from "./schema.js";
 
 const checksFor = (student, cardId) => live(student.cardChecks).filter((c) => c.cardId === cardId);
 
@@ -50,6 +52,34 @@ export function cardsFor(student, pack) {
 // What a child may see: only cards that are Verified or that a parent has checked.
 // Nothing about the others (not even their names) reaches the student's screens.
 export const cardsForChild = (student, pack) => cardsFor(student, pack).filter((c) => c.childVisible);
+
+// Confirmed steps of the film project going now (0 when there is none).
+const stepsDone = (student) => {
+  const found = filmProject(student);
+  return found ? rungsReached(student, found.project.id) : 0;
+};
+
+// A card's step is near: the project has done every step before the one it fits.
+const isNear = (card, reached) => !card.fitsRung || reached >= card.fitsRung - 1;
+
+const tagsOf = (student, question) => live(student.interests).filter((i) => i.question === question).map((i) => i.tag);
+
+// What the child sees now, on top of the parent's check: only places whose step
+// is near, and never a place to show work that the parent's "who are they happy
+// to show" answer holds back (the same rule the steps follow, matcher.js
+// audienceFor). A past example shows nothing to anyone, so only its step counts.
+export function cardsForChildNow(student, pack) {
+  const reached = stepsDone(student);
+  const tags = { avoidTags: tagsOf(student, "avoids"), shareTags: tagsOf(student, "share") };
+  return cardsForChild(student, pack).filter((c) => {
+    if (!isNear(c, reached)) return false;
+    if (!isJoinable(c)) return true;
+    return !audienceFor({ rung: RUNG_KEYS[(c.fitsRung ?? 3) - 1], shares: true }, tags).held;
+  });
+}
+
+// True when at least one card's step is near, so checking cards is worth the parent's time now.
+export const cardsDue = (student, pack) => (pack?.cards ?? []).some((c) => isNear(c, stepsDone(student)));
 
 // How many cards still wait for a parent to check them.
 export const toCheckCount = (student, pack) => cardsFor(student, pack).filter((c) => c.needsCheck).length;
