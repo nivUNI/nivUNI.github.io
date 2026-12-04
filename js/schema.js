@@ -1,4 +1,4 @@
-// Schema version 8: constructors and strict validation.
+// Schema version 9: constructors and strict validation.
 // Every record is rebuilt from known fields only, so unknown data (including
 // anything resembling an API key) never enters storage or an export.
 
@@ -19,7 +19,7 @@ export const REFLECTION_SOURCES = [
 ];
 export const SCORE_KEYS = ["reasoning", "transparency", "counterArgs", "iteration"];
 export const ALLOCATION_KEYS = ["stem", "humanities", "inquiry", "viva", "rest"];
-export const COLLECTIONS = ["effort", "wellbeingChecks", "tasks", "reflections", "vivaReviews", "strengths", "terms", "doneSteps", "agreeAnswers", "projects", "profileEvents", "skippedNudges", "interests", "cardChecks"];
+export const COLLECTIONS = ["effort", "wellbeingChecks", "tasks", "reflections", "vivaReviews", "strengths", "terms", "doneSteps", "agreeAnswers", "projects", "profileEvents", "skippedNudges", "interests", "cardChecks", "opportunities"];
 export const STARTER_KEYS = {
   parent: ["unprompted", "strength", "worry", "success"],
   child: ["absorbed", "better", "wantToTry"],
@@ -32,6 +32,11 @@ export const INTEREST_WHO = ["parent", "student"];
 const TAG_PATTERN = /^[a-z0-9][a-z0-9:_-]{0,59}$/;
 export const STRENGTH_KEYS = ["focus", "making", "curiosity", "persistence", "own"];
 export const STRENGTH_STATUSES = ["guess", "kept", "changed", "dropped"];
+// The child's answer to "Here's what we noticed" (docs/SPEC_DISCOVERY.md).
+export const CHILD_SAYS = ["yes", "not_me"];
+// Keys of the "worth growing next" list in app/data/guidance.js (OPPORTUNITIES).
+export const OPPORTUNITY_KEYS = ["team", "speaking", "showing", "finishing", "starting", "long", "maths", "reading"];
+export const OPPORTUNITY_STATUSES = ["guess", "dropped"];
 export const THEME_KEYS = ["sustainability", "helping", "science", "art", "business", "own"];
 export const RUNG_KEYS = ["try", "measure", "use", "prove", "last"];
 export const PROJECT_STATUSES = ["going", "paused", "stopped"];
@@ -101,6 +106,7 @@ export function createStudent(fields = {}) {
     skippedNudges: [],
     interests: [],
     cardChecks: [],
+    opportunities: [],
     starter: createStarter(),
     createdAt: now,
     updatedAt: now,
@@ -300,6 +306,20 @@ const ENTRY_BUILDERS = {
       key: r.oneOf("key", STRENGTH_KEYS),
       label: r.shortText("label"),
       status: r.oneOf("status", STRENGTH_STATUSES),
+      // When the parent shared it with the child, and what the child said.
+      sharedAt: r.nullableIso("sharedAt"),
+      childSays: r.nullableOneOf("childSays", CHILD_SAYS),
+    };
+  },
+  // One area "worth growing next", picked by the parent, shared like a strength.
+  opportunities(r) {
+    return {
+      id: r.id("id"),
+      date: r.iso("date"),
+      key: r.oneOf("key", OPPORTUNITY_KEYS),
+      status: r.oneOf("status", OPPORTUNITY_STATUSES),
+      sharedAt: r.nullableIso("sharedAt"),
+      childSays: r.nullableOneOf("childSays", CHILD_SAYS),
     };
   },
   effort(r) {

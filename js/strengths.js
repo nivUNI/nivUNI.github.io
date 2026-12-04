@@ -31,6 +31,6 @@ export function chooseStrength(student, key, label, now = nowIso()) {
   );
   return [
     ...kept,
-    { id: newId("str"), date: now, key, label: name, status: "guess", updatedAt: now, deletedAt: null },
+    { id: newId("str"), date: now, key, label: name, status: "guess", sharedAt: null, childSays: null, updatedAt: now, deletedAt: null },
   ];
 }

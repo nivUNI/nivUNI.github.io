@@ -2,17 +2,24 @@
 
 import { field, flap, h, select } from "../dom.js";
 import {
-  CAVEAT, CHILD_QUESTIONS, GOOD_SIGNS, INTEREST_PROMPTS, MAX_PICKS, MILESTONES, PARENT_QUESTIONS,
+  CAVEAT, CHILD_QUESTIONS, CHILD_TAP_PROMPTS, GOOD_SIGNS, OPPORTUNITIES, INTEREST_PROMPTS, MAX_PICKS, MILESTONES, PARENT_QUESTIONS,
   REVIEW_NOTE, STRENGTHS, THEMES, WHEN_STUCK, WHEN_TO_STOP,
 } from "../../data/guidance.js";
 import { live } from "../entries.js";
 import { setAnswer, tagsFor } from "../interests.js";
 import { chooseStrength, currentStrength, guideFor, guideWeek } from "../strengths.js";
+import {
+  answerNoticed, childHasAnswered, childToAnswer, chooseOpportunity, compareAnswers, currentOpportunity,
+  noticedForChild, noticedState, opportunityFor, shareNoticed, suggestedOpportunities,
+} from "../noticed.js";
 import { currentTerm, planTerm, themeFor } from "../terms.js";
 import { exampleCard } from "./example-view.js";
 import { shown } from "../../data/pilot.js";
 
 const answered = (answers) => Object.values(answers).some((value) => value.trim());
+
+const dateText = (iso) =>
+  new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
 function answerBox(id, value) {
   return h("textarea", { id, class: "control", rows: "2", maxlength: "2000", value });
@@ -21,7 +28,7 @@ function answerBox(id, value) {
 const valuesOf = (boxes) => Object.fromEntries(boxes.map(([key, box]) => [key, box.value.trim()]));
 
 // One tap question: up to MAX_PICKS option buttons. picks maps a question key to a Set of tags.
-function tapQuestion(prompt, picks) {
+function tapQuestion(prompt, picks, legendId = null) {
   const chosen = picks[prompt.key];
   const note = h("p", { class: "hint", role: "status" });
   const buttons = prompt.options.map((option) => h("button", {
@@ -37,7 +44,7 @@ function tapQuestion(prompt, picks) {
     },
   }, option.label));
   return h("fieldset", { class: "field", "data-question": prompt.key },
-    h("legend", { class: "field-label" }, prompt.label),
+    h("legend", { class: "field-label", id: legendId }, prompt.label),
     prompt.hint && h("p", { class: "hint" }, prompt.hint),
     h("div", { class: "toggle-group" }, buttons),
     note);
@@ -55,6 +62,13 @@ function parentQuestions(student, onSave) {
     id: "start-own", class: "control", maxlength: "200", value: current?.key === "own" ? current.label : "",
   });
   const ownField = field("Name the strength", own);
+  // Worth growing next: the ones matching their "avoids" answers come first.
+  const suggested = suggestedOpportunities(student);
+  const growthPick = select("start-growth", currentOpportunity(student)?.key ?? "", [
+    ["", "None for now"],
+    ...suggested.map((o) => [o.key, `${o.label} (from what you said they avoid)`]),
+    ...OPPORTUNITIES.filter((o) => !suggested.includes(o)).map((o) => [o.key, o.label]),
+  ]);
   const problem = h("p", { class: "banner banner-error", role: "alert", hidden: "" });
   const showOwn = () => { ownField.hidden = pick.value !== "own"; };
   pick.addEventListener("change", showOwn);
@@ -80,6 +94,7 @@ function parentQuestions(student, onSave) {
         fields.interests = withTags.interests;
         // "Not sure yet" leaves any earlier guess as it is.
         if (shown("strength") && pick.value) fields.strengths = chooseStrength(student, pick.value, own.value);
+        if (shown("strength")) fields.opportunities = chooseOpportunity(student, growthPick.value);
         onSave(fields);
       },
     },
@@ -87,6 +102,8 @@ function parentQuestions(student, onSave) {
     INTEREST_PROMPTS.map((q) => tapQuestion(q, picks)),
     shown("strength") && field("Early strength to build on", pick, "Your best guess. You can change it at any time."),
     shown("strength") && ownField,
+    shown("strength") && field("Worth growing next", growthPick,
+      "Something to grow gently, never a weakness. Your child sees why it matters and one small step."),
     h("h3", { class: "row-title" }, "Anything else"),
     h("p", { class: "hint" }, "In your own words. These stay on this device."),
     boxes.map(([key, box]) => field(PARENT_QUESTIONS.find((q) => q.key === key).label, box)),
@@ -122,6 +139,47 @@ function parentStep(strength, ui, now) {
       h("p", { class: "hint" }, REVIEW_NOTE),
     )),
   );
+}
+
+// Parent: the child's and the parent's tap answers side by side, then what the
+// parent picked and a button to share it (docs/SPEC_DISCOVERY.md, 4 Dec 2026).
+function sideBySide(student) {
+  const rows = compareAnswers(student).filter((r) => r.match !== "none");
+  const marks = { same: "Same", different: "Different" };
+  const list = (items) => (items.length ? items.join(", ") : "No answer yet");
+  if (!rows.length) return null;
+  return h("dl", { class: "answers side-by-side" }, rows.map((r) => [
+    h("dt", {}, r.label, " ", marks[r.match] && h("span", { class: "tag", "data-match": r.match }, marks[r.match])),
+    h("dd", {}, h("span", { class: "mono" }, "You: "), list(r.parent)),
+    h("dd", {}, h("span", { class: "mono" }, `${student.nickname}: `), list(r.child)),
+  ]));
+}
+
+const SAYS = { yes: "Sounds like me", not_me: "That's not me" };
+
+function noticedCard(student, onSave) {
+  const { strength, opportunity, unshared, anything } = noticedState(student);
+  const growth = opportunity && opportunityFor(opportunity.key);
+  const childTapped = compareAnswers(student).some((r) => r.child.length > 0);
+  const said = (part) => part.sharedAt && h("span", { class: "mono", "data-says": part.childSays ?? "none" },
+    ` · ${student.nickname}: ${part.childSays ? SAYS[part.childSays] : "no answer yet"}`);
+  const sharedOn = [strength, opportunity].filter((p) => p?.sharedAt).map((p) => p.sharedAt).sort().pop();
+  const anyNotMe = [strength, opportunity].some((p) => p?.childSays === "not_me");
+  return h("section", { class: "card stack", "data-noticed": "", "aria-label": "What we noticed" },
+    h("h2", { class: "section-title" }, "What we noticed"),
+    h("p", { class: "hint" }, `Your answers and ${student.nickname}'s, side by side. Where they differ is often the most useful part to talk about.`),
+    sideBySide(student),
+    !childTapped && h("p", { class: "hint" }, `${student.nickname} hasn't answered yet. They see the questions in My project.`),
+    !anything && h("p", {}, "Pick a strength, and if you like something worth growing, in the answers below. Then share them."),
+    strength && h("p", {}, h("strong", {}, "Strength to build on: "), strength.label, said(strength)),
+    opportunity && h("p", {}, h("strong", {}, "Worth growing next: "), growth.label, said(opportunity)),
+    opportunity && !growth.reviewed && h("p", { class: "hint" },
+      `${student.nickname} won't see "worth growing" yet: its wording is still being checked.`),
+    sharedOn && !unshared && h("p", { class: "hint" }, `Shared with ${student.nickname} on ${dateText(sharedOn)}.`),
+    anything && (unshared || anyNotMe) && h("div", { class: "actions" },
+      h("button", {
+        type: "button", class: "btn btn-primary", onclick: () => onSave(shareNoticed(student)),
+      }, unshared ? `Share with ${student.nickname}` : "Ask again")));
 }
 
 function childAnswers(student) {
@@ -194,12 +252,13 @@ export function parentTerm(student, { ui, onSave, app, now = new Date() }) {
     "div",
     { class: "stack term" },
     themeLine(student, term, app),
+    shown("strength") && noticedCard(student, onSave),
     strength && shown("strength") && parentStep(strength, ui, now),
     !done && h("section", { class: "card stack" },
       h("h2", { class: "section-title" }, "Starter questions"), parentQuestions(student, onSave)),
     done && flap(ui.open, "term-parent", shown("strength") ? "Strength and starter answers" : "Starter answers", parentQuestions(student, onSave)),
     answered(student.starter.child) &&
-      flap(ui.open, "term-child", "What your child said", childAnswers(student)),
+      flap(ui.open, "term-child", "What your child wrote", childAnswers(student)),
     milestones(),
   );
 }
@@ -252,8 +311,11 @@ export function themePicker(student, onSave, prefix = "child", app = null) {
 
 // One question on screen at a time. Answers are saved together at the end.
 function childQuestions(student, onSave) {
+  const picks = Object.fromEntries(CHILD_TAP_PROMPTS.map((q) => [q.key, new Set(tagsFor(student, q.key, "student"))]));
+  const taps = CHILD_TAP_PROMPTS.map((q) => tapQuestion({ ...q, hint: "Tap up to three, or none." }, picks, `child-tap-${q.key}`));
   const boxes = CHILD_QUESTIONS.map((q) => [q.key, answerBox(`child-${q.key}`, student.starter.child[q.key])]);
-  const steps = boxes.map(([, box], i) => field(CHILD_QUESTIONS[i].label, box));
+  const steps = [...taps, ...boxes.map(([, box], i) => field(CHILD_QUESTIONS[i].label, box))];
+  const focusOn = (i) => (i < taps.length ? taps[i].querySelector("button") : boxes[i - taps.length][1]);
   const count = h("span", { class: "mono" });
   let at = 0;
   const back = h("button", { type: "button", class: "btn", onclick: () => show(at - 1, true) }, "Back");
@@ -264,7 +326,7 @@ function childQuestions(student, onSave) {
     count.textContent = `Question ${at + 1} of ${steps.length}`;
     back.hidden = at === 0;
     next.textContent = at === steps.length - 1 ? "Save" : "Next";
-    if (focus) boxes[at][1].focus();
+    if (focus) focusOn(at).focus();
   }
   show(0, false);
   return h(
@@ -274,25 +336,32 @@ function childQuestions(student, onSave) {
       onsubmit: (event) => {
         event.preventDefault();
         if (at < steps.length - 1) show(at + 1, true);
-        else onSave({ starter: { ...student.starter, child: valuesOf(boxes) } });
+        else {
+          // Each tap question replaces the child's earlier answer to it.
+          let withTags = student;
+          for (const q of CHILD_TAP_PROMPTS) {
+            withTags = { ...withTags, interests: setAnswer(withTags, q.key, [...picks[q.key]], "student") };
+          }
+          onSave({ starter: { ...student.starter, child: valuesOf(boxes) }, interests: withTags.interests });
+        }
       },
     },
     count,
     steps,
-    h("p", { class: "hint" }, "You can leave one empty. Your parent can read your answers."),
+    h("p", { class: "hint" }, "You can skip any. Your parent can read your answers."),
     h("div", { class: "actions" }, back, next),
   );
 }
 
 // Student, first run: the starter questions, until they are answered.
 export function studentStarter(student, onSave) {
-  if (answered(student.starter.child)) return null;
+  if (childHasAnswered(student)) return null;
   return h("section", { class: "card stack" }, childQuestions(student, onSave));
 }
 
 // Student: change the starter answers, folded away.
 export function studentAnswers(student, ui, onSave) {
-  return answered(student.starter.child)
+  return childHasAnswered(student)
     ? flap(ui.open, "child-answers", "Change my answers", childQuestions(student, onSave))
     : null;
 }
@@ -300,7 +369,8 @@ export function studentAnswers(student, ui, onSave) {
 // Student: this week's step for the strength being built.
 export function studentStep(student, ui, now = new Date()) {
   const strength = currentStrength(student);
-  if (!shown("strength") || !strength || !answered(student.starter.child)) return null;
+  // The weekly step starts once the parent has shared the strength with the child.
+  if (!shown("strength") || !strength?.sharedAt || !childHasAnswered(student)) return null;
   const guide = guideFor(strength.key);
   const number = guideWeek(strength.date, now, guide.weeks.length);
   const week = guide.weeks[number - 1];
@@ -314,4 +384,33 @@ export function studentStep(student, ui, now = new Date()) {
     flap(ui.open, "child-stuck", "Stuck?",
       h("p", {}, "Breathe, say what you know, try one small step, then ask.")),
   );
+}
+
+// Student: "Here's what we noticed", once a parent has shared it. On Today
+// while an answer is waiting (today: true), and always in My project.
+export function studentNoticed(student, onSave, { today = false } = {}) {
+  if (!shown("strength")) return null;
+  const { strength, opportunity } = noticedForChild(student);
+  if (!strength && !opportunity) return null;
+  if (today && !childToAnswer(student)) return null;
+  const answer = (kind, part) => h("div", { class: "toggle-group" }, Object.entries(SAYS).map(([says, label]) => h("button", {
+    type: "button", class: "toggle", "data-says": says, "aria-pressed": String(part.childSays === says),
+    onclick: () => onSave(answerNoticed(student, kind, part.id, says)),
+  }, label)));
+  const growth = opportunity && opportunityFor(opportunity.key);
+  const notMe = [strength, opportunity].some((p) => p?.childSays === "not_me");
+  return h("section", { class: "card stack", "data-noticed-child": "", "aria-label": "Here's what we noticed" },
+    h("h2", { class: "section-title" }, "Here's what we noticed"),
+    h("p", { class: "hint" }, "From your answers and your parent's. You know yourself best, so say if it's not you."),
+    strength && h("div", { class: "stack" },
+      h("span", { class: "mono" }, "Something you're good at"),
+      h("h3", { class: "row-title" }, strength.label),
+      answer("strengths", strength)),
+    opportunity && h("div", { class: "stack" },
+      h("span", { class: "mono" }, "Worth growing next"),
+      h("h3", { class: "row-title" }, growth.label),
+      h("ul", { class: "plain-list" }, growth.why.map((line) => h("li", {}, line))),
+      h("p", {}, h("strong", {}, "One small step: "), growth.step),
+      answer("opportunities", opportunity)),
+    notMe && h("p", { class: "hint" }, "Thanks for saying. Talk about it with your parent. They can change it."));
 }

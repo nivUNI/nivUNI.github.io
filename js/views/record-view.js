@@ -18,6 +18,8 @@ import { currentTerm, dayText, themeFor } from "../terms.js";
 import { themePicker } from "./term-view.js";
 import { exampleCard } from "./example-view.js";
 import { recentActivity, waitingCount } from "../activity.js";
+import { noticedState, notMe } from "../noticed.js";
+import { shown } from "../../data/pilot.js";
 import { badge } from "./university-view.js";
 import { THEME_EXAMPLES_SOURCED } from "../../data/examples.js";
 
@@ -636,6 +638,10 @@ export function needsYou(student, app) {
   // The pilot also tests "what universities look for": the child sees it only once some are picked.
   const noUniversities = !noAnswers && student.universities.length + student.customUniversities.length === 0;
   const items = [open === 0 && "No task is set"].filter(Boolean);
+  // The strengths step (4 Dec 2026): something picked but not shared, or a "That's not me".
+  const noticed = shown("strength") ? noticedState(student) : { unshared: false };
+  const toShare = noticed.strength && noticed.unshared;
+  const notMine = shown("strength") ? notMe(student) : [];
   const feed = recentActivity(student, { seenAt: app.seenAt });
   const anyNew = feed.some((i) => i.isNew);
   return h("div", { class: "stack" },
@@ -652,12 +658,16 @@ export function needsYou(student, app) {
         h("p", {}, `${student.nickname} answered the check-in question (${dateText(checkin.date)}). Read it and talk about it together.`),
         h("div", { class: "actions" },
           h("button", { type: "button", class: "btn btn-primary", onclick: app.readCheckin }, "Read it"))),
+      toShare && h("div", { class: "stack", "data-needs": "share-noticed" },
+        h("p", {}, `Share what you noticed with ${student.nickname}. It's under "What we noticed" below.`)),
+      notMine.length > 0 && h("div", { class: "stack", "data-needs": "not-me" },
+        h("p", {}, `${student.nickname} said "That's not me" to: ${notMine.join(", ")}. Talk about it together, then change it or ask again under "What we noticed".`)),
       noUniversities && h("div", { class: "stack", "data-needs": "universities" },
         h("p", {}, `Pick a few universities for ${student.nickname} to explore. ${student.nickname} then sees what each one looks for. Nothing is decided.`),
         h("div", { class: "actions" },
           h("button", { type: "button", class: "btn", onclick: () => app.openParent("planning", "universities") }, "Pick universities"))),
       items.length > 0 && h("ul", { class: "plain-list" }, items.map((t) => h("li", {}, t))),
-      waiting === 0 && items.length === 0 && !noAnswers && !checkin && !noUniversities &&
+      waiting === 0 && items.length === 0 && !noAnswers && !checkin && !noUniversities && !toShare && notMine.length === 0 &&
         h("p", { class: "hint" }, "Nothing is waiting for you."),
       items.length > 0 && h("div", { class: "actions" },
         h("button", { type: "button", class: "btn", onclick: () => app.openParent("record") }, "Set a task in Child"))),

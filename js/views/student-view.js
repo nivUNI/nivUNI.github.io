@@ -4,7 +4,7 @@ import { STRESS_LABELS } from "./guardrails-view.js";
 import { prepareSection } from "./prepare-view.js";
 import { studentPath } from "./student-path.js";
 import { chosenUniversities, studentUniversities } from "./university-view.js";
-import { studentAnswers, studentStarter, studentStep } from "./term-view.js";
+import { studentAnswers, studentNoticed, studentStarter, studentStep } from "./term-view.js";
 import { formatClock } from "../recorder.js";
 import { QUESTIONS } from "../reflection.js";
 import { agreePanel } from "./agree-view.js";
@@ -229,7 +229,7 @@ export function studentView(app) {
       key: "today",
       label: "Today",
       icon: "home",
-      content: h("div", { class: "stack today" }, app.homeTip && homeTipCard(app), film.node, askWellbeing && wellbeingCard(app), task ? null : noTaskCard(),
+      content: h("div", { class: "stack today" }, app.homeTip && homeTipCard(app), studentNoticed(student, onSave, { today: true }), film.node, askWellbeing && wellbeingCard(app), task ? null : noTaskCard(),
         composer && composer.node(taskAround(task, student, film)),
         film.hideNudge ? null : studentNextStep(student, app)),
     },
@@ -240,7 +240,7 @@ export function studentView(app) {
       content: studentProject(student, app, {
         film: filmTab(student, app),
         starter: studentStarter(student, onSave),
-        step: studentStep(student, ui),
+        step: [studentNoticed(student, onSave), studentStep(student, ui)],
         answers: studentAnswers(student, ui, onSave),
       }),
     },

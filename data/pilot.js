@@ -5,9 +5,10 @@
 // money     parent Plan → Money
 // agree     "Do we agree?" in both views
 // start     student More → Start now (Words, Maths, Reading practice)
-// strength  the strength guess and its four-week guide
+// strength  the strength guess and its four-week guide (shown again from
+//           4 Dec 2026: the strengths step is part of the pilot, docs/DIRECTION.md)
 
-export const PILOT_HIDDEN = new Set(["money", "agree", "start", "strength"]);
+export const PILOT_HIDDEN = new Set(["money", "agree", "start"]);
 
 export const shown = (key, hidden = PILOT_HIDDEN) => !hidden.has(key);
 

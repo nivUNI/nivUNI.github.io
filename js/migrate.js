@@ -285,8 +285,26 @@ function migrateV7(data, report) {
   return { ...data, students, schemaVersion: 8 };
 }
 
+// Version 9 lets a parent share a strength and an area worth growing with the
+// child, and the child answer. Strengths begin unshared; the new list begins empty.
+function migrateV8(data, report) {
+  report.changes.push("Upgraded from version 8 to version 9. Strengths can now be shared with the child.");
+  const students = Array.isArray(data.students)
+    ? data.students.map((s) => (isObject(s)
+      ? {
+        ...s,
+        opportunities: Array.isArray(s.opportunities) ? s.opportunities : [],
+        strengths: Array.isArray(s.strengths)
+          ? s.strengths.map((x) => (isObject(x) ? { sharedAt: null, childSays: null, ...x } : x))
+          : s.strengths,
+      }
+      : s))
+    : data.students;
+  return { ...data, students, schemaVersion: 9 };
+}
+
 // Keyed by the version each step upgrades FROM.
-const MIGRATIONS = { 1: migrateV1, 2: migrateV2, 3: migrateV3, 4: migrateV4, 5: migrateV5, 6: migrateV6, 7: migrateV7 };
+const MIGRATIONS = { 1: migrateV1, 2: migrateV2, 3: migrateV3, 4: migrateV4, 5: migrateV5, 6: migrateV6, 7: migrateV7, 8: migrateV8 };
 
 export function migrateToCurrent(data) {
   let version = detectVersion(data);

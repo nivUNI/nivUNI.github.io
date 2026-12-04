@@ -73,6 +73,59 @@ export const INTEREST_PROMPTS = [
   },
 ];
 
+// The child's own tap answers to three of the parent's questions, in "you"
+// words, so the parent can see both views side by side (docs/SPEC_DISCOVERY.md,
+// 4 Dec 2026). Same options and tags as the parent's, saved with who "student".
+// Draft wording: the owner reviews it (docs/OPEN_ITEMS.md).
+const promptFor = (key) => INTEREST_PROMPTS.find((q) => q.key === key);
+export const CHILD_TAP_PROMPTS = [
+  { key: "longTime", label: "What do you do for ages without anyone asking?", options: promptFor("longTime").options },
+  { key: "makes", label: "What do you make or change, even if it's rough?", options: promptFor("makes").options },
+  { key: "helpWith", label: "What do people ask you for help with?", options: promptFor("helpWith").options },
+];
+
+// Worth growing next: one per "avoids" answer (key = the tag after "avoid:").
+// Shown to the child only once the owner sets reviewed: true on it; until then
+// only the parent sees it. "Worth growing", never "weak at". Each has two or
+// three reasons it matters and one small step that fits the child as they are.
+// Drafted by Claude on 4 Dec 2026; no university claims.
+const growth = (key, label, why, step) => ({ key, label, why, step, reviewed: false });
+export const OPPORTUNITIES = [
+  growth("team", "Working with a team", [
+    "Most big projects, at school, university and work, are made by several people.",
+    "You don't have to love groups. Owning one clear part of a shared project counts.",
+    "Working with others brings ideas you wouldn't have had alone.",
+  ], "Join one group project where you own one clear part, like making the parts or doing the sound."),
+  growth("speaking", "Explaining out loud", [
+    "Explaining your work out loud shows you really understand it.",
+    "It gets easier with practice, starting with one person.",
+  ], "Explain one thing you made to one person for two minutes."),
+  growth("showing", "Showing your work", [
+    "Other people's reactions help you make things better.",
+    "Work someone has seen or used counts for more than work nobody sees.",
+  ], "Show one rough piece to one person you trust, and ask them one question about it."),
+  growth("finishing", "Finishing things", [
+    "A small finished thing teaches more than a big unfinished one.",
+    "Finished work is something you can show and build on.",
+  ], "Pick one small thing and finish a rough version this week."),
+  growth("starting", "Getting started", [
+    "The first five minutes are usually the hardest part.",
+    "A tiny first step makes the rest much easier.",
+  ], "Set a timer for five minutes and do only the first step."),
+  growth("long", "Sticking with longer tasks", [
+    "Big projects are many short steps in a row.",
+    "Keeping going over weeks is what turns an idea into something real.",
+  ], "Split one task into three short steps and do the first one today."),
+  growth("maths", "Using numbers", [
+    "Numbers tell you whether something really worked.",
+    "Most making, science and business uses a little maths.",
+  ], "Measure one thing in your project and write the number down."),
+  growth("reading", "Reading and writing", [
+    "Writing down what you tried helps you remember it and explain it.",
+    "Reading what others did gives you new ideas.",
+  ], "Write three sentences about what you did today."),
+];
+
 export const CHILD_QUESTIONS = [
   { key: "absorbed", label: "When did you last get so into something that you lost track of time?" },
   { key: "better", label: "What did you get better at this year? How?" },
