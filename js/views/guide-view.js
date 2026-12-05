@@ -6,6 +6,10 @@ import {
   GUIDE_NOTE, GUIDE_YOU,
   GUIDE_REWARDS, GUIDE_STAND_OUT, GUIDE_YEARS,
 } from "../../data/parent-guide.js";
+import {
+  SKILL_SOURCES, SKILLS, SKILLS_BEYOND, SKILLS_CREDIT, SKILLS_CREDIT_URL, SKILLS_INTRO,
+} from "../../data/skills.js";
+import { PROFILE_PARTS } from "../../data/profile.js";
 import { currentSchoolYear, deriveBranch, startYearOfSchoolYear } from "../branch.js";
 import { schoolYearLabel } from "../roadmap.js";
 import { shown } from "../../data/pilot.js";
@@ -63,6 +67,39 @@ function cards(items, student) {
   );
 }
 
+const partLabel = (key) => PROFILE_PARTS.find((p) => p.key === key)?.label ?? key;
+const uniLines = (rows) => rows.map((u) => h("span", { class: "skills-uni" }, u.text));
+
+// Skills Builder's names and meanings word for word (licence: no changes), then
+// our own columns. Sources and their "Checked" or "To check" tags sit below.
+function skillsTable() {
+  const used = [...new Set([...SKILLS, ...SKILLS_BEYOND].flatMap((s) => s.universities.map((u) => u.source)))];
+  const head = ["Skill", "What it means", "What universities call it", "What you might notice", "Feeds"];
+  return h(
+    "div",
+    { class: "stack" },
+    h("p", {}, SKILLS_INTRO),
+    h(
+      "div",
+      { class: "skills-table", role: "table", "aria-label": "Skills and what universities call them" },
+      h("div", { class: "skills-row skills-head", role: "row" }, head.map((t) => h("span", { role: "columnheader" }, t))),
+      SKILLS.map((skill) =>
+        h("div", { class: "skills-row", role: "row", "data-skill": skill.name },
+          h("span", { role: "cell", class: "skills-name" }, skill.name),
+          h("span", { role: "cell", class: "skills-means", "data-label": head[1] }, skill.means),
+          h("span", { role: "cell", class: "skills-unis", "data-label": head[2] }, uniLines(skill.universities)),
+          h("span", { role: "cell", "data-label": head[3] }, skill.notice),
+          h("span", { role: "cell", class: "mono", "data-label": head[4] }, skill.parts.map(partLabel).join(", ")))),
+    ),
+    h("h4", { class: "row-title" }, "Also counted, not in the framework"),
+    pairs(SKILLS_BEYOND.map((s) => [s.name, `${s.universities.map((u) => u.text).join("; ")}. Feeds: ${s.parts.map(partLabel).join(", ")}.`])),
+    h("p", { class: "hint", "data-skills-credit": "" }, SKILLS_CREDIT, " ",
+      h("a", { href: SKILLS_CREDIT_URL, target: "_blank", rel: "noopener noreferrer" }, "skillsbuilder.org/uf2")),
+    h("h4", { class: "row-title" }, "Sources"),
+    used.map((key) => sourceLine(SKILL_SOURCES[key])),
+  );
+}
+
 // Counsellor questions from this school year on, merged by year.
 function counsellorQuestions(student, current) {
   const byYear = new Map();
@@ -116,6 +153,7 @@ export function parentGuide(student, { ui, today = new Date() }) {
     h("h3", { class: "subhead" }, now ? "Other years" : "Year by year"),
     others.map((entry) => fold(`year-${entry.year}`, yearTitle(entry, student), yearBody(entry, student))),
     h("h3", { class: "subhead" }, "Get ahead"),
+    fold("skills", "Skills universities look for", skillsTable()),
     !standOutFirst && standOutFold,
     fold("beyond", "Press, awards, endorsements and service",
       h("p", {}, GUIDE_BEYOND.intro), cards(GUIDE_BEYOND.items, student)),
