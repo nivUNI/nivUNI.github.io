@@ -2,7 +2,10 @@
 // for each part, the one nudge to show next, and the parent's confirmations.
 
 import { banner, field, flap, h, icon, select } from "../dom.js";
-import { hasParentAnswers, shelfIdeas } from "../film.js";
+import { canSeeUniversities } from "../branch.js";
+import { CHOICE_LABELS, heldProjects, mismatches, mismatchSeenKey, packChoice } from "../menu.js";
+import { filmProject, findPack, hasParentAnswers, shelfIdeas } from "../film.js";
+import { tagsFor } from "../interests.js";
 import { THEMES } from "../../data/guidance.js";
 import {
   EVIDENCE_KINDS, PART_GOAL, PART_STATES, PROFILE_GUARDRAILS, PROFILE_INTRO, PROFILE_REVIEW_NOTE, RUNGS,
@@ -22,6 +25,8 @@ import { noticedState, notMe } from "../noticed.js";
 import { shown } from "../../data/pilot.js";
 import { badge } from "./university-view.js";
 import { THEME_EXAMPLES_SOURCED } from "../../data/examples.js";
+import { childAsk, requestLines } from "./requests-view.js";
+import { skillByKey } from "../../data/skills.js";
 
 const THEME_HAS_EXAMPLE = (key) => Boolean(THEME_EXAMPLES_SOURCED[key]);
 
@@ -106,6 +111,17 @@ function renameForm(project, onRename) {
     h("div", { class: "actions" }, h("button", { type: "submit", class: "btn" }, "Save name"))));
 }
 
+// PRD F2: what a pack project helps the child get good at, from its C1 value
+// card. "You" words for the child and no admissions talk.
+const listText = (names) => (names.length < 3 ? names.join(" and ") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
+function buildsLine(project, forParent) {
+  const skills = (findPack(project.pack)?.value?.skills ?? []).map((key) => skillByKey(key)?.name).filter(Boolean);
+  if (skills.length === 0) return null;
+  return h("p", { "data-builds": "" }, forParent
+    ? `Builds: ${listText(skills)}.`
+    : `Helping you get good at: ${listText(skills)}.`);
+}
+
 function projectCard(student, project, { forParent, onStatus, onSubject, onRename }) {
   const theme = themeFor(project.theme);
   const waiting = pendingClaim(student, project.id);
@@ -122,6 +138,7 @@ function projectCard(student, project, { forParent, onStatus, onSubject, onRenam
     // A pack project's steps are on its film strip, so the student card does not repeat them.
     !(project.pack && !forParent) && ladder(student, project),
     project.subject && h("p", { class: "hint", "data-subject": "" }, `Links to: ${project.subject}`),
+    buildsLine(project, forParent),
     h("p", { class: "hint" }, weeks > 0 ? `Kept going for ${weeksText(weeks)}.` : "Just started."),
     waiting && !(project.pack && !forParent) && h("p", { class: "hint" },
       forParent
@@ -139,7 +156,7 @@ function projectCard(student, project, { forParent, onStatus, onSubject, onRenam
 }
 
 // Name and theme for a new project.
-function projectForm(prefix, onSave, { suggestedTheme, suggestedName } = {}) {
+function projectForm(prefix, onSave, { suggestedTheme, suggestedName } = {}, { unis = true } = {}) {
   const name = h("input", {
     id: `${prefix}-project-name`, class: "control", maxlength: "200", autocomplete: "off",
     value: suggestedName ?? "",
@@ -169,7 +186,7 @@ function projectForm(prefix, onSave, { suggestedTheme, suggestedName } = {}) {
       },
     },
     h("div", { class: "form-grid" }, field("Project name (your own words)", name), field("Theme", theme)),
-    field("Subject it links to (optional)", subject, "A school subject, so it can count for UK universities too."),
+    field("Subject it links to (optional)", subject, unis ? "A school subject, so it can count for UK universities too." : "A school subject it links to, if any."),
     problem,
     h("div", { class: "actions" }, h("button", { type: "submit", class: "btn btn-primary" }, "Start project")),
   );
@@ -265,7 +282,7 @@ function nudgeCard(student, nudge, app) {
 
   let actions;
   if (nudge.kind === "start") {
-    actions = [projectForm("child", (p) => app.saveEntry("projects", p, "Project started."), fromTerm(student))];
+    actions = [projectForm("child", (p) => app.saveEntry("projects", p, "Project started."), fromTerm(student), { unis: canSeeUniversities(student) })];
   } else if (nudge.kind === "quiet") {
     actions = [h("div", { class: "actions" },
       h("button", {
@@ -358,6 +375,9 @@ export function studentProject(student, app, { film, starter, step, answers }) {
     "div",
     { class: "stack" },
     film ?? h("h2", { class: "section-title" }, "My project"),
+    // PRD B2: honest with the child that the parent picks the menu. No list of what is hidden.
+    h("p", { class: "hint", "data-menu-line": "" }, "Your parent chooses which ideas show here. Want something else? Ask them."),
+    childAsk(student, app),
     starter,
     !starter && termCard(student, app, { forParent: false }),
     step,
@@ -571,7 +591,8 @@ function partTiles(parts, thisTerm, app, student) {
         onItsWay(student, part),
         h("p", { class: "part-first-step" }, part.firstStep ?? "Nothing here yet."),
       ],
-      ...partSources(part, { whyFallback: true, mine: student.universities }));
+      // PRD J1: no university names or quotes before the year the parent set.
+      ...(canSeeUniversities(student) ? partSources(part, { whyFallback: true, mine: student.universities }) : []));
     tile.addEventListener("click", () => select(tile.getAttribute("aria-expanded") === "true" ? null : part));
     tiles.push(tile);
     panels.push(panel);
@@ -636,7 +657,8 @@ export function needsYou(student, app) {
   const noAnswers = !hasParentAnswers(student);
   const checkin = unseenWellbeing(student, app.seenAt, app.wellbeingSeenAt);
   // The pilot also tests "what universities look for": the child sees it only once some are picked.
-  const noUniversities = !noAnswers && student.universities.length + student.customUniversities.length === 0;
+  // Only once the child can see them (PRD J1); before that, universities are the parent's own tool in Plan.
+  const noUniversities = !noAnswers && canSeeUniversities(student) && student.universities.length + student.customUniversities.length === 0;
   const items = [open === 0 && "No task is set"].filter(Boolean);
   // The strengths step (4 Dec 2026): something picked but not shared, or a "That's not me".
   const noticed = shown("strength") ? noticedState(student) : { unshared: false };
@@ -644,6 +666,8 @@ export function needsYou(student, app) {
   const notMine = shown("strength") ? notMe(student) : [];
   const feed = recentActivity(student, { seenAt: app.seenAt });
   const anyNew = feed.some((i) => i.isNew);
+  // Lines added by the PRD build (5 Dec 2026), each a node or null.
+  const more = needsYouMore(student, app).filter(Boolean);
   return h("div", { class: "stack" },
     h("section", { class: "card stack", "aria-label": "Needs you" },
       h("h2", { class: "subhead" }, "Needs you"),
@@ -666,8 +690,9 @@ export function needsYou(student, app) {
         h("p", {}, `Pick a few universities for ${student.nickname} to explore. ${student.nickname} then sees what each one looks for. Nothing is decided.`),
         h("div", { class: "actions" },
           h("button", { type: "button", class: "btn", onclick: () => app.openParent("planning", "universities") }, "Pick universities"))),
+      more,
       items.length > 0 && h("ul", { class: "plain-list" }, items.map((t) => h("li", {}, t))),
-      waiting === 0 && items.length === 0 && !noAnswers && !checkin && !noUniversities && !toShare && notMine.length === 0 &&
+      waiting === 0 && items.length === 0 && !noAnswers && !checkin && !noUniversities && !toShare && notMine.length === 0 && more.length === 0 &&
         h("p", { class: "hint" }, "Nothing is waiting for you."),
       items.length > 0 && h("div", { class: "actions" },
         h("button", { type: "button", class: "btn", onclick: () => app.openParent("record") }, "Set a task in Child"))),
@@ -683,6 +708,31 @@ export function needsYou(student, app) {
       h("div", { class: "actions" },
         feed.length > 0 && h("button", { type: "button", class: "btn", onclick: () => app.openParent("record") }, "Open in Child"),
         anyNew && h("button", { type: "button", class: "btn", onclick: app.markSeen }, "Mark all as seen"))));
+}
+
+// More "Needs you" lines: a project paused because its pack left the menu (PRD
+// B1), and the sharing question once a pack project is going (PRD A1 moved it
+// out of the first questions).
+function needsYouMore(student, app) {
+  const openMenu = () => { app.ui.open.add("parent-menu"); app.openParent("record"); };
+  const share = filmProject(student) && tagsFor(student, "share").length === 0 &&
+    h("div", { class: "stack", "data-needs": "share" },
+      h("p", {}, `${student.nickname}'s project will soon ask them to show their work to someone. Who are they happy to show it to? Only you see the answer.`),
+      h("div", { class: "actions" }, h("button", { type: "button", class: "btn", onclick: openMenu }, "Answer in Child")));
+  // PRD A4: two skipped or stopped ideas from one pack. "Got it" quietens it
+  // until two more.
+  const mismatch = mismatches(student).map(({ pack }) => h("div", { class: "stack", "data-needs": "mismatch", "data-pack": pack.id },
+    h("p", {}, `${student.nickname} has skipped or stopped two ${pack.name} ideas. Update your answers, or talk to ${student.nickname}?`),
+    h("div", { class: "actions" },
+      h("button", { type: "button", class: "btn", onclick: () => { app.ui.open.add("term-parent"); app.openParent("term"); } }, "Open my answers"),
+      h("button", { type: "button", class: "btn", onclick: () => app.saveEntry("skippedNudges", createSkip(mismatchSeenKey(pack.id)), "OK.") }, "Got it"))));
+  return [share, ...requestLines(student, app), ...mismatch, ...heldProjects(student).map((p) => {
+    const pack = findPack(p.pack);
+    return h("div", { class: "stack", "data-needs": "held-project" },
+      h("p", {}, `You set ${pack?.name ?? "a pack"} to ${CHOICE_LABELS[packChoice(student, p.pack)]}, so ${student.nickname}'s project "${p.name}" is paused. Talk to ${student.nickname} about it. It isn't deleted.`),
+      h("div", { class: "actions" },
+        h("button", { type: "button", class: "btn", onclick: openMenu }, "Open What can show up")));
+  })];
 }
 
 // Parent, Tasks tab: one button per project going, to start a task from its next rung.

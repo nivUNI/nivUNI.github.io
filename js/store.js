@@ -3,6 +3,7 @@
 import { createFamily, nowIso, tombstoneStudent, validateStudent } from "./schema.js";
 import { planMerge } from "./merge.js";
 import { buildBackup } from "./backup.js";
+import { upgradeStudentToV10 } from "./migrate.js";
 import { addReflection, audioKeys } from "./reflection.js";
 import { removeEntry, upsertEntry } from "./entries.js";
 
@@ -17,7 +18,8 @@ export async function createStore(db, { onChange = () => {} } = {}) {
   const damaged = [];
   for (const raw of await db.getAll("students")) {
     try {
-      const student = validateStudent(raw);
+      // Saved before schema 10: the same upgrade an import gets (migrate.js).
+      const student = validateStudent(raw && raw.packChoices === undefined ? upgradeStudentToV10(raw) : raw);
       records.set(student.id, student);
     } catch (err) {
       // Left untouched on the device so that it can still be recovered.
@@ -78,11 +80,39 @@ export async function createStore(db, { onChange = () => {} } = {}) {
       return this.saveStudent(removeEntry(student, kind, id));
     },
 
+    // A school report (PRD I2): its details in the student record, the file in
+    // IndexedDB, saved together. The file never leaves the device.
+    async saveReport(studentId, report, data) {
+      const student = this.get(studentId);
+      if (!student) throw new Error("That student is no longer on this device. Reload the page.");
+      const clean = validateStudent({ ...upsertEntry(student, "reports", report), updatedAt: nowIso() });
+      await db.saveRecords({ students: [clean], files: [{ key: report.fileKey, value: { data, mimeType: report.mimeType } }] });
+      records.set(clean.id, clean);
+      onChange();
+      return clean;
+    },
+
+    async getReportFile(key) {
+      const value = await db.get("files", key);
+      return value?.data ? value : null;
+    },
+
+    async removeReport(studentId, id) {
+      const student = this.get(studentId);
+      if (!student) throw new Error("That student is no longer on this device. Reload the page.");
+      const report = student.reports.find((r) => r.id === id);
+      const clean = validateStudent({ ...removeEntry(student, "reports", id), updatedAt: nowIso() });
+      await db.saveRecords({ students: [clean], deleteFiles: report ? [report.fileKey] : [] });
+      records.set(clean.id, clean);
+      onChange();
+      return clean;
+    },
+
     async removeStudent(id) {
       const student = records.get(id);
       if (!student) return;
       const gone = tombstoneStudent(student);
-      await db.saveRecords({ students: [gone], deleteAudio: audioKeys(student) });
+      await db.saveRecords({ students: [gone], deleteAudio: audioKeys(student), deleteFiles: student.reports.map((r) => r.fileKey) });
       records.set(id, gone);
       onChange();
     },

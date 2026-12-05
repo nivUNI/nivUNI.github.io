@@ -1007,10 +1007,54 @@ const fallback = {
   review: "Drafted by Claude on 2 Dec 2026. Check before a child sees it.",
 };
 
+// ---- What each pack is worth, before a parent says yes (PRD C1, 5 Dec 2026) ----
+// Shown to the parent on Child → What can show up. `skills` are keys of the
+// Skills Builder skills in data/skills.js (shown by their framework names, each
+// linking to its row in Plan → Guide); `proves` are keys of the six parts in
+// data/profile.js. `isnt`, `time` and `cost` are NivUNI's own words. Safety comes
+// from the pack's own rules. DRAFTED BY CLAUDE · CHECK FIRST: each card stays
+// marked as a draft until the owner sets `reviewed: true` on it, and the child
+// sees the "helps you get good at" line (PRD F2) only after that.
+const value = (skills, proves, isnt, time, cost) => ({ skills, proves, isnt, time, cost, draftedBy: "Claude", draftedOn: "2026-12-05", reviewed: false });
+export const PACK_VALUES = {
+  "film-video": value(["creativity", "planning", "listening", "adapting"], ["depth", "proof", "voice"],
+    "Not a commitment to a film career. A short film is a way to practise telling a story, planning, taking feedback and finishing something.",
+    "About an hour or two a week, in short sessions.",
+    "A phone is enough. No paid course or app is needed."),
+  "making-3d": value(["problem_solving", "creativity", "adapting", "planning"], ["impact", "beyond", "proof"],
+    "Not a commitment to engineering. It is a way to practise designing for a real person, testing and fixing.",
+    "About two hours a week; prints can take hours, so steps spread over days.",
+    "Free design apps exist. Printing needs a printer at school, a library or a paid service; costs vary."),
+  "food-science": value(["problem_solving", "planning", "listening", "teamwork"], ["beyond", "impact", "proof"],
+    "Not a commitment to cooking or catering. It is a way to practise fair tests, measuring, and making something people want.",
+    "An hour or two a week, often at weekends.",
+    "Ingredients for small batches. An adult is around for heat and knives."),
+  design: value(["creativity", "listening", "problem_solving", "adapting"], ["impact", "proof"],
+    "Not a commitment to a design career. It is a way to practise finding out what someone needs and making it better for them.",
+    "About an hour a week.",
+    "Paper and pencil, or a free app."),
+  build: value(["problem_solving", "adapting", "planning", "teamwork"], ["impact", "depth"],
+    "Not a commitment to engineering or a trade. It is a way to practise working out how things work and sticking with a fix.",
+    "About an hour or two a week.",
+    "Tools and parts you already have; an adult for anything sharp, hot or electrical."),
+  write: value(["creativity", "speaking", "listening", "planning"], ["voice", "beyond", "proof"],
+    "Not a commitment to becoming a writer. It is a way to practise saying things clearly in your own words, and taking feedback.",
+    "About an hour a week, in short sessions.",
+    "Free."),
+  music: value(["creativity", "speaking", "adapting", "teamwork"], ["depth", "proof"],
+    "Not a commitment to a music career. It is a way to practise regular effort, performing for people, and coming back after a bad try.",
+    "Short practice most days, or an hour or two a week.",
+    "An instrument or a free recording app you already have."),
+  games: value(["problem_solving", "creativity", "planning", "listening"], ["depth", "impact", "proof"],
+    "Not a commitment to a games career, and not more screen time for its own sake. Making a game is a way to practise planning, testing with real players and fixing.",
+    "About an hour or two a week.",
+    "Free tools exist; no paid course is needed."),
+};
+
 export default {
   draftedBy: "Claude",
   draftedOn: "2026-12-02",
-  packs: [film, print3d, food, design, build, write, music, games],
+  packs: [film, print3d, food, design, build, write, music, games].map((p) => ({ ...p, value: PACK_VALUES[p.id] ?? null })),
   fallback,
 };
 

@@ -4,6 +4,8 @@
 //
 // Drafted by Claude and not yet reviewed by a teacher or counsellor.
 
+import { SKILLS } from "./skills.js";
+
 export const REVIEW_NOTE = "Draft guidance, not yet checked by a teacher or counsellor.";
 
 export const CAVEAT =
@@ -72,7 +74,58 @@ export const INTEREST_PROMPTS = [
       opt("share:group", "A class or club"), opt("share:online", "Online, with a grown-up"),
     ],
   },
+  // PRD A1 card 2 and K4 (owner, 5 Dec 2026, Q10): the eight Skills Builder names,
+  // word for word, each with its "what you might notice" line from the parent
+  // skills table (data/skills.js), so it reads like the child, not a framework.
+  {
+    key: "goodAt", label: "What have you seen them be good at?",
+    options: [...SKILLS.map((s) => ({ tag: `skill:${s.key}`, label: s.name, notice: s.notice })), opt("none", "Not sure yet")],
+  },
 ];
+
+// ---- The 4-card first questions (PRD A1, 5 Dec 2026) ----
+// One card per screen, up to 2 picks each, always with "Not sure yet". Card 1
+// asks about areas, then narrows only the areas picked to the pack tags above,
+// so packs still get their tags (saved under "makes"; areas under "longTime").
+// Card 2 uses the Skills Builder names (the goodAt question). Card 3 words the
+// existing "avoids" tags as what to grow in (parent only). Card 4 is the menu.
+// Wording from the PRD draft; drafted by Claude · check first (owner to review).
+export const FIRST_CARDS_REVIEWED = false;
+export const FIRST_MAX_PICKS = 2;
+export const NOT_SURE = { tag: "none", label: "Not sure yet" };
+export const REACH_AREAS = [
+  { tag: "area:hands", label: "Making things with their hands",
+    narrow: [opt("build", "Models or builds"), opt("3d", "3D designs or prints"), opt("design", "Designs (clothes, rooms, logos)")] },
+  { tag: "area:screens", label: "Creating on screens",
+    narrow: [opt("film", "Videos or photos"), opt("design:art", "Digital art"), opt("games", "Games or code"), opt("music", "Music or recordings")] },
+  { tag: "area:words", label: "Words (reading, writing, stories)",
+    narrow: [opt("write", "Stories or scripts"), opt("research", "Reading up on a topic")] },
+  { tag: "area:people", label: "People (organising, performing, helping)",
+    narrow: [opt("help:organise", "Organising"), opt("music", "Performing"), opt("help:care", "Helping others")] },
+  { tag: "area:sport", label: "Sport or the outdoors", narrow: [] },
+  // One kind only: picking the area is enough, so no follow-up is asked.
+  { tag: "area:food", label: "Food, plants or animals", narrow: [opt("cook", "Cooking or growing")] },
+];
+// PRD B3: what the child can pick for "I'd like to try…", in "you" words. Areas,
+// never pack names, so the list shows nothing of the parent's menu. Drafted by
+// Claude · check first (owner to review).
+export const CHILD_TRY_OPTIONS = [
+  "Making things with my hands", "Creating on screens", "Words (reading, writing, stories)",
+  "People (organising, performing, helping)", "Sport or the outdoors", "Food, plants or animals",
+];
+export const GROW_OPTIONS = [
+  opt("avoid:finishing", "Finishing what they start"), opt("avoid:starting", "Starting without a push"),
+  opt("avoid:speaking", "Speaking up"), opt("avoid:showing", "Sharing their work"),
+  opt("avoid:team", "Working with others"), opt("avoid:long", "Sticking with longer tasks"),
+  opt("avoid:maths", "Confidence with numbers"), opt("avoid:reading", "Reading and writing"),
+];
+export const FIRST_CARDS = [
+  { key: "reach", title: "In free time, what do they reach for?", why: "So the first ideas start from what they already enjoy." },
+  { key: "goodAt", title: "What have you seen them be good at?", why: "Skill names schools use (Skills Builder), so the start and the projects speak one language." },
+  { key: "grow", title: "What would you like them to grow in?", why: "Only you see this. It sets the pace of steps; your child is never told it as a weakness." },
+  { key: "menu", title: "Which ideas can show up for them?", why: "Your child only sees ideas you allow, and chooses from those. You can change this any time in Child." },
+];
+export const FIRST_OWN_WORDS = "Anything else about them, in your own words? (optional)";
 
 // The child's own tap answers to three of the parent's questions, in "you"
 // words, so the parent can see both views side by side (docs/SPEC_DISCOVERY.md,
@@ -143,6 +196,14 @@ export const MILESTONES = [
 // Every strength follows the same four weeks. Each week has the parent's step and
 // question, and the child's task and question.
 const week = (step, ask, task, question) => ({ step, ask, task, question });
+// A skill's four weeks, written flat: four groups of (step, ask, task, question), then notKnown.
+const skillGuide = (key, ...texts) => ({
+  key,
+  label: SKILLS.find((s) => s.key === key).name,
+  weeks: [0, 4, 8, 12].map((i) => week(texts[i], texts[i + 1], texts[i + 2], texts[i + 3])),
+  notKnown: texts[16],
+  draft: true,
+});
 
 export const STRENGTHS = [
   {
@@ -220,6 +281,81 @@ export const STRENGTHS = [
     ],
     notKnown: "Whether this strength shows up outside the activity you noticed it in.",
   },
+  // The eight Skills Builder skills (PRD A1 card 2, K4). The label is the
+  // framework's name, word for word; every week below is NivUNI's own wording.
+  // Drafted by Claude on 5 Dec 2026 · check first (owner to review).
+  skillGuide("listening", "Ask your child to choose one thing they want to get better at, from someone who knows more.", "Who could you learn this from?",
+    "Pick one thing to learn from someone who knows more.", "Who could you learn it from?",
+    "Let them ask that person for one piece of feedback. Stay out of the conversation.", "What did they say, in your own words?",
+    "Ask for one piece of feedback on your work.", "What did they say, in your own words?",
+    "Give time to change one thing because of the feedback.", "What did you change, and why?",
+    "Change one thing because of what you heard.", "What did you change, and why?",
+    "Ask your child to explain back what someone else thinks, before they disagree.", "What was their best point?",
+    "Explain someone else's view back to them before you give yours.", "What was their best point?",
+    "Whether listening shows up with adults outside the family as well as at home."),
+  skillGuide("speaking", "Ask your child to explain their project to you in two minutes. Listen; don't correct.", "What's the one thing you want me to remember?",
+    "Explain your project to someone in two minutes.", "What's the one thing you want them to remember?",
+    "Ask them to record a short voice note about what they did this week.", "What would you say differently next time?",
+    "Record a short voice note about what you did this week.", "What would you say differently next time?",
+    "Help them explain it to an adult who doesn't know the work. Go along if they are not family.", "What did they ask you?",
+    "Explain your work to an adult who doesn't know it.", "What did they ask you?",
+    "Let them answer one question about it without notes.", "What was easy to explain, and what was hard?",
+    "Answer one question about your work without notes.", "What was easy to explain, and what was hard?",
+    "Whether speaking comes easily only about topics your child already loves."),
+  skillGuide("problem_solving", "Let your child pick one real problem at home or in their project.", "What exactly is going wrong?",
+    "Pick one real problem in your project or at home.", "What exactly is going wrong?",
+    "Ask for two different ways to fix it before trying one.", "Which way will you try first, and why?",
+    "Think of two ways to fix it before you start.", "Which way will you try first, and why?",
+    "When the first fix fails, wait before helping.", "What did the failed try tell you?",
+    "Try one fix. If it fails, try the other.", "What did the failed try tell you?",
+    "Ask them to explain the fix to someone else.", "How would you spot this problem sooner next time?",
+    "Explain your fix to someone.", "How would you spot this problem sooner next time?",
+    "Whether problem solving in one area, such as games or building, carries into schoolwork."),
+  skillGuide("creativity", "Let your child make something nobody asked for, however small.", "Where did the idea come from?",
+    "Make one small thing nobody asked you to make.", "Where did the idea come from?",
+    "Ask for three rough ideas before they choose one.", "Which idea surprised you?",
+    "Write or sketch three rough ideas, then pick one.", "Which idea surprised you?",
+    "Encourage them to change one rule of how it's normally done.", "What did you change, and did it work?",
+    "Change one thing about how it's normally done.", "What did you change, and did it work?",
+    "Ask them to show it to someone and hear their reaction.", "What would you try next?",
+    "Show it to someone and listen to what they say.", "What would you try next?",
+    "Whether the creativity is in the ideas, the making or the topic."),
+  skillGuide("adapting", "Let your child choose something a bit hard, where a first try may fail.", "What will you do if it doesn't work first time?",
+    "Pick something a bit hard to try.", "What will you do if it doesn't work first time?",
+    "When a try goes badly, say nothing for a minute.", "What went wrong, in one sentence?",
+    "After a bad try, write one sentence on what went wrong.", "What went wrong, in one sentence?",
+    "Ask them to try again a different way, not the same way harder.", "What did you change?",
+    "Try again a different way.", "What did you change?",
+    "Look back together at the first try and the latest one.", "What helped you keep going?",
+    "Compare your first try with your latest.", "What helped you keep going?",
+    "Whether bouncing back holds when the activity was not your child's choice."),
+  skillGuide("planning", "Ask your child to set one goal they could finish in about four weeks.", "How will you know it's done?",
+    "Set one goal you could finish in about four weeks.", "How will you know it's done?",
+    "Help them split it into steps, then let them put the steps in order.", "Which step comes first?",
+    "Split your goal into steps and put them in order.", "Which step comes first?",
+    "Ask them to check their plan halfway and change it if needed.", "What took longer than you thought?",
+    "Check your plan halfway. Change it if you need to.", "What took longer than you thought?",
+    "Let them finish and compare the result with the plan.", "What would you plan differently?",
+    "Finish, then compare what happened with your plan.", "What would you plan differently?",
+    "Whether planning sticks without a reminder from you."),
+  skillGuide("leadership", "Let your child invite one person to help with something they care about.", "What part would you ask them to do?",
+    "Ask one person to help with something you care about.", "What part would you ask them to do?",
+    "Let them explain the goal to the helper. Stay in the background.", "How did you make the goal clear?",
+    "Explain the goal to your helper.", "How did you make the goal clear?",
+    "Encourage them to help a younger child or a newer person learn one thing.", "What did they find hard?",
+    "Help someone younger or newer learn one thing.", "What did they find hard?",
+    "Ask them to thank the helper and say what went well.", "What would you do differently as the leader?",
+    "Thank your helper and tell them what went well.", "What would you do differently next time?",
+    "Whether your child enjoys leading, or does it only when nobody else will."),
+  skillGuide("teamwork", "Help your child find one group effort where they can own one clear part.", "Which part is yours?",
+    "Join one group effort and own one clear part.", "Which part is yours?",
+    "Ask them how their part fits with the others.", "Who do you need to talk to?",
+    "Find out how your part fits with the others.", "Who do you need to talk to?",
+    "When the group disagrees, let them work it out before you step in.", "What did the group decide, and how?",
+    "When the group disagrees, help find a way forward.", "What did the group decide, and how?",
+    "Ask them what their part added to the whole.", "What did someone else do well?",
+    "Say what your part added to the whole.", "What did someone else do well?",
+    "Whether teamwork comes easily in some groups but not others."),
 ];
 
 // What a term's experiment can be about. A new key must also be listed in

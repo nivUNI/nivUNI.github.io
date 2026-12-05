@@ -2,9 +2,10 @@
 
 import { field, flap, h, select } from "../dom.js";
 import {
-  CAVEAT, CHILD_QUESTIONS, CHILD_TAP_PROMPTS, GOOD_SIGNS, OPPORTUNITIES, INTEREST_PROMPTS, MAX_PICKS, MILESTONES, PARENT_QUESTIONS,
-  REVIEW_NOTE, STRENGTHS, THEMES, WHEN_STUCK, WHEN_TO_STOP,
+  CAVEAT, CHILD_QUESTIONS, CHILD_TAP_PROMPTS, FIRST_CARDS, FIRST_CARDS_REVIEWED, FIRST_MAX_PICKS, FIRST_OWN_WORDS, GOOD_SIGNS,
+  GROW_OPTIONS, INTEREST_PROMPTS, MAX_PICKS, MILESTONES, NOT_SURE, REACH_AREAS, REVIEW_NOTE, THEMES, WHEN_STUCK, WHEN_TO_STOP,
 } from "../../data/guidance.js";
+import { menuControl } from "./menu-view.js";
 import { live } from "../entries.js";
 import { setAnswer, tagsFor } from "../interests.js";
 import { chooseStrength, currentStrength, guideFor, guideWeek } from "../strengths.js";
@@ -15,6 +16,7 @@ import {
 import { currentTerm, planTerm, themeFor } from "../terms.js";
 import { exampleCard } from "./example-view.js";
 import { shown } from "../../data/pilot.js";
+import { canSeeUniversities } from "../branch.js";
 
 const answered = (answers) => Object.values(answers).some((value) => value.trim());
 
@@ -63,110 +65,151 @@ function tapQuestion(prompt, picks, legendId = null, onChange = null, place = nu
     note);
 }
 
-function parentQuestions(student, onSave) {
-  const picks = Object.fromEntries(INTEREST_PROMPTS.map((q) => [q.key, new Set(tagsFor(student, q.key))]));
-  const boxes = PARENT_QUESTIONS.map((q) => [q.key, answerBox(`start-${q.key}`, student.starter.parent[q.key])]);
-  const current = currentStrength(student);
-  const pick = select("start-pick", current?.key ?? "", [
-    ["", "Not sure yet"],
-    ...STRENGTHS.map((s) => [s.key, s.label]),
-  ]);
-  const own = h("input", {
-    id: "start-own", class: "control", maxlength: "200", value: current?.key === "own" ? current.label : "",
-  });
-  const ownField = field("Name the strength", own);
-  // Worth growing next: chosen from what they avoid (the question above), kept
-  // in step as the parent taps, so the same list is never asked twice.
-  const growthPick = select("start-growth", currentOpportunity(student)?.key ?? "", []);
-  const growthField = field("Worth growing next", growthPick,
-    "Pick one of the things they avoid to share as something to grow gently. Your child sees why it matters and one small step.");
-  const growthNone = h("p", { class: "hint", "data-growth-none": "" },
-    "Worth growing next: tap what they avoid above, then pick one here to share.");
-  const refreshGrowth = () => {
-    const keep = growthPick.value || currentOpportunity(student)?.key || "";
-    const avoided = OPPORTUNITIES.filter((o) => picks.avoids.has(`avoid:${o.key}`) || o.key === keep);
-    growthPick.replaceChildren(...[["", "None for now"], ...avoided.map((o) => [o.key, o.label])]
-      .map(([v, label]) => h("option", { value: v }, label)));
-    growthPick.value = avoided.some((o) => o.key === keep) ? keep : "";
-    growthField.hidden = avoided.length === 0;
-    growthNone.hidden = avoided.length > 0;
-  };
-  refreshGrowth();
-  const problem = h("p", { class: "banner banner-error", role: "alert", hidden: "" });
-  const showOwn = () => { ownField.hidden = pick.value !== "own"; };
-  pick.addEventListener("change", showOwn);
-  showOwn();
+// ---- The 4-card first questions (PRD A1, 5 Dec 2026) ----
+// One card per screen: big tap tiles, "2 of 4", Back, Skip and Next. Up to two
+// picks a card, with "Not sure yet" on its own. Answers are saved together at
+// the end, with one optional line in the parent's own words. Card 4 shows the
+// menu control from Child → What can show up (its one home), on a draft that is
+// saved with the rest.
 
-  // Questions about the child first, then the parent-only ones, numbered 1..n
-  // in that order so the parent always knows how many there are.
-  const shared = INTEREST_PROMPTS.filter((q) => !q.parentOnly);
-  const privateOnes = INTEREST_PROMPTS.filter((q) => q.parentOnly);
-  const ordered = [...shared, ...privateOnes];
-  const progress = h("span", { class: "q-progress mono", role: "status" });
-  const showProgress = () => {
-    const done = ordered.filter((q) => picks[q.key].size > 0).length;
-    progress.textContent = `${done} of ${ordered.length} answered`;
-  };
-  showProgress();
-  const ask = (q) => tapQuestion(q, picks, null, () => {
-    showProgress();
-    if (q.key === "avoids") refreshGrowth();
-  }, { n: ordered.indexOf(q) + 1, of: ordered.length });
-  // The free-text questions are optional, so they stay folded unless already answered.
-  const extra = h("details", { class: "q-extra", open: answered(valuesOf(boxes)) || null },
-    h("summary", {}, "Add notes in your own words (optional)"),
-    h("div", { class: "stack" },
-      h("p", { class: "hint" }, "These stay on this device."),
-      boxes.map(([key, box]) => field(PARENT_QUESTIONS.find((q) => q.key === key).label, box))));
-
-  return h(
-    "form",
-    {
-      class: "form",
-      onsubmit: (event) => {
-        event.preventDefault();
-        if (pick.value === "own" && !own.value.trim()) {
-          problem.textContent = "Name the strength, or choose another option.";
-          problem.hidden = false;
+// Tap tiles for one card. set holds the picked tags; options may carry a
+// `notice` line under the label. "Not sure yet" clears the others, and the
+// others clear it.
+function tiles(name, options, set, onChange, { max = FIRST_MAX_PICKS } = {}) {
+  const note = h("p", { class: "hint", role: "status" });
+  const all = [...options, NOT_SURE];
+  const buttons = all.map((o) => h("button", {
+    type: "button", class: "toggle tile", "data-tag": o.tag, "aria-pressed": String(set.has(o.tag)),
+    onclick: () => {
+      note.textContent = "";
+      if (set.has(o.tag)) set.delete(o.tag);
+      else if (o.tag === NOT_SURE.tag) { set.clear(); set.add(o.tag); }
+      else {
+        set.delete(NOT_SURE.tag);
+        if (set.size >= max) {
+          note.textContent = `Pick up to ${max}. Tap one to remove it first.`;
           return;
         }
-        const fields = { starter: { ...student.starter, parent: valuesOf(boxes) } };
-        // Each tap question replaces the parent's earlier answer to it.
-        let withTags = student;
-        for (const q of INTEREST_PROMPTS) {
-          withTags = { ...withTags, interests: setAnswer(withTags, q.key, [...picks[q.key]], "parent") };
-        }
-        fields.interests = withTags.interests;
-        // "Not sure yet" leaves any earlier guess as it is.
-        if (shown("strength") && pick.value) fields.strengths = chooseStrength(student, pick.value, own.value);
-        if (shown("strength")) fields.opportunities = chooseOpportunity(student, growthPick.value);
-        onSave(fields);
-      },
+        set.add(o.tag);
+      }
+      buttons.forEach((b) => b.setAttribute("aria-pressed", String(set.has(b.dataset.tag))));
+      onChange?.();
     },
-    h("div", { class: "q-intro" },
-      h("p", {}, `${ordered.length} quick questions. Tap up to ${MAX_PICKS} for each, or skip any.`),
-      progress),
-    h("p", { class: "hint" }, "Describe what you have seen them do, not what they are."),
-    part("What you see them do", null, shared.map(ask)),
-    part("Only you see these", "Never shown to your child. Nothing leaves the family without your yes.", privateOnes.map(ask)),
-    shown("strength") && part("Your read", "Your best guess. You can change it at any time.", [
-      field("Early strength to build on", pick),
-      ownField,
-      growthField,
-      growthNone,
-    ]),
-    extra,
-    problem,
-    h("div", { class: "actions" }, h("button", { type: "submit", class: "btn btn-primary" }, "Save answers")),
-  );
+  }, h("span", { class: "tile-label" }, o.label), o.notice && h("span", { class: "tile-sub" }, o.notice)));
+  return h("div", { class: "stack" }, h("div", { class: "toggle-group tile-grid-first", role: "group", "aria-label": name }, buttons), note);
 }
 
-// A titled group of questions inside the starter form.
-function part(title, hint, children) {
-  return h("section", { class: "q-part" },
-    h("h3", { class: "q-part-title" }, title),
-    hint && h("p", { class: "hint" }, hint),
-    children);
+const areaOf = (tag) => REACH_AREAS.find((a) => a.tag === tag);
+
+function firstCards(student, onSave) {
+  const name = student.nickname;
+  const picks = {
+    longTime: new Set(tagsFor(student, "longTime").filter((t) => t.startsWith("area:") || t === NOT_SURE.tag)),
+    makes: new Set(tagsFor(student, "makes")),
+    goodAt: new Set(tagsFor(student, "goodAt")),
+    avoids: new Set(tagsFor(student, "avoids").filter((t) => GROW_OPTIONS.some((o) => o.tag === t) || t === NOT_SURE.tag)),
+  };
+  // The narrowing picks that belong to an area still picked; single-kind areas add theirs.
+  const narrowed = () => {
+    const areas = [...picks.longTime].map(areaOf).filter(Boolean);
+    const offered = new Set(areas.flatMap((a) => (a.narrow.length > 1 ? a.narrow.map((o) => o.tag) : [])));
+    const auto = areas.filter((a) => a.narrow.length === 1).map((a) => a.narrow[0].tag);
+    return [...new Set([...[...picks.makes].filter((t) => offered.has(t)), ...auto])];
+  };
+  const withPicks = (base) => {
+    let next = base;
+    const set = (q, tags) => { next = { ...next, interests: setAnswer(next, q, tags, "parent") }; };
+    set("longTime", [...picks.longTime]);
+    set("makes", narrowed());
+    set("goodAt", [...picks.goodAt]);
+    set("avoids", [...picks.avoids]);
+    return next;
+  };
+
+  // Card 1: areas, then "Which kind?" for each area picked that has more than one kind.
+  const narrowBox = h("div", { class: "stack", "data-narrow": "" });
+  const drawNarrow = () => {
+    const areas = [...picks.longTime].map(areaOf).filter((a) => a && a.narrow.length > 1);
+    narrowBox.replaceChildren(...areas.map((a) => h("div", { class: "stack", "data-narrow-area": a.tag },
+      h("p", { class: "field-label" }, `${a.label}: which kind?`),
+      h("div", { class: "toggle-group", role: "group", "aria-label": `${a.label}: which kind?` },
+        a.narrow.map((o) => {
+          const b = h("button", {
+            type: "button", class: "toggle", "data-tag": o.tag, "aria-pressed": String(picks.makes.has(o.tag)),
+            onclick: () => {
+              if (picks.makes.has(o.tag)) picks.makes.delete(o.tag);
+              else if (narrowed().filter((t) => a.narrow.some((n) => n.tag === t)).length < FIRST_MAX_PICKS) picks.makes.add(o.tag);
+              b.setAttribute("aria-pressed", String(picks.makes.has(o.tag)));
+            },
+          }, o.label);
+          return b;
+        })))));
+  };
+  drawNarrow();
+  const cardReach = [tiles(FIRST_CARDS[0].title, REACH_AREAS, picks.longTime, drawNarrow), narrowBox];
+  const cardGood = [tiles(FIRST_CARDS[1].title, (INTEREST_PROMPTS.find((q) => q.key === "goodAt")?.options ?? [])
+    .filter((o) => o.tag !== NOT_SURE.tag), picks.goodAt)];
+  const cardGrow = [tiles(FIRST_CARDS[2].title, GROW_OPTIONS, picks.avoids)];
+  // Card 4: the menu, on a draft. Its "Fits your answers" tags use the picks so far.
+  let draft = student;
+  const menuBox = h("div", { "data-first-menu": "" });
+  const drawMenu = () => menuBox.replaceChildren(menuControl(draft, (next) => {
+    draft = next;
+    drawMenu();
+  }, { compact: true }));
+  const own = h("textarea", { id: "first-own", class: "control", rows: "2", maxlength: "2000", value: student.starter.parent.unprompted });
+  const cardMenu = [menuBox, field(FIRST_OWN_WORDS, own)];
+
+  const bodies = [cardReach, cardGood, cardGrow, cardMenu];
+  const cards = FIRST_CARDS.map((c, i) => h("section", { class: "first-card stack", "data-first-card": c.key, hidden: true },
+    h("h3", { class: "section-title" }, c.key === "menu" ? `Which ideas can show up for ${name}?` : c.title),
+    h("p", { class: "hint" }, c.why),
+    bodies[i]));
+  const count = h("span", { class: "mono", role: "status", "data-first-count": "" });
+  const back = h("button", { type: "button", class: "btn", onclick: () => show(at - 1) }, "Back");
+  const skip = h("button", { type: "button", class: "btn", "data-first-skip": "", onclick: () => (at < cards.length - 1 ? show(at + 1) : save()) }, "Skip");
+  const next = h("button", { type: "submit", class: "btn btn-primary" });
+  let at = 0;
+  function show(index) {
+    at = Math.max(0, Math.min(cards.length - 1, index));
+    if (FIRST_CARDS[at].key === "menu") {
+      draft = { ...draft, interests: withPicks(student).interests };
+      drawMenu();
+    }
+    cards.forEach((c, i) => { c.hidden = i !== at; });
+    count.textContent = `${at + 1} of ${cards.length}`;
+    back.hidden = at === 0;
+    next.textContent = at === cards.length - 1 ? "Save answers" : "Next";
+  }
+  function save() {
+    const answered = withPicks(student);
+    const fields = {
+      interests: answered.interests,
+      packChoices: draft.packChoices,
+      projects: draft.projects,
+      starter: { ...student.starter, parent: { ...student.starter.parent, unprompted: own.value.trim() } },
+    };
+    // Card 2's first skill is the first strength guess; card 3's first pick the area
+    // worth growing. Both wait in "What we noticed" for the parent to share.
+    const skill = [...picks.goodAt].find((t) => t.startsWith("skill:"))?.slice(6);
+    if (shown("strength") && skill) fields.strengths = chooseStrength(student, skill, "");
+    const grow = [...picks.avoids].find((t) => t.startsWith("avoid:"))?.slice(6);
+    if (shown("strength") && grow) fields.opportunities = chooseOpportunity(student, grow);
+    onSave(fields);
+  }
+  show(0);
+  return h("form", {
+    class: "form stack first-cards", "data-first-cards": "",
+    onsubmit: (event) => {
+      event.preventDefault();
+      if (at < cards.length - 1) show(at + 1);
+      else save();
+    },
+  },
+  h("div", { class: "q-intro" }, h("p", {}, "Four quick questions, about two minutes. Tap what you have seen."), count),
+  cards,
+  h("div", { class: "actions" }, back, skip, next),
+  !FIRST_CARDS_REVIEWED && h("p", { class: "hint", "data-first-draft": "" }, "Drafted by Claude · check first"));
 }
 
 function parentStep(strength, ui, now) {
@@ -183,6 +226,7 @@ function parentStep(strength, ui, now) {
       "div",
       { class: "card stack step-card" },
       h("span", { class: "mono step-when" }, `Week ${number} of ${guide.weeks.length}`),
+      guide.draft && h("span", { class: "tag tag-unverified", "data-draft": "" }, "Drafted by Claude · check first"),
       h("p", { class: "step-task" }, week.step),
       h("p", {}, `Ask: "${week.ask}"`),
     flap(
@@ -224,10 +268,12 @@ function noticedCard(student, onSave) {
   const anyNotMe = [strength, opportunity].some((p) => p?.childSays === "not_me");
   return h("section", { class: "card stack", "data-noticed": "", "aria-label": "What we noticed" },
     h("h2", { class: "section-title" }, "What we noticed"),
-    h("p", { class: "hint" }, `Your answers and ${student.nickname}'s, side by side. Where they differ is often the most useful part to talk about.`),
-    sideBySide(student),
-    !childTapped && h("p", { class: "hint" }, `${student.nickname} hasn't answered yet. They see the questions in My project.`),
-    !anything && h("p", {}, "Pick a strength, and if you like something worth growing, in the answers below. Then share them."),
+    shown("childQuestions")
+      ? [h("p", { class: "hint" }, `Your answers and ${student.nickname}'s, side by side. Where they differ is often the most useful part to talk about.`),
+        sideBySide(student),
+        !childTapped && h("p", { class: "hint" }, `${student.nickname} hasn't answered yet. They see the questions in My project.`)]
+      : h("p", { class: "hint" }, `A first guess from your answers, not a verdict: ${student.nickname} can say "That's not me", and what they pick and finish will tell you more.`),
+    !anything && h("p", {}, "Answer the four questions below: your first skill and first thing to grow in become the guess. Then share them."),
     strength && h("p", {}, h("strong", {}, "Strength to build on: "), strength.label, said(strength)),
     opportunity && h("p", {}, h("strong", {}, "Worth growing next: "), growth.label, said(opportunity)),
     opportunity && !growth.reviewed && h("p", { class: "hint" },
@@ -288,16 +334,16 @@ function themeLine(student, term, app) {
     }, "See it in Child"));
 }
 
-// Right after a student is added (and from Needs you): the starter questions on
-// their own screen, so the child's first thing to make is ready (MoSCoW Must,
-// docs/AUDIT.md). The same form as in This term; nothing is asked twice.
+// Right after a student is added (and from Needs you): the 4-card first
+// questions on their own screen, so the child's first ideas are ready (MoSCoW
+// Must, docs/AUDIT.md). The same cards as in This term; nothing is asked twice.
 export function firstQuestions(student, { onSave, onSkip }) {
   return h("section", { class: "card stack first-questions", "data-onboard": "questions", "aria-label": "First questions" },
-    h("span", { class: "mono" }, "One minute"),
+    h("span", { class: "mono" }, "About two minutes"),
     h("h2", { class: "section-title" }, `What does ${student.nickname} like doing?`),
-    h("p", {}, `Your answers pick ${student.nickname}'s first thing to make. ` +
-      "Answers marked \"Only you see this\" are never shown to your child. You can change everything later in Home → This term."),
-    parentQuestions(student, onSave),
+    h("p", {}, `Your answers pick ${student.nickname}'s first ideas. Only you answer; ${student.nickname} can say "That's not me" later. ` +
+      "You can change everything in Home → This term."),
+    firstCards(student, onSave),
     h("div", { class: "actions" }, h("button", { type: "button", class: "btn", onclick: onSkip }, "Skip for now")));
 }
 
@@ -312,9 +358,9 @@ export function parentTerm(student, { ui, onSave, app, now = new Date() }) {
     shown("strength") && noticedCard(student, onSave),
     strength && shown("strength") && parentStep(strength, ui, now),
     !done && h("section", { class: "card stack" },
-      h("h2", { class: "section-title" }, "Starter questions"), parentQuestions(student, onSave)),
-    done && flap(ui.open, "term-parent", shown("strength") ? "Strength and starter answers" : "Starter answers", parentQuestions(student, onSave)),
-    answered(student.starter.child) &&
+      h("h2", { class: "section-title" }, "Four quick questions"), firstCards(student, onSave)),
+    done && flap(ui.open, "term-parent", "Your answers to the four questions", firstCards(student, onSave)),
+    shown("childQuestions") && answered(student.starter.child) &&
       flap(ui.open, "term-child", "What your child wrote", childAnswers(student)),
     milestones(),
   );
@@ -340,7 +386,9 @@ export function themePicker(student, onSave, prefix = "child", app = null) {
   const picker = themeCards(chosen, (key) => {
     chosen = key;
     details.hidden = !key;
-    example.replaceChildren(...[app && key && exampleCard(student, app, key, { forParent: false })].filter(Boolean));
+    // The examples come from university admissions pages, so a child sees them
+    // only once universities are shown to them (PRD J1).
+    example.replaceChildren(...[app && key && canSeeUniversities(student) && exampleCard(student, app, key, { forParent: false })].filter(Boolean));
   });
   picker.choose();
   return h(
@@ -412,14 +460,14 @@ function childQuestions(student, onSave) {
 
 // Student, first run: the starter questions, until they are answered.
 export function studentStarter(student, onSave) {
-  if (childHasAnswered(student)) return null;
+  if (!shown("childQuestions") || childHasAnswered(student)) return null;
   return h("section", { class: "card stack" }, childQuestions(student, onSave));
 }
 
 // Student, Today: a pointer to the starter questions until they are answered
 // (they live in My project, which a child may not open first).
 export function studentQuestionsNudge(student, app) {
-  if (childHasAnswered(student)) return null;
+  if (!shown("childQuestions") || childHasAnswered(student)) return null;
   return h("section", { class: "card stack", "data-nudge": "child-questions", "aria-label": "Questions about you" },
     h("span", { class: "mono" }, "One minute"),
     h("p", {}, "A few quick taps about what you like doing."),
@@ -429,7 +477,7 @@ export function studentQuestionsNudge(student, app) {
 
 // Student: change the starter answers, folded away.
 export function studentAnswers(student, ui, onSave) {
-  return childHasAnswered(student)
+  return shown("childQuestions") && childHasAnswered(student)
     ? flap(ui.open, "child-answers", "Change my answers", childQuestions(student, onSave))
     : null;
 }
@@ -438,7 +486,7 @@ export function studentAnswers(student, ui, onSave) {
 export function studentStep(student, ui, now = new Date()) {
   const strength = currentStrength(student);
   // The weekly step starts once the parent has shared the strength with the child.
-  if (!shown("strength") || !strength?.sharedAt || !childHasAnswered(student)) return null;
+  if (!shown("strength") || !strength?.sharedAt || (shown("childQuestions") && !childHasAnswered(student))) return null;
   const guide = guideFor(strength.key);
   const number = guideWeek(strength.date, now, guide.weeks.length);
   const week = guide.weeks[number - 1];
@@ -469,7 +517,9 @@ export function studentNoticed(student, onSave, { today = false } = {}) {
   const notMe = [strength, opportunity].some((p) => p?.childSays === "not_me");
   return h("section", { class: "card stack", "data-noticed-child": "", "aria-label": "Here's what we noticed" },
     h("h2", { class: "section-title" }, "Here's what we noticed"),
-    h("p", { class: "hint" }, "From your answers and your parent's. You know yourself best, so say if it's not you."),
+    h("p", { class: "hint" }, shown("childQuestions")
+      ? "From your answers and your parent's. You know yourself best, so say if it's not you."
+      : "Your parent's first guess. You know yourself best, so say if it's not you."),
     strength && h("div", { class: "stack" },
       h("span", { class: "mono" }, "Something you're good at"),
       h("h3", { class: "row-title" }, strength.label),

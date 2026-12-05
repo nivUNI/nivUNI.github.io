@@ -1,4 +1,4 @@
-// Schema version 9: constructors and strict validation.
+// Schema version 10: constructors and strict validation.
 // Every record is rebuilt from known fields only, so unknown data (including
 // anything resembling an API key) never enters storage or an export.
 
@@ -19,7 +19,7 @@ export const REFLECTION_SOURCES = [
 ];
 export const SCORE_KEYS = ["reasoning", "transparency", "counterArgs", "iteration"];
 export const ALLOCATION_KEYS = ["stem", "humanities", "inquiry", "viva", "rest"];
-export const COLLECTIONS = ["effort", "wellbeingChecks", "tasks", "reflections", "vivaReviews", "strengths", "terms", "doneSteps", "agreeAnswers", "projects", "profileEvents", "skippedNudges", "interests", "cardChecks", "opportunities"];
+export const COLLECTIONS = ["effort", "wellbeingChecks", "tasks", "reflections", "vivaReviews", "strengths", "terms", "doneSteps", "agreeAnswers", "projects", "profileEvents", "skippedNudges", "interests", "cardChecks", "opportunities", "packChoices", "results", "reports", "themeRequests"];
 export const STARTER_KEYS = {
   parent: ["unprompted", "strength", "worry", "success"],
   child: ["absorbed", "better", "wantToTry"],
@@ -27,10 +27,15 @@ export const STARTER_KEYS = {
 // The five parent tap questions (docs/SPEC_DISCOVERY.md) and "stuck", which the
 // student taps in a project. "avoids" is for the parent only and is never shown
 // to the student.
-export const INTEREST_QUESTIONS = ["longTime", "makes", "helpWith", "avoids", "wantToTry", "share", "stuck", "status"];
+// "goodAt" (5 Dec 2026, PRD A1 card 2): the Skills Builder skill keys a parent has
+// seen the child be good at, tagged skill:<key>.
+export const INTEREST_QUESTIONS = ["longTime", "makes", "helpWith", "avoids", "wantToTry", "share", "stuck", "status", "goodAt"];
 export const INTEREST_WHO = ["parent", "student"];
 const TAG_PATTERN = /^[a-z0-9][a-z0-9:_-]{0,59}$/;
-export const STRENGTH_KEYS = ["focus", "making", "curiosity", "persistence", "own"];
+// The eight Skills Builder Universal Framework 2.0 skills (PRD K4, A1) join the
+// older keys, which stay so saved guesses still load.
+export const SKILL_KEYS = ["listening", "speaking", "problem_solving", "creativity", "adapting", "planning", "leadership", "teamwork"];
+export const STRENGTH_KEYS = ["focus", "making", "curiosity", "persistence", "own", ...SKILL_KEYS];
 export const STRENGTH_STATUSES = ["guess", "kept", "changed", "dropped"];
 // The child's answer to "Here's what we noticed" (docs/SPEC_DISCOVERY.md).
 export const CHILD_SAYS = ["yes", "not_me"];
@@ -41,6 +46,14 @@ export const THEME_KEYS = ["sustainability", "helping", "science", "art", "busin
 export const RUNG_KEYS = ["try", "measure", "use", "prove", "last"];
 export const PROJECT_STATUSES = ["going", "paused", "stopped"];
 export const EVIDENCE_KINDS = ["rung", "beyond", "proof", "teacher", "duty"];
+// The parent's menu (PRD B1): what each pack may do on the child's screens.
+export const PACK_CHOICES = ["allowed", "not_now", "hidden"];
+// A parent's answer to a child's "I'd like to try..." (PRD B3).
+export const REQUEST_ANSWERS = ["allowed", "not_now", "talk"];
+// From which school year the child sees universities (PRD J1); Year 10 unless the parent changes it.
+export const DEFAULT_SHOW_UNIS_FROM = 10;
+// A school report file kept on the device: types a parent may attach (PRD I2).
+export const REPORT_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/heic", "image/webp"];
 const MAX_ANSWER = 2000;
 
 const MAX_SHORT = 200;
@@ -107,6 +120,11 @@ export function createStudent(fields = {}) {
     interests: [],
     cardChecks: [],
     opportunities: [],
+    packChoices: [],
+    results: [],
+    reports: [],
+    themeRequests: [],
+    showUnisFrom: DEFAULT_SHOW_UNIS_FROM,
     starter: createStarter(),
     createdAt: now,
     updatedAt: now,
@@ -234,6 +252,55 @@ const ENTRY_BUILDERS = {
   cardChecks(r) {
     // pickedAt: when the child said they want to try it (empty until they do).
     return { id: r.id("id"), date: r.iso("date"), cardId: r.id("cardId"), packId: r.id("packId"), pickedAt: r.nullableIso("pickedAt") };
+  },
+  // The parent's menu choice for one pack (PRD B1). One live record per pack.
+  packChoices(r) {
+    return { id: r.id("id"), date: r.iso("date"), packId: r.id("packId"), choice: r.oneOf("choice", PACK_CHOICES) };
+  },
+  // One subject's result for one term, typed by the parent (PRD I1), with an
+  // optional outside measure next to it (K1). Parent only; never sent anywhere.
+  results(r, source, path, errors) {
+    const subject = r.shortText("subject");
+    if (!subject.trim()) errors.push(`${path}.subject is missing.`);
+    return {
+      id: r.id("id"),
+      date: r.iso("date"),
+      term: r.shortText("term"),
+      subject,
+      grade: r.text("grade", 40),
+      note: r.text("note", MAX_ANSWER),
+      otherWhat: r.shortText("otherWhat"),
+      otherResult: r.text("otherResult", 40),
+      otherDate: r.nullableIso("otherDate"),
+    };
+  },
+  // A school report the parent attached (PRD I2). Only these details are here;
+  // the file itself is in IndexedDB under fileKey, stays on the device, and is
+  // never part of an export.
+  reports(r) {
+    return {
+      id: r.id("id"),
+      date: r.iso("date"),
+      term: r.shortText("term"),
+      fileName: r.text("fileName", 120),
+      mimeType: r.oneOf("mimeType", REPORT_TYPES),
+      bytes: r.number("bytes", 0, 1e9),
+      fileKey: r.id("fileKey"),
+    };
+  },
+  // A child's "I'd like to try..." and the parent's answer (PRD B3).
+  themeRequests(r, source, path, errors) {
+    const text = r.shortText("text");
+    const packId = r.optionalId("packId");
+    if (!text.trim() && !packId) errors.push(`${path} needs a few words or a pack.`);
+    return {
+      id: r.id("id"),
+      date: r.iso("date"),
+      text,
+      packId,
+      answer: r.nullableOneOf("answer", REQUEST_ANSWERS),
+      answeredAt: r.nullableIso("answeredAt"),
+    };
   },
   // One tag from an answer to a parent tap question. A tag with no evidence is a
   // hypothesis the child can correct. date is when it was said; who said it.
@@ -528,6 +595,9 @@ function buildStudent(source, path, errors) {
       source.customUniversities, `${path}.customUniversities`, errors,
     ),
   };
+  student.showUnisFrom = source.showUnisFrom === undefined || source.showUnisFrom === null
+    ? DEFAULT_SHOW_UNIS_FROM
+    : r.oneOf("showUnisFrom", SCHOOL_YEARS);
   student.starter = buildStarter(source.starter, `${path}.starter`, errors);
   for (const kind of COLLECTIONS) {
     student[kind] = buildEntries(kind, source[kind], `${path}.${kind}`, errors);

@@ -16,6 +16,7 @@ import { audienceFor, matchPacks, NOBODY, shapeMilestones } from "./matcher.js";
 import { activeProject, createProject, lastActive, pendingClaim, rungsReached } from "./profile.js";
 import { RUNG_KEYS } from "./schema.js";
 import { currentTerm } from "./terms.js";
+import { isAllowed, packChoice } from "./menu.js";
 
 export const MILESTONE_DOMAIN = "milestone";
 // Where a child can say they got stuck (F9 in docs/SPEC_DISCOVERY.md).
@@ -49,7 +50,7 @@ const NO_TAG = ["other", "none"];
 // app has nothing real to suggest, so it keeps its older first steps.
 export function hasParentAnswers(student) {
   return live(student.interests).some(
-    (i) => i.who === "parent" && i.question !== "avoids" && i.question !== "helpWith" && !NO_TAG.includes(i.tag),
+    (i) => i.who === "parent" && !["avoids", "helpWith", "goodAt"].includes(i.question) && !NO_TAG.includes(i.tag),
   );
 }
 
@@ -65,23 +66,37 @@ function otherStarter(pack, starter) {
   return pack.starters.find((s) => s !== starter) ?? null;
 }
 
-// Only packs marked `reviewed: true` reach the child (docs/AUDIT.md, finding 4).
-// A project already going keeps its pack (filmProject reads the full data).
-export function childPackData(data = packData) {
+// Only packs marked `reviewed: true` reach the child (docs/AUDIT.md, finding 4),
+// and, with a student, only packs the parent allows on the menu (PRD B1, menu.js).
+// A project already going keeps its pack (filmProject reads the full data). The
+// fallback is not on the menu: it holds generic starters, not an interest.
+export function childPackData(data = packData, student = null) {
   return {
     ...data,
-    packs: data.packs.filter((p) => p.reviewed === true),
+    packs: data.packs.filter((p) => p.reviewed === true && (!student || isAllowed(student, p.id))),
     fallback: data.fallback?.reviewed === true ? data.fallback : null,
   };
 }
 
+// What the parent may see suggested: every pack except those set to Hidden.
+// Not now packs stay, so the parent can see what fits and change their mind.
+export function parentPackData(data = packData, student = null) {
+  return { ...data, packs: data.packs.filter((p) => !student || packChoice(student, p.id) !== "hidden") };
+}
+
 // What to offer now: the matched pack and starter, and a second starter for
-// "Which would you rather make?". Null when no reviewed pack fits. The parent's
-// cards screen passes reviewedOnly: false, to see the pack it is reviewing.
+// "Which would you rather make?". Null when no reviewed, allowed pack fits. The
+// parent's screens pass reviewedOnly: false, to see the pack they are reviewing
+// (Hidden packs stay out).
 export function suggestion(student, data = packData, { reviewedOnly = true } = {}) {
-  if (reviewedOnly) data = childPackData(data);
+  const full = data;
+  data = reviewedOnly ? childPackData(data, student) : parentPackData(data, student);
   const result = matchPacks(student, data);
   if (!result) return null;
+  // The generic fallback is for a child whose answers fit no pack. When a pack
+  // does fit but the parent holds it back (Not now or Hidden), the child gets
+  // nothing rather than a stand-in, so the menu is never worked around (PRD B1).
+  if (reviewedOnly && result.kind === "fallback" && matchPacks(student, { ...full, fallback: null })) return null;
   const pack = findPack(result.packId, data);
   const starter = findStarter(pack, result.starterId);
   let other = null;
@@ -98,7 +113,7 @@ export function suggestion(student, data = packData, { reviewedOnly = true } = {
 // for later (no deadline, no count). Packs the child already has a project in
 // are left out, so nothing is offered twice.
 export function shelfIdeas(student, data = packData) {
-  const shown = childPackData(data);
+  const shown = childPackData(data, student);
   const result = matchPacks(student, shown);
   if (!result) return [];
   const used = new Set(live(student.projects).map((p) => p.pack).filter(Boolean));

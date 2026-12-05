@@ -2,7 +2,7 @@
 
 import { flap, h } from "../dom.js";
 import {
-  GUIDE_AI, GUIDE_BEYOND, GUIDE_CHECKED, GUIDE_COMPETITIONS, GUIDE_COUNSELLOR, GUIDE_LEAD, GUIDE_MONEY,
+  GUIDE_AI, GUIDE_ASKS, GUIDE_ASKS_REVIEWED, GUIDE_BEYOND, GUIDE_CHECKED, GUIDE_COMPETITIONS, GUIDE_COUNSELLOR, GUIDE_LEAD, GUIDE_MONEY,
   GUIDE_NOTE, GUIDE_YOU,
   GUIDE_REWARDS, GUIDE_STAND_OUT, GUIDE_YEARS,
 } from "../../data/parent-guide.js";
@@ -13,6 +13,7 @@ import { PROFILE_PARTS } from "../../data/profile.js";
 import { currentSchoolYear, deriveBranch, startYearOfSchoolYear } from "../branch.js";
 import { schoolYearLabel } from "../roadmap.js";
 import { shown } from "../../data/pilot.js";
+import { EXAM_MAP, EXAM_MAP_SOURCE } from "../../data/exams.js";
 
 // Up to this school year, "How to help your child stand out" sits right under This year.
 const STAND_OUT_FIRST_UNTIL = 9;
@@ -113,7 +114,54 @@ function counsellorQuestions(student, current) {
   ]));
 }
 
-export function parentGuide(student, { ui, today = new Date() }) {
+// Which stage's lines come first: Year 8-9 when the school year is unknown.
+export function askStage(current) {
+  if (current === null || current <= 9) return "8-9";
+  return current <= 11 ? "10-11" : "12-13";
+}
+
+// PRD J2: the five things almost every university asks for, academic results
+// first, each with what to do at this child's stage first and its sources.
+function asksFold(student, current, app) {
+  const stage = askStage(current);
+  const order = [stage, ...["8-9", "10-11", "12-13"].filter((s) => s !== stage)];
+  return h("div", { class: "stack", "data-asks": "" },
+    !GUIDE_ASKS_REVIEWED && h("span", { class: "tag tag-unverified", "data-draft": "" }, "Drafted by Claude · check first"),
+    h("p", {}, GUIDE_ASKS.intro),
+    GUIDE_ASKS.items.map((item) => h("article", { class: "note stack", "data-ask": item.key },
+      h("h4", { class: "row-title" }, item.title),
+      h("p", { class: "row-detail" }, item.what),
+      h("dl", { class: "answers" }, order.map((s) => [
+        h("dt", {}, s === stage ? `Year ${s} (now)` : `Year ${s}`),
+        h("dd", { "data-stage": s }, item.stages[s]),
+      ])),
+      item.key === "results" && app && h("div", { class: "actions" },
+        h("button", { type: "button", class: "btn", "data-open-results": "", onclick: () => app.openParent("planning", "results") },
+          `Open ${student.nickname}'s results`)),
+      item.sources.map(sourceLine))));
+}
+
+// PRD I4, first part (Q7): which exams and results feed which decision, this
+// year's rows marked. Each row carries its PATHWAY_INFO status.
+function examsFold(current) {
+  return h("div", { class: "stack", "data-exams": "" },
+    h("p", {}, "Which exams and results feed which decision, from Year 9 to Year 13. The timing follows one school's calendar; check yours."),
+    h("div", { class: "row-grid" }, EXAM_MAP.map((row, i) => {
+      const now = current !== null && row.years.includes(current);
+      return h("article", { class: "note stack", "data-exam-row": String(i), "data-now": now ? "" : null },
+        h("p", { class: "mono" }, now ? `${row.when} · this year` : row.when),
+        h("h4", { class: "row-title" }, row.exam),
+        h("p", {}, row.decides),
+        h("div", { class: "row-meta" },
+          row.status === "verified"
+            ? h("span", { class: "tag tag-verified" }, "Checked")
+            : h("span", { class: "tag tag-unverified" }, "To check"),
+          row.note && h("span", { class: "hint" }, row.note)));
+    })),
+    h("p", { class: "hint" }, `Source: ${EXAM_MAP_SOURCE}.`));
+}
+
+export function parentGuide(student, { ui, app = null, today = new Date() }) {
   const current = currentSchoolYear(student, today);
   const now = GUIDE_YEARS.find((y) => y.year === current);
   const others = GUIDE_YEARS.filter((y) => y !== now);
@@ -150,6 +198,8 @@ export function parentGuide(student, { ui, today = new Date() }) {
         yearBody(now, student),
       ),
     standOutFirst && standOutFold,
+    fold("asks", "What every university asks for", asksFold(student, current, app)),
+    fold("exams", "Which exams decide what", examsFold(current)),
     h("h3", { class: "subhead" }, now ? "Other years" : "Year by year"),
     others.map((entry) => fold(`year-${entry.year}`, yearTitle(entry, student), yearBody(entry, student))),
     h("h3", { class: "subhead" }, "Get ahead"),

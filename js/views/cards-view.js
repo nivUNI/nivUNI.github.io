@@ -4,6 +4,7 @@
 
 import { banner, flap, h } from "../dom.js";
 import { filmProject, hasParentAnswers, suggestion } from "../film.js";
+import { CHOICE_LABELS, packChoice } from "../menu.js";
 import { activeProject } from "../profile.js";
 import {
   cardsFor, cardsForChildNow, cardsPack, checkCard, childWaitReason, isPastCard, laterStep, pickCard, toCheckCount,
@@ -37,6 +38,7 @@ function visibilityLine(student, pack, card) {
   const later = laterStep(student, card);
   const step = later && pack.arc[later - 1]?.title;
   if (!wait) return later ? `${name} can see this now, marked "For later: step ${later}${step ? ` (${step})` : ""}".` : `${name} can see this now.`;
+  if (wait.kind === "menu") return `Checked, but you set ${pack.name} to Not now, so ${name} doesn't see it.`;
   if (wait.kind === "project") return `Checked. ${name} sees it once a project from ${pack.name} is going.`;
   if (wait.kind === "over") return `Checked, but this round is over. ${name} sees it again once a new date is added.`;
   return `Checked, but held back by your answer on who ${name} is happy to show work to.`;
@@ -100,6 +102,12 @@ export function packWaitingNote(student) {
   if (filmProject(student) || activeProject(student) || !hasParentAnswers(student)) return null;
   if (suggestion(student)) return null;
   const pack = cardsPack(student);
+  // The idea that fits is one the parent has not allowed (PRD B1).
+  if (pack && packChoice(student, pack.id) !== "allowed") {
+    return banner("info",
+      `${pack.name} fits ${student.nickname}'s answers. You set it to ${CHOICE_LABELS[packChoice(student, pack.id)]}, ` +
+      `so ${student.nickname} doesn't see it. Change it under "What can show up" below.`);
+  }
   return banner("info",
     `${student.nickname}'s first idea is not ready yet. Ideas for ${pack?.name ?? "this interest"} are still being ` +
     `checked by a person before any child sees them. Until then ${student.nickname} sees ` +

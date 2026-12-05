@@ -31,6 +31,19 @@ export function currentSchoolYear(student, date) {
   return student.schoolYear + (academicYearStart(date) - student.schoolYearSetFor);
 }
 
+// PRD J1 (5 Dec 2026): university names, rankings and requirements reach the
+// child only from the school year the parent set (Year 10 unless changed).
+// With no school year set, the app cannot tell, so it keeps them hidden.
+export function canSeeUniversities(student, date = new Date()) {
+  const year = currentSchoolYear(student, date);
+  if (year === null) return false;
+  return year >= (student.showUnisFrom ?? 10);
+}
+
+// Words that mark a line as being about universities or admissions, for screens
+// that drop such lines for a child who does not see universities yet.
+export const UNIVERSITY_WORDS = /universit|ucas|admission/i;
+
 // Calendar year in which the given school year starts.
 export function startYearOfSchoolYear(student, schoolYear) {
   if (student.schoolYear === null || student.schoolYearSetFor === null) return null;

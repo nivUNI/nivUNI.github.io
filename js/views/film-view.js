@@ -4,7 +4,8 @@
 // parent has answered the starter questions.
 
 import { flap, h, icon } from "../dom.js";
-import { activeProject, withStatus } from "../profile.js";
+import { activeProject, createSkip, withStatus } from "../profile.js";
+import { ideaSkipKey } from "../menu.js";
 import { STATUS_CHOICES } from "../../data/packs.js";
 import {
   audienceLine, beginReflection, chooseStarter, filmProject, filmQuiet, finishSmallBit, hasParentAnswers, journey, saveStatus,
@@ -90,7 +91,11 @@ function pickScreen(student, app, offer) {
     h("h2", { class: "section-title" }, "Which would you rather make?"),
     h("div", { class: "film-choices" }, [offer.main, offer.other].filter((x) => x.starter).map(tile)),
     h("p", { class: "hint" }, "No wrong answer. You can change it later."),
-    h("button", { type: "button", class: "btn", onclick: () => { state.pick = false; app.redraw(); } }, "Skip for now"));
+    // Counted for the parent's mismatch line (PRD A4); nothing changes for the child.
+    h("button", {
+      type: "button", class: "btn",
+      onclick: () => { state.pick = false; app.saveEntry("skippedNudges", createSkip(ideaSkipKey(offer.main.pack.id)), "OK. It's still here if you want it."); },
+    }, "Skip for now"));
 }
 
 // No reviewed pack fits yet: nothing to make, and no unchecked text shown.

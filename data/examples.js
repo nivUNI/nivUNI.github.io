@@ -59,3 +59,30 @@ export const EXAMPLE_STATUS_LABELS = {
 };
 
 export const EXAMPLE_PROMPT = "Read it. What would you do differently?";
+
+// PRD C2: one real, sourced example per pack, shown on its C1 value card.
+// Official admissions pages only; summaries are our own paraphrase, names left
+// out. "checked: false" means it comes from a search summary and has not been
+// read on the page yet: the card shows "To check". A pack with no example says
+// so; never invent one. Searched 5 Dec 2026 (Johns Hopkins "Essays That
+// Worked" blocks automated reading, so most pages could only be found, not read).
+export const PACK_EXAMPLES = {
+  "making-3d": {
+    status: "partial",
+    checked: true,
+    title: "The family fixer",
+    summary: "A student repaired things and 3D-printed parts for family and friends, including a request from a friend. Partial match: an essay about the work, not a write-up of one project.",
+    why: null,
+    source: "Johns Hopkins University, Essays That Worked",
+    url: "https://apply.jhu.edu/hopkins-insider/being-the-handyman/",
+  },
+  "food-science": {
+    status: "partial",
+    checked: false,
+    title: "Baking as a way to connect",
+    summary: "A student wrote about baking. Partial match: the essay is about what baking taught them, not a food science test.",
+    why: "The admissions team said it showed a commitment to excellence, building community and solving problems (from a search summary; to check on the page).",
+    source: "Johns Hopkins University, Essays That Worked",
+    url: "https://apply.jhu.edu/es/hopkins-insider/the-secret-ingredient-is-connection/",
+  },
+};

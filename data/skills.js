@@ -10,6 +10,7 @@
 // SKILL_SOURCES. `checked: false` shows "To check" in the app (no verification
 // step for the basic version; the tag stays until someone reads the page).
 // `parts`: keys of PROFILE_PARTS in data/profile.js.
+// `key`: our id for the skill (SKILL_KEYS in js/schema.js); stored in tags as skill:<key>.
 // Research: docs/research/university-skills-language.md.
 
 export const SKILLS_INTRO =
@@ -39,6 +40,7 @@ export const SKILL_SOURCES = {
 
 export const SKILLS = [
   {
+    key: "listening",
     name: "Listening",
     means: "Receiving, retaining and processing information",
     universities: [
@@ -49,6 +51,7 @@ export const SKILLS = [
     parts: ["voice"],
   },
   {
+    key: "speaking",
     name: "Speaking",
     means: "Transmitting information or ideas",
     universities: [
@@ -59,6 +62,7 @@ export const SKILLS = [
     parts: ["voice"],
   },
   {
+    key: "problem_solving",
     name: "Problem Solving",
     means: "Finding solutions to challenges",
     universities: [
@@ -69,6 +73,7 @@ export const SKILLS = [
     parts: ["beyond"],
   },
   {
+    key: "creativity",
     name: "Creativity",
     means: "Using imagination and generating new ideas",
     universities: [
@@ -79,6 +84,7 @@ export const SKILLS = [
     parts: ["impact", "proof"],
   },
   {
+    key: "adapting",
     name: "Adapting",
     means: "Using tactics and strategies to overcome setbacks and achieve goals",
     universities: [
@@ -89,6 +95,7 @@ export const SKILLS = [
     parts: ["depth"],
   },
   {
+    key: "planning",
     name: "Planning",
     means: "Setting clear, tangible goals and devising a robust route to achieving them",
     universities: [
@@ -99,6 +106,7 @@ export const SKILLS = [
     parts: ["depth"],
   },
   {
+    key: "leadership",
     name: "Leadership",
     means: "Supporting, encouraging and motivating others to achieve a shared goal.",
     universities: [{ text: "\"Leadership\" (US teacher form)", source: "commonApp" }],
@@ -106,6 +114,7 @@ export const SKILLS = [
     parts: ["impact"],
   },
   {
+    key: "teamwork",
     name: "Teamwork",
     means: "Working cooperatively with others towards achieving a shared goal.",
     universities: [
@@ -136,3 +145,5 @@ export const SKILLS_BEYOND = [
     parts: ["voice"],
   },
 ];
+
+export const skillByKey = (key) => SKILLS.find((s) => s.key === key) ?? null;

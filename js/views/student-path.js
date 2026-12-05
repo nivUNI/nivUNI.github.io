@@ -3,6 +3,7 @@ import { flap, h, icon } from "../dom.js";
 import { buildRoadmap } from "../roadmap.js";
 import { buildFocus, whenText } from "../focus.js";
 import { yearPath } from "./year-path.js";
+import { canSeeUniversities, UNIVERSITY_WORDS } from "../branch.js";
 
 function statusTag(row) {
   return row.status === "verified"
@@ -26,13 +27,13 @@ function decisionCard({ row, kind, student: words }) {
       ),
     ),
     h("p", { class: "explain" }, words.what),
-    h("p", { class: "explain" }, h("strong", {}, "Why it matters: "), words.why),
+    words.why && h("p", { class: "explain" }, h("strong", {}, "Why it matters: "), words.why),
     words.unchecked &&
       h("p", { class: "row-meta" },
         h("span", { class: "tag tag-unverified" }, "Unverified"),
         h("span", { class: "hint" }, words.unchecked)),
-    h("p", { class: "hint" }, "Think about:"),
-    h("ol", { class: "questions" }, words.questions.map((q) => h("li", {}, q))),
+    words.questions.length > 0 && h("p", { class: "hint" }, "Think about:"),
+    words.questions.length > 0 && h("ol", { class: "questions" }, words.questions.map((q) => h("li", {}, q))),
     h("div", { class: "row-meta" }, statusTag(row)),
   );
 }
@@ -85,9 +86,41 @@ function yearPanel(year, { currentYear, openKeys, studentId, openProject }) {
   );
 }
 
+// PRD J1: before the year the parent set, the child's path leaves out every
+// decision and row whose title is about universities or admissions, and drops
+// the sentences that mention them from the rest (so "Pick your (I)GCSE
+// subjects" stays, without "Universities look at these results").
+const aboutUnis = (text) => typeof text === "string" && UNIVERSITY_WORDS.test(text);
+const scrubText = (text) => (typeof text === "string"
+  ? text.split(/(?<=[.?!])\s+/).filter((s) => !aboutUnis(s)).join(" ")
+  : text);
+
+function withoutUniversities(focus) {
+  const keepDecision = (d) => !aboutUnis(d.row.title) && !aboutUnis(d.student?.heading) && !aboutUnis(d.short);
+  const scrubDecision = (d) => ({
+    ...d,
+    row: { ...d.row, detail: scrubText(d.row.detail) },
+    student: {
+      ...d.student,
+      what: scrubText(d.student.what),
+      why: scrubText(d.student.why),
+      unchecked: scrubText(d.student.unchecked),
+      questions: (d.student.questions ?? []).filter((q) => !aboutUnis(q)),
+    },
+  });
+  const years = focus.years.map((y) => ({
+    ...y,
+    decisions: y.decisions.filter(keepDecision).map(scrubDecision),
+    others: y.others.filter((r) => !aboutUnis(r.title)).map((r) => ({ ...r, detail: scrubText(r.detail) })),
+  }));
+  const keep = new Map(years.map((y) => [y.key, y]));
+  return { ...focus, years, upcoming: focus.upcoming.map((y) => keep.get(y.key)).filter((y) => y.decisions.length > 0) };
+}
+
 export function studentPath(student, ui, openStudent = null) {
   const roadmap = buildRoadmap(student);
-  const focus = buildFocus(roadmap);
+  const built = buildFocus(roadmap);
+  const focus = canSeeUniversities(student) ? built : withoutUniversities(built);
   const context = {
     currentYear: roadmap.currentYear, openKeys: ui.open, studentId: student.id,
     openProject: openStudent && (() => openStudent("project")),

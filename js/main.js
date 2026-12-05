@@ -164,6 +164,11 @@ async function start() {
       change(() => store.saveEntry(activeStudent().id, kind, entry), success),
     removeEntry: (kind, id, success) =>
       change(() => store.removeEntry(activeStudent().id, kind, id), success),
+    // PRD I2: a school report, kept on this device only.
+    saveReport: (report, data, success) =>
+      change(() => store.saveReport(activeStudent().id, report, data), success),
+    removeReport: (id) => change(() => store.removeReport(activeStudent().id, id), "Report removed from this device."),
+    getReportFile: (key) => store.getReportFile(key),
     markSeen: () => {
       const id = activeStudent().id;
       settings.set("parentSeenAt", { ...settings.get("parentSeenAt"), [id]: new Date().toISOString() });

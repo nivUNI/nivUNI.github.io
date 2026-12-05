@@ -103,6 +103,76 @@ const MCC = source(
   true,
 );
 
+// PRD J2: what universities in the UK, US and Singapore all ask for, in five
+// parts, academic results first. Facts mirror PATHWAY_INFO.md (sections 2 and 8)
+// with their sources; the stage lines are Claude's draft advice ("Drafted by
+// Claude · check first" until the owner reviews them). stages: the line for
+// Years 8-9, 10-11 and 12-13; the view shows the child's stage first.
+export const GUIDE_ASKS_REVIEWED = false;
+export const GUIDE_ASKS = {
+  intro: "Before choosing any university, these five things are asked for almost everywhere. Academic results come first.",
+  items: [
+    {
+      key: "results",
+      title: "Academic results",
+      what: "School grades in the subjects that matter for the course: final grades, or predicted grades in the UK.",
+      stages: {
+        "8-9": "Keep maths, reading and writing strong. Type each term's results in Plan → Results to see the trend.",
+        "10-11": "Subject choices for the last two years decide which courses stay open. Check them against the Year plan.",
+        "12-13": "Final or predicted grades decide offers. Ask the school how predictions are made.",
+      },
+      sources: [source("Yale: academic potential first", "https://admissions.yale.edu/what-yale-looks-for", true)],
+    },
+    {
+      key: "tests",
+      title: "Admissions tests",
+      what: "Some courses and countries add a test: in the UK, TMUA, ESAT, TARA, LNAT or UCAT for some courses; in the US, the SAT or ACT, required or optional by university.",
+      stages: {
+        "8-9": "No test preparation. Strong maths and wide reading are the preparation.",
+        "10-11": "Find which tests the likely courses use; they change, so check again in Year 11.",
+        "12-13": "US tests are usually first sat in Year 12. UK tests are sat in October or January, once per cycle.",
+      },
+      sources: [
+        source("Oxford: which course uses which test (TO VERIFY)", "https://www.ox.ac.uk/admissions/undergraduate", false),
+        source("College Board: what's on the SAT", "https://satsuite.collegeboard.org/sat/whats-on-the-test", true),
+      ],
+    },
+    {
+      key: "writing",
+      title: "Own writing",
+      what: "A personal statement (UK: three questions, 4,000 characters in all) or essays (US). It must be the student's own.",
+      stages: {
+        "8-9": "Your child writes and talks about their own work often: the voice logs and reflections in this app are practice.",
+        "10-11": "Keep a short record of what they did and what they learned. It becomes the raw material later.",
+        "12-13": "Your child writes it. You can ask questions; don't write or rewrite it.",
+      },
+      sources: [source("UCAS: the new personal statement", "https://www.ucas.com/applying/applying-to-university/writing-your-personal-statement/the-new-personal-statement-for-2026-entry", true)],
+    },
+    {
+      key: "references",
+      title: "References",
+      what: "Letters from teachers who know the student's work; US universities usually ask for two teachers and a counsellor.",
+      stages: {
+        "8-9": "Let teachers and coaches see real work. An adult who knows one project well is worth more than a famous name.",
+        "10-11": "Notice which teachers know your child best, in and out of class.",
+        "12-13": "Your child asks the teachers early and tells them what they did.",
+      },
+      sources: [MIT_LETTERS, source("Yale: two teachers who know you", "https://admissions.yale.edu/what-yale-looks-for", true)],
+    },
+    {
+      key: "activities",
+      title: "Activities with depth",
+      what: "Two or three things done over time, beyond school, with real results. In this app, these are the six parts of the profile.",
+      stages: {
+        "8-9": "Try a few things. One project going is plenty.",
+        "10-11": "Go deeper in one or two. Put work in front of people outside the family.",
+        "12-13": "Keep going, hand it on or teach it. Depth beats a long list.",
+      },
+      sources: [MCC],
+    },
+  ],
+};
+
 export const GUIDE_REWARDS = {
   intro: "Grades in hard subjects come first everywhere. What comes second differs.",
   cards: [

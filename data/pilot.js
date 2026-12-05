@@ -5,10 +5,12 @@
 // money     parent Plan → Money
 // agree     "Do we agree?" in both views
 // start     student More → Start now (Words, Maths, Reading practice)
+// childQuestions  the child's own starter questions and the side-by-side view
+//           (PRD A1 MVP, 5 Dec 2026: only the parent answers; PRD A3 brings them back)
 // strength  the strength guess and its four-week guide (shown again from
 //           4 Dec 2026: the strengths step is part of the pilot, docs/DIRECTION.md)
 
-export const PILOT_HIDDEN = new Set(["money", "agree", "start"]);
+export const PILOT_HIDDEN = new Set(["money", "agree", "start", "childQuestions"]);
 
 export const shown = (key, hidden = PILOT_HIDDEN) => !hidden.has(key);
 

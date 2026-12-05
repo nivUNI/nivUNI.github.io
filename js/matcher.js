@@ -20,7 +20,7 @@ import packData, { MODES } from "../data/packs.js";
 import { live } from "./entries.js";
 
 // How much each question's tag counts. Help-with and avoids do not pick a pack.
-export const QUESTION_WEIGHT = { longTime: 3, makes: 3, wantToTry: 2, helpWith: 0, avoids: 0, share: 0, stuck: 0, status: 0 };
+export const QUESTION_WEIGHT = { longTime: 3, makes: 3, wantToTry: 2, helpWith: 0, avoids: 0, share: 0, stuck: 0, status: 0, goodAt: 0 };
 // The child's own tap outranks the parent's guess.
 export const STUDENT_FACTOR = 2;
 // A second pack within this share of the first is "close": offer a combined project.
@@ -35,6 +35,8 @@ const base = (tag) => tag.split(":")[0];
 const MODE_OF = {
   film: "make", "3d": "build", cook: "make", design: "make", write: "make", music: "perform", build: "build", games: "build",
   research: "research", "help:organise": "organise",
+  // Areas from the 4-card first questions (PRD A1), for a child whose picks match no pack.
+  "area:hands": "build", "area:screens": "make", "area:words": "research", "area:people": "organise", "area:food": "make",
 };
 
 function weightOf(interest) {

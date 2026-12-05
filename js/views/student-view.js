@@ -11,6 +11,7 @@ import { agreePanel } from "./agree-view.js";
 import { studentNextStep, studentProject, taskProjectLine } from "./record-view.js";
 import { filmTab, filmToday, tabLabelFor } from "./film-view.js";
 import { shown } from "../../data/pilot.js";
+import { canSeeUniversities } from "../branch.js";
 
 // One playable address per recording while the app is open.
 const playable = new Map();
@@ -218,7 +219,8 @@ export function studentView(app) {
       label: "Do we agree?",
       content: h("section", { class: "stack" }, h("h2", { class: "section-title" }, "Do we agree?"), agreePanel(student, app, "student")),
     },
-    chosenUniversities(student).length > 0 && {
+    // PRD J1: only from the year the parent set (Year 10 by default).
+    canSeeUniversities(student) && chosenUniversities(student).length > 0 && {
       key: "universities",
       label: "Universities",
       content: studentUniversities(student, app),

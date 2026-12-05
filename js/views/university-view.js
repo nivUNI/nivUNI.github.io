@@ -1,9 +1,10 @@
 // The family's university wish list: parents choose or add, the student sees why and how.
 import { banner, field, flap, h, select } from "../dom.js";
 import { UNIVERSITIES, UNIVERSITY_CHECKED, UNIVERSITY_CYCLE } from "../../data/universities.js";
-import { currentSchoolYear } from "../branch.js";
-import { CUSTOM_COUNTRIES, newId } from "../schema.js";
+import { canSeeUniversities, currentSchoolYear } from "../branch.js";
+import { CUSTOM_COUNTRIES, newId, SCHOOL_YEARS } from "../schema.js";
 import { logoFor } from "../logos.js";
+import { compareUniversities, needLines } from "../uni-asks.js";
 
 const EXPLORING_UNTIL = 10;
 
@@ -72,7 +73,7 @@ function part(title, items, family) {
 // The three parts in the usual order, or, for a student still exploring, what
 // the university looks for first and the grades, tests and deadlines folded.
 function cardParts(u, family, exploring) {
-  const need = part("What you need", u.need, family);
+  const need = part("What you need", family ? u.need : needLines(u), family);
   const look = part("What they look for", u.look, family);
   const standOut = part("How to stand out", u.standOut, family);
   if (!exploring) return [need, look, standOut];
@@ -178,6 +179,60 @@ function addForm(onAdd) {
   );
 }
 
+// PRD J1: "Show universities to my child from Year ...". Default Year 10. Until
+// then university names, rankings and requirements stay on the parent's screens.
+function showFromSetting(student, onSave) {
+  const years = SCHOOL_YEARS.filter((y) => y >= 8);
+  const pick = select("show-unis-from", String(student.showUnisFrom ?? 10),
+    years.map((y) => [String(y), `Year ${y}${y === 10 ? " (suggested)" : ""}`]));
+  pick.addEventListener("change", () => onSave({ showUnisFrom: Number(pick.value) }));
+  const now = currentSchoolYear(student, new Date());
+  return h("section", { class: "card stack", "data-show-unis": "" },
+    field(`Show universities to ${student.nickname} from`, pick,
+      "Before then, university names, rankings and requirements stay on your screens only. " +
+      `${student.nickname} still sees what their project builds and the six parts.`),
+    h("p", { class: "hint", role: "status" }, canSeeUniversities(student)
+      ? `${student.nickname} sees universities now.`
+      : now === null
+        ? `Set ${student.nickname}'s school year in Settings; until then universities stay hidden from them.`
+        : `${student.nickname} is in Year ${now}, so they don't see universities yet.`));
+}
+
+// PRD J3: the chosen listed universities side by side, the same rows for each,
+// every cell with its status and source, and the rows where they differ named.
+function compareView(student, ui) {
+  const listed = UNIVERSITIES.filter((u) => student.universities.includes(u.id));
+  if (listed.length < 2) return null;
+  const { universities, rows } = compareUniversities(listed);
+  const differences = rows.filter((r) => r.differs).map((r) => r.summary);
+  const statusTag = (c) => {
+    if (c.status === "verified") return h("span", { class: "tag tag-verified" }, `Checked ${c.checked}`);
+    return h("span", { class: "tag tag-unverified" }, c.status === "unchecked" ? "Not checked" : "To check");
+  };
+  return flap(ui.open, `compare-unis-${student.id}`, `Compare side by side (${listed.length})`,
+    h("div", { class: "stack", "data-compare": "" },
+      h("p", { class: "hint" },
+        "The same rows for each. Nothing here is a guess: a row nobody has checked says so. Requirements differ by course and change every year."),
+      differences.length > 0 && h("div", { class: "stack", "data-differences": "" },
+        h("h4", { class: "row-title" }, "Where they differ"),
+        h("ul", { class: "plain-list" }, differences.map((text) => h("li", {}, text)))),
+      h("div", { class: "results-wrap" },
+        h("table", { class: "results-table compare-table", "data-compare-table": "" },
+          h("thead", {}, h("tr", {},
+            h("th", { scope: "col" }, "Asks for"),
+            universities.map((u) => h("th", { scope: "col" }, u.name)))),
+          h("tbody", {}, rows.map((r) => h("tr", { "data-row": r.key, "data-differs": r.differs ? "" : null },
+            h("th", { scope: "row" }, r.label, r.differs && h("span", { class: "tag tag-current" }, "Differs")),
+            r.cells.map((c) => h("td", { "data-status": c.status },
+              c.need && h("span", { class: "mono" }, c.need),
+              h("span", { class: c.status === "unchecked" ? "hint" : null }, c.text),
+              c.cutOff && h("span", { class: "hint", "data-cut-off": "" }, c.cutOff),
+              h("span", { class: "compare-meta" }, statusTag(c), " ",
+                h("a", { href: c.source, target: "_blank", rel: "noopener noreferrer" }, "Source"))))))))),
+      student.customUniversities.length > 0 &&
+        h("p", { class: "hint" }, "Universities your family added aren't compared: their notes are in your own words.")));
+}
+
 export function universityPicker(student, { ui, onSave }) {
   const boxes = [];
   const count = h("span", { class: "mono", "aria-live": "polite" });
@@ -253,19 +308,23 @@ export function universityPicker(student, { ui, onSave }) {
 
   recount();
   const chosen = chosenUniversities(student);
+  const childSees = canSeeUniversities(student);
   return h(
     "div",
     { class: "uni-layout" },
     h(
       "div",
       { class: "stack" },
+      showFromSetting(student, onSave),
       h(
         "p",
         {},
         isExploring(student)
           ? `Exploring (up to Year ${EXPLORING_UNTIL}): pick any that interest your family. Nothing is decided, and you can change this at any time.`
           : "Shortlist: you can still change it.",
-        ` ${student.nickname} sees a summary of each on the Student screen.`,
+        childSees
+          ? ` ${student.nickname} sees a summary of each on the Student screen.`
+          : ` For now this list is yours only: ${student.nickname} doesn't see it.`,
       ),
       // The save bar stays in view while the list is on screen, and no further.
       h("div", { class: "stack" },
@@ -287,6 +346,7 @@ export function universityPicker(student, { ui, onSave }) {
           u.url &&
             h("a", { class: "official", href: u.url, target: "_blank", rel: "noopener noreferrer" },
               `${u.name} web page ↗`))),
+      compareView(student, ui),
       own.length > 0 &&
         h("div", { class: "stack" },
           h("h3", { class: "subhead" }, "Added by your family"),

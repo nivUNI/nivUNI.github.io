@@ -11,6 +11,8 @@ import { reflectionCard } from "./student-view.js";
 import { guardrailsPanel } from "./guardrails-view.js";
 import { comingUpPanel } from "./coming-up-view.js";
 import { packWaitingNote, parentCards, parentFilmRules } from "./cards-view.js";
+import { menuSection } from "./menu-view.js";
+import { resultsPanel } from "./results-view.js";
 import { moneyPanel } from "./money-view.js";
 import { agreePanel } from "./agree-view.js";
 import { live } from "../entries.js";
@@ -87,6 +89,7 @@ export function parentView(app) {
         { class: "stack" },
         packWaitingNote(student),
         parentProjects(student, app),
+        menuSection(student, app),
         parentFilmRules(student, app),
         parentCards(student, app),
         block("Tasks", tasksPanel(student, app)),
@@ -96,13 +99,15 @@ export function parentView(app) {
       ),
     },
     plan: { key: "plan", label: "Year plan", content: roadmapSection(student, { ui, onSixthForm: app.setSixthForm }) },
+    // PRD I1, K1: each term's results, typed by the parent. Parent only.
+    results: { key: "results", label: "Results", content: resultsPanel(student, app) },
     universities: {
       key: "universities",
       label: `Universities (${chosen})`,
       content: universityPicker(student, { ui, onSave: app.setUniversities }),
     },
     money: { key: "money", label: "Money", content: block("Money planner", moneyPanel(student, app)) },
-    guide: { key: "guide", label: "Guide", content: parentGuide(student, { ui }) },
+    guide: { key: "guide", label: "Guide", content: parentGuide(student, { ui, app }) },
     profile: { key: "profile", label: "Settings", content: h("div", { class: "split split-wide-first" }, profile, pinSettings(app)) },
     data: { key: "data", label: "Backup and privacy", content: h("div", { class: "split" }, backup, privacy) },
     pilot: { key: "pilot", label: "Pilot", content: block("Pilot summary", pilotPanel(student, app)) },
@@ -121,14 +126,14 @@ export function parentView(app) {
       : tabs(ui, `parent-${key}`, parts, { className: "subtabs", label }),
     };
   };
-  const { term, checkin, coming, agree, child, plan, universities, money, guide, data } = sections;
+  const { term, checkin, coming, agree, child, plan, results, universities, money, guide, data } = sections;
   return h(
     "main",
     { class: "parent has-tabs" },
     tabs(ui, "parent", [
       group("home", "Home", "home", [term, coming, agree, checkin]),
       group("record", "Child", "child", [child]),
-      group("planning", "Plan", "plan", [plan, universities, money, guide]),
+      group("planning", "Plan", "plan", [plan, results, universities, money, guide]),
       group("more", "More", "more", [sections.profile, data, sections.pilot]),
     ], { className: "main-tabs", label: "Sections" }),
   );

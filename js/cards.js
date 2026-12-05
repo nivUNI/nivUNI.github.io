@@ -13,6 +13,7 @@ import { live, removeEntry, upsertEntry } from "./entries.js";
 import { audienceFor } from "./matcher.js";
 import { rungsReached } from "./profile.js";
 import { newId, nowIso, RUNG_KEYS } from "./schema.js";
+import { isAllowed } from "./menu.js";
 
 // ---- Dates: is this round open, coming up, or over? (4 Dec 2026) ----
 // Each card's `round` in data/packs.js holds YYYY-MM-DD dates the app can read:
@@ -130,11 +131,13 @@ export function cardsForChildNow(student, pack, today = todayIso()) {
 }
 
 // Why a card the parent checked is not on the child's screen now, or null when it
-// is. kind: "project" (no project from this pack is going), "over" (the round is
-// over), "audience" (held back by "who are they happy to show").
+// is. kind: "menu" (the parent set the pack to Not now or Hidden, PRD B1),
+// "project" (no project from this pack is going), "over" (the round is over),
+// "audience" (held back by "who are they happy to show").
 export function childWaitReason(student, pack, card, today = todayIso()) {
   const state = card.childVisible === undefined ? cardState(student, card, today) : card;
   if (!state.childVisible) return null;
+  if (pack && !isAllowed(student, pack.id)) return { kind: "menu" };
   if (filmProject(student)?.pack.id !== pack?.id) return { kind: "project" };
   if (!isJoinable(state)) return null;
   if (state.round?.kind === "past") return { kind: "over" };

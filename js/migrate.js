@@ -303,8 +303,42 @@ function migrateV8(data, report) {
   return { ...data, students, schemaVersion: 9 };
 }
 
+// Version 10 (5 Dec 2026, docs/PRD.md) adds the parent's pack menu, term
+// results, attached reports, the child's theme requests and the year from which
+// the child sees universities. A pack the child already has a project in starts
+// Allowed, so nothing the child started disappears; every other pack follows the
+// menu's default. The same step runs on records saved on this device before
+// version 10 (store.js), which carry no schema number of their own.
+export function upgradeStudentToV10(s, when = nowIso()) {
+  if (!isObject(s)) return s;
+  const packs = Array.isArray(s.projects)
+    ? [...new Set(s.projects.filter((p) => isObject(p) && !p.deletedAt && typeof p.pack === "string" && p.pack).map((p) => p.pack))]
+    : [];
+  const existing = Array.isArray(s.packChoices) ? s.packChoices : [];
+  const have = new Set(existing.filter((c) => isObject(c) && !c.deletedAt).map((c) => c.packId));
+  const added = packs.filter((id) => !have.has(id) && /^[A-Za-z0-9_-]{1,70}$/.test(id)).map((packId) => ({
+    // A fixed id, so two devices upgrading the same child do not make two records.
+    id: `pc-v10-${packId}`, date: when, packId, choice: "allowed", updatedAt: when, deletedAt: null,
+  }));
+  return {
+    ...s,
+    packChoices: [...existing, ...added],
+    results: Array.isArray(s.results) ? s.results : [],
+    reports: Array.isArray(s.reports) ? s.reports : [],
+    themeRequests: Array.isArray(s.themeRequests) ? s.themeRequests : [],
+    showUnisFrom: s.showUnisFrom ?? 10,
+  };
+}
+
+function migrateV9(data, report) {
+  report.changes.push("Upgraded from version 9 to version 10. The pack menu, results and reports are new; packs with a project stay allowed.");
+  const when = typeof data.exportedAt === "string" && !Number.isNaN(Date.parse(data.exportedAt)) ? data.exportedAt : nowIso();
+  const students = Array.isArray(data.students) ? data.students.map((s) => upgradeStudentToV10(s, when)) : data.students;
+  return { ...data, students, schemaVersion: 10 };
+}
+
 // Keyed by the version each step upgrades FROM.
-const MIGRATIONS = { 1: migrateV1, 2: migrateV2, 3: migrateV3, 4: migrateV4, 5: migrateV5, 6: migrateV6, 7: migrateV7, 8: migrateV8 };
+const MIGRATIONS = { 1: migrateV1, 2: migrateV2, 3: migrateV3, 4: migrateV4, 5: migrateV5, 6: migrateV6, 7: migrateV7, 8: migrateV8, 9: migrateV9 };
 
 export function migrateToCurrent(data) {
   let version = detectVersion(data);

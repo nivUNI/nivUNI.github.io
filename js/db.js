@@ -1,7 +1,8 @@
 // Small promise wrapper over IndexedDB. Writes resolve only after the
 // transaction commits.
 
-const DB_VERSION = 1;
+// 2 (5 Dec 2026): adds "files", for school reports a parent attaches (PRD I2).
+const DB_VERSION = 2;
 
 export class StorageError extends Error {
   constructor(message, cause) {
@@ -39,6 +40,7 @@ export function openDatabase(name, { onClosedElsewhere } = {}) {
       if (!db.objectStoreNames.contains("meta")) db.createObjectStore("meta");
       if (!db.objectStoreNames.contains("students")) db.createObjectStore("students", { keyPath: "id" });
       if (!db.objectStoreNames.contains("audio")) db.createObjectStore("audio");
+      if (!db.objectStoreNames.contains("files")) db.createObjectStore("files");
     };
     request.onerror = () => reject(new StorageError(describe(request.error), request.error));
     request.onsuccess = () => {
@@ -75,14 +77,17 @@ function wrap(db, name) {
     get: (store, key) => run([store], "readonly", (tx) => tx.objectStore(store).get(key)),
     put: (store, value, key) =>
       run([store], "readwrite", (tx) => tx.objectStore(store).put(value, key)),
-    // Students, the family record and recordings are written together or not
-    // at all. audio is a list of { key, value }; deleteAudio is a list of keys.
-    saveRecords: ({ students = [], family, audio = [], deleteAudio = [] }) =>
-      run(["students", "meta", "audio"], "readwrite", (tx) => {
+    // Students, the family record, recordings and report files are written
+    // together or not at all. audio and files are lists of { key, value };
+    // deleteAudio and deleteFiles are lists of keys.
+    saveRecords: ({ students = [], family, audio = [], deleteAudio = [], files = [], deleteFiles = [] }) =>
+      run(["students", "meta", "audio", "files"], "readwrite", (tx) => {
         for (const student of students) tx.objectStore("students").put(student);
         if (family) tx.objectStore("meta").put(family, "family");
         for (const { key, value } of audio) tx.objectStore("audio").put(value, key);
         for (const key of deleteAudio) tx.objectStore("audio").delete(key);
+        for (const { key, value } of files) tx.objectStore("files").put(value, key);
+        for (const key of deleteFiles) tx.objectStore("files").delete(key);
       }),
     destroy: () =>
       new Promise((resolve, reject) => {
