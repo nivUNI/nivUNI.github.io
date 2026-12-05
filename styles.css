@@ -72,7 +72,8 @@
   --rule: #34343b;
   --rule-strong: #70707a;
   --accent: #d4ff3f;
-  --accent-soft: #262d10;
+  /* Rule D8: no olive tint on student cards; "soft" is the raised grey. */
+  --accent-soft: #24242a;
   --action: #d4ff3f;
   --on-action: #111111;
   --highlight: #d4ff3f;
@@ -106,7 +107,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 :focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
 
 .shell {
-  max-width: 108rem;
+  max-width: 80rem;
   margin: 0 auto;
   padding: max(0.75rem, env(safe-area-inset-top)) max(clamp(0.75rem, 2vw, 2rem), env(safe-area-inset-right))
     max(1rem, env(safe-area-inset-bottom)) max(clamp(0.75rem, 2vw, 2rem), env(safe-area-inset-left));
@@ -135,7 +136,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .hint { font-size: 0.875rem; color: var(--ink-soft); }
 
 /* Header and tabs */
-.masthead { display: grid; gap: 0.5rem; }
+.masthead { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
+.app-bar { min-width: 0; }
 .app-bar .display { display: flex; align-items: center; gap: 0.5rem; }
 .logo { display: block; height: 2.5rem; width: auto; }
 .logo-mark { display: block; height: 2rem; width: auto; flex: none; }
@@ -171,7 +173,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* Phone and iPad portrait: title and view switch share a line; students
    scroll sideways beneath. */
 @media (max-width: 63.99rem) {
-  .cohort { order: 3; width: 100%; flex-wrap: nowrap; overflow-x: auto; padding: 3px 2rem 3px 3px; scrollbar-width: none;
+  .cohort { order: 2; flex: 1 1 0; min-width: 0; flex-wrap: nowrap; overflow-x: auto; padding: 3px 2rem 3px 3px; scrollbar-width: none;
     -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent); }
   .cohort::-webkit-scrollbar { display: none; }
   .cohort .chip { flex: none; }
@@ -182,18 +184,18 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tabs.subtabs { position: static; z-index: auto; margin: 0; padding: 0.125rem 0 0.25rem; gap: 0.375rem; border: 0; background: transparent; scroll-padding-inline: 1rem; }
 .subtabs .tab { padding: 0.375rem 0.875rem; border: 1px solid var(--rule-strong); font-size: 0.875rem; }
 .subtabs .tab[aria-selected="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
-/* Phones: the parent's five tabs are a bar along the bottom, in thumb reach,
+/* Phones: the parent's four tabs are a bar along the bottom, in thumb reach,
    as in most iPhone apps. */
 @media (max-width: 47.99rem) {
   .parent > .main-tabs {
     position: fixed; inset: auto 0 0 0; z-index: 8;
-    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0;
+    display: flex; justify-content: space-around; gap: 0;
     margin: 0; padding: 0.25rem max(0.25rem, env(safe-area-inset-left)) max(0.25rem, env(safe-area-inset-bottom));
     overflow: visible; border-top: 1px solid var(--rule); border-bottom: 0;
     -webkit-mask-image: none; mask-image: none;
     box-shadow: 0 -4px 16px rgb(16 21 48 / 0.06);
   }
-  .main-tabs .tab { flex-direction: column; justify-content: center; gap: 0.125rem; min-height: 3.25rem; padding: 0.25rem 0.125rem; border-radius: var(--radius); font-size: 0.75rem; }
+  .main-tabs .tab { flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: 0.125rem; min-height: 3.25rem; padding: 0.25rem 0.125rem; border-radius: var(--radius); font-size: 0.75rem; }
   .main-tabs .tab .icon { width: 1.5rem; height: 1.5rem; }
   .main-tabs .tab[aria-selected="true"] { background: transparent; color: var(--accent); }
   .main-tabs .tab[aria-selected="true"] .icon { stroke-width: 2.2; }
@@ -264,7 +266,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .card { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--card-radius); padding: 1.25rem; box-shadow: var(--shadow); }
 
 /* This term */
-.term { max-width: 48rem; }
+.term { max-width: none; }
+/* Wide screens: the one primary action on the left, context on the right. */
+@media (min-width: 64rem) {
+  .term > .stack { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+}
 .term > .stack > .section-title:first-child { font-size: 2rem; }
 .step-card .flap { border: 0; background: transparent; }
 .step-card .flap > summary { justify-content: flex-start; padding: 0; color: var(--accent); }
@@ -335,10 +341,13 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .is-current .stop-dot { box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px var(--ink); }
 .stop-name { font-family: var(--sans); font-weight: 700; font-size: 0.95rem; line-height: 1.15; text-align: center; }
 .stop-label { align-self: start; font-size: 0.75rem; line-height: 1.2; color: var(--ink-soft); text-align: center; }
-@media (max-width: 40rem) {
-  .stop-label { display: none; }
-  .stop-name { font-size: 0.75rem; }
-  .has-decision .stop-dot { width: 1.875rem; height: 1.875rem; }
+/* Phones: the six years become a strip that scrolls sideways and snaps to a
+   year, centred on this year (year-path.js), so the labels stay readable. */
+@media (max-width: 39.99rem) {
+  .path { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; gap: 0; padding-bottom: 0.5rem; scrollbar-width: none; }
+  .path::-webkit-scrollbar { display: none; }
+  .path > .stop { flex: 0 0 7.5rem; scroll-snap-align: center; }
+  .path .stop-label { display: block; }
 }
 
 /* Selected year */
@@ -350,15 +359,18 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .year-banner .icon { width: 2rem; height: 2rem; }
 .year-banner .mono { color: inherit; }
 .year-title { font-family: var(--sans); font-size: 1.6rem; line-height: 1.2; }
-.calm { padding: 0.875rem; border: 2px dashed var(--rule); border-radius: 0.875rem; color: var(--ink-soft); text-align: center; }
+.calm { margin: 0; color: var(--ink-soft); }
+/* An empty state: one calm line and its one action, side by side (rule C2). */
+.empty-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+.empty-line > p { margin: 0; color: var(--ink-soft); }
 .decisions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr)); gap: 0.75rem; }
 .decision { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; align-content: start; padding: 1rem; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--card-radius); box-shadow: var(--shadow); }
 .decision-head { display: flex; align-items: center; gap: 0.75rem; }
 .decision-icon { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; flex: none; border-radius: 50%; background: var(--phase-soft); color: var(--phase); }
 .decision-title { font-family: var(--sans); font-size: 1.25rem; line-height: 1.25; }
 .decision-foot { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0.75rem; }
-.questions { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; counter-reset: question; }
-.questions li { flex: 1 1 14rem; counter-increment: question; display: grid; grid-template-columns: 1.75rem 1fr; gap: 0.625rem; align-items: start; padding: 0.5rem 0.625rem; background: var(--surface-2); border-radius: var(--radius); }
+.questions { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 0.625rem; counter-reset: question; }
+.questions li { counter-increment: question; display: grid; grid-template-columns: 1.75rem 1fr; gap: 0.625rem; align-items: start; padding: 0.5rem 0.625rem; background: var(--surface-2); border-radius: var(--radius); }
 .questions li::before { content: counter(question); display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: var(--action); color: var(--on-action); font-family: var(--mono); font-size: 0.8125rem; font-weight: 700; }
 .next:empty { display: none; }
 .next-button { text-align: left; }
@@ -506,6 +518,7 @@ textarea.control { resize: vertical; }
 
 /* Coming up: steps with a large tick box */
 .steps { display: grid; gap: 0.25rem; list-style: none; margin: 0; padding: 0; }
+@media (min-width: 56rem) { .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1.5rem; } }
 .step { display: grid; grid-template-columns: 44px 1fr; gap: 0.5rem; align-items: start; padding: 0.75rem 0; border-top: 1px solid var(--rule); }
 .step-check { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; cursor: pointer; }
 .step-check input { width: 1.5rem; height: 1.5rem; accent-color: var(--accent); cursor: pointer; }
@@ -835,3 +848,138 @@ button.film-row { cursor: pointer; touch-action: manipulation; }
 .compare-table td > span { display: block; }
 .compare-table th .tag { display: block; width: fit-content; margin-top: 0.25rem; }
 .compare-meta { margin-top: 0.25rem; }
+
+/* ---- UI audit, 5 Dec 2026 (reference/ui_ux_audit_competitor_patterns_mobile_ipad_blueprint.md) ---- */
+
+/* Header: the view switch is one quiet button, not two equal pills. The child
+   sees a small lock (the parent PIN sits behind it). */
+.mode-switch { display: inline-flex; align-items: center; gap: 0.375rem; min-width: var(--tap); min-height: var(--tap); padding: 0.375rem 0.75rem; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--ink-soft); font-weight: 600; font-size: 0.875rem; cursor: pointer; touch-action: manipulation; }
+.mode-switch .icon { width: 1.125rem; height: 1.125rem; }
+.mode-switch.is-icon { justify-content: center; padding: 0; width: var(--tap); }
+@media (hover: hover) { .mode-switch:hover { color: var(--ink); background: var(--surface-2); } }
+
+/* Phones: one short header row, so the chrome does not eat the screen. */
+@media (max-width: 47.99rem) {
+  .app-bar { flex-wrap: nowrap; gap: 0.5rem; padding-bottom: 0.25rem; }
+  .app-title { gap: 0.5rem; min-width: 0; }
+  .app-title .display { font-size: 1.2rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .logo { height: 1.75rem; }
+  :root[data-theme="student"] .logo-mark { height: 2rem; padding: 0.2rem 0.25rem; border-radius: 0.5rem; }
+  .brand-name { font-size: 0.625rem; }
+  .masthead { gap: 0.25rem; }
+  .card { padding: 1rem; }
+  #app, .parent, .student, .tab-panel { gap: 0.75rem; }
+  .stack { gap: 0.75rem; }
+}
+
+/* Rule D8: on the student side lime marks only filled progress dots, the
+   chosen tab and the one main button. A chosen or open card is lifted
+   (raised grey, a thin neutral line) instead of outlined in lime. */
+:root[data-theme="student"] { --highlight: var(--rule-strong); }
+:root[data-theme="student"] :is(.phase-explore, .phase-courses, .phase-sixth, .phase-after, .topic-words, .topic-maths, .topic-reading) { --phase-soft: var(--surface-2); }
+:root[data-theme="student"] .step-card,
+:root[data-theme="student"] .film-row-current,
+:root[data-theme="student"] .film-milestone-next,
+:root[data-theme="student"] .film-milestone-doing,
+:root[data-theme="student"] .rung-next,
+:root[data-theme="student"] .topic-panel { border: 1px solid var(--rule-strong); background: var(--surface-2); }
+:root[data-theme="student"] .theme-card { border: 1px solid var(--rule); background: var(--surface); }
+:root[data-theme="student"] .theme-card[aria-pressed="true"] { border-color: var(--ink); background: var(--surface-2); box-shadow: none; }
+:root[data-theme="student"] .part-tile { border-width: 1px; }
+:root[data-theme="student"] .part-tile.is-selected { border-color: var(--rule-strong); background: var(--surface-2); }
+:root[data-theme="student"] .term-link { border-left: 1px solid var(--rule); }
+:root[data-theme="student"] .uni > .flap { border-left: 1px solid var(--rule); }
+:root[data-theme="student"] :is(.example-card, .example-card.is-none) { border-left: 1px solid var(--rule); }
+:root[data-theme="student"] :is(.said, .passage, .student-words) { border-left-color: var(--rule-strong); background: transparent; }
+:root[data-theme="student"] .wellbeing { border-color: var(--rule); }
+:root[data-theme="student"] .banner-info { background: var(--surface-2); border-color: var(--rule-strong); }
+:root[data-theme="student"] .subtabs .tab[aria-selected="true"] { background: var(--surface-2); border-color: var(--rule-strong); color: var(--accent); }
+:root[data-theme="student"] :is(.toggle, .chip)[aria-pressed="true"] { background: var(--surface-2); border-color: var(--ink); color: var(--ink); font-weight: 700; }
+:root[data-theme="student"] :is(.step-when, .row-when, .part-state, .milestones dt, .part-first-step, .phase-line, .big-answer, .year-banner, .tile[aria-expanded="true"]) { color: var(--ink); }
+:root[data-theme="student"] :is(.step-card .flap > summary, .part-why > summary, .part-ideas > summary) { color: var(--ink); }
+:root[data-theme="student"] :is(.film-screen, .film-choice-icon, .shelf-icon, .film-row-current .film-row-icon, .film-row-done .film-row-icon) { color: var(--ink); }
+:root[data-theme="student"] .film-mark-next { border: 2px solid var(--rule-strong); }
+:root[data-theme="student"] .step-no, :root[data-theme="student"] .questions li::before { background: var(--surface-2); color: var(--ink); }
+:root[data-theme="student"] .tile-new { background: var(--ink); color: var(--paper); }
+:root[data-theme="student"] .decision-icon { color: var(--ink); }
+
+/* Rules A and C4: on the parent's Home only the primary card is a card.
+   Everything after it is separated by a hairline, not boxed. */
+.quiet-section { display: grid; gap: 0.625rem; align-content: start; padding: 0.875rem 0 0; border: 0; border-top: 1px solid var(--rule); border-radius: 0; background: transparent; box-shadow: none; }
+.quiet-section > .flap, .quiet-section.flap { border: 0; border-radius: 0; background: transparent; }
+.flap.quiet-section > summary { padding: 0; }
+.flap.quiet-section > .flap-body { padding: 0 0 0.5rem; }
+.home-main, .home-side { min-width: 0; }
+
+/* Home: what the child did, one or two lines each, newest first. */
+.activity-feed { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.activity-feed > li { display: grid; grid-template-columns: 0.625rem minmax(0, 1fr); column-gap: 0.625rem; align-items: baseline; padding: 0.5rem 0; border-bottom: 1px solid var(--rule); }
+.activity-feed > li:last-child { border-bottom: 0; }
+.activity-feed .new-dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: transparent; align-self: center; }
+.activity-feed .is-new .new-dot { background: var(--accent); }
+.activity-feed p { margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.activity-feed .activity-meta { display: flex; flex-wrap: wrap; gap: 0.375rem; align-items: center; grid-column: 2; font-size: 0.8125rem; color: var(--ink-soft); }
+.tag-good { background: var(--good-soft); color: var(--good); }
+
+/* Child → What can show up: three choices as one segmented control. */
+.segmented { display: inline-flex; flex-wrap: nowrap; gap: 0; max-width: 100%; padding: 0.1875rem; border: 1px solid var(--rule-strong); border-radius: 999px; background: var(--surface-2); }
+.segmented > .toggle { flex: 1 1 0; min-width: 0; border: 0; border-radius: 999px; background: transparent; white-space: nowrap; padding: 0.5rem 0.875rem; }
+.segmented > .toggle[aria-pressed="true"] { background: var(--action); color: var(--on-action); }
+@media (max-width: 23.99rem) { .segmented > .toggle { padding-inline: 0.5rem; font-size: 0.875rem; } }
+.count-badge { display: inline-grid; place-items: center; min-width: 1.5rem; height: 1.5rem; margin-left: 0.5rem; padding: 0 0.4375rem; border-radius: 999px; background: var(--surface-2); font-family: var(--mono); font-size: 0.75rem; font-weight: 700; color: var(--ink-soft); }
+
+/* Small "(i)" toggle: internal notes (draft, source) stay out of the way. */
+.meta-info { display: inline-block; }
+.meta-info > summary { display: inline-grid; place-items: center; min-width: var(--tap); min-height: var(--tap); padding: 0; list-style: none; color: var(--ink-soft); font-family: var(--mono); font-size: 0.8125rem; }
+.meta-info > summary::-webkit-details-marker { display: none; }
+.meta-info > summary > span { display: inline-grid; place-items: center; width: 1.375rem; height: 1.375rem; border: 1px solid var(--rule-strong); border-radius: 50%; }
+.meta-info[open] { display: block; }
+.meta-info[open] > .meta-body { display: flex; flex-wrap: wrap; gap: 0.375rem; align-items: center; padding-bottom: 0.25rem; }
+
+/* Student, My project: quiet options behind "•••", the main button up front. */
+.project-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.overflow { position: relative; }
+.overflow > summary { display: inline-grid; place-items: center; min-width: var(--tap); min-height: var(--tap); padding: 0; list-style: none; border-radius: 999px; color: var(--ink-soft); font-size: 1.25rem; letter-spacing: 0.1em; }
+.overflow > summary::-webkit-details-marker { display: none; }
+.overflow[open] > summary { background: var(--surface-2); color: var(--ink); }
+.overflow-body { display: grid; gap: 0.5rem; margin-top: 0.5rem; padding: 0.75rem; border: 1px solid var(--rule); border-radius: var(--card-radius); background: var(--surface-2); }
+.overflow-body .btn { background: transparent; }
+.overflow-body .actions { gap: 0.5rem; }
+
+/* Student, the five steps: a numbered outline instead of a padlock, and a
+   later step opens to show what is coming. */
+.film-row-num { font-family: var(--mono); font-size: 1.125rem; font-weight: 700; color: var(--ink-soft); }
+.film-row-locked .film-row-icon { background: transparent; border: 1.5px solid var(--rule-strong); }
+.film-preview { display: grid; }
+.film-preview > summary { display: block; padding: 0; list-style: none; cursor: pointer; }
+.film-preview > summary::-webkit-details-marker { display: none; }
+.film-preview[open] > summary .film-row { border-color: var(--rule); background: var(--surface-2); }
+.film-preview-body { margin: 0.375rem 0 0; padding: 0.5rem 0.875rem 0.75rem 1.75rem; color: var(--ink-soft); font-size: 0.9375rem; }
+.film-preview-body li + li { margin-top: 0.25rem; }
+
+/* "I'd like to try…" as a light pill under the theme area. */
+.try-pill { border: 0; background: transparent; }
+.try-pill > summary { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0.5rem 1rem; border: 1px solid var(--rule-strong); border-radius: 999px; font-size: 0.9375rem; color: var(--ink); }
+.try-pill > summary::after { content: none; }
+.try-pill[open] > summary { margin-bottom: 0.75rem; background: var(--surface-2); }
+
+/* Portfolio: each entry reads like a voice memo, the reflection beneath. */
+.memo { display: grid; gap: 0.625rem; align-content: start; }
+.memo-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem 0.5rem; }
+.memo-head .memo-date { margin-left: auto; }
+.memo .player, .memo .btn:has(.tri) { width: 100%; }
+.memo .btn:has(.tri) { display: inline-flex; align-items: center; justify-content: flex-start; gap: 0.25rem; min-height: 3.25rem; border-radius: 999px; background: var(--surface-2); border-color: var(--rule); }
+.memo .answers { font-size: 0.9375rem; }
+.memo .answers dt { color: var(--ink-soft); font-weight: 600; font-size: 0.8125rem; }
+
+/* Today, phones: the submit button stays in reach above the tab bar. */
+@media (max-width: 47.99rem) {
+  .composer .submit-bar { position: sticky; bottom: calc(5rem + env(safe-area-inset-bottom)); z-index: 3; padding: 0.5rem 0; background: var(--surface); box-shadow: 0 -0.5rem 0.75rem -0.5rem rgb(0 0 0 / 0.35); }
+  .composer .submit-bar .btn-big { width: 100%; }
+}
+.quiet-section.theme-line { display: flex; }
+.home-side > .flap { border: 0; border-top: 1px solid var(--rule); border-radius: 0; background: transparent; }
+.home-side > .flap > summary { padding-inline: 0; }
+.home-side > .flap > .flap-body { padding-inline: 0; }
+.flap > summary > .count-badge { margin-right: auto; }
+.try-pill[open] > summary::after { content: none; }

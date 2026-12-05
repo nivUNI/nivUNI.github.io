@@ -208,7 +208,7 @@ export function pinSettings(app) {
   const summary = () => h("section", { class: "card stack", "aria-label": "Parent PIN" },
     h("h2", { class: "section-title" }, "Parent PIN"),
     h("p", {}, lock.hasPin
-      ? "A PIN is set. The app opens on your child's side; tap Parent and enter the PIN. Tap Student to lock it again."
+      ? "A PIN is set. The app opens on your child's side; tap the lock at the top and enter the PIN. Tap Student to lock it again."
       : "No PIN is set. Anyone using this device can open the parent side."),
     h("div", { class: "actions" },
       h("button", { type: "button", class: "btn", onclick: showForm }, lock.hasPin ? "Change PIN" : "Set a PIN"),

@@ -234,9 +234,10 @@ export function filmToday(student, app) {
 function rungRow(rung, open) {
   const locked = rung.state === "locked";
   const done = rung.state === "done";
+  // A later step shows its number in an outline, not a padlock (UI audit).
+  const mark = done ? icon("check") : locked ? h("span", { class: "film-row-num" }, String(rung.index + 1)) : icon("film");
   const inner = [
-    h("span", { class: `film-row-icon film-row-${rung.state}`, "aria-hidden": "true" },
-      icon(done ? "check" : locked ? "lock" : "film")),
+    h("span", { class: `film-row-icon film-row-${rung.state}`, "aria-hidden": "true" }, mark),
     h("span", { class: "film-row-text" },
       h("span", { class: "film-row-title" }, rung.title),
       rung.state === "current" ? dots(rung.milestones) : h("span", { class: "hint" }, rung.blurb)),
@@ -245,6 +246,13 @@ function rungRow(rung, open) {
   ];
   if (rung.state === "current") {
     return h("li", {}, h("button", { type: "button", class: "film-row film-row-current", "data-rung": rung.key, onclick: open }, inner));
+  }
+  // A later step opens to preview what is coming; nothing in it can be ticked.
+  if (locked && rung.milestones.length > 0) {
+    return h("li", {}, h("details", { class: "film-preview" },
+      h("summary", { "aria-label": `Step ${rung.index + 1}: ${rung.title}. Preview what's coming` },
+        h("div", { class: `film-row film-row-${rung.state}`, "data-rung": rung.key }, inner)),
+      h("ul", { class: "film-preview-body" }, rung.milestones.map((m) => h("li", {}, m.text)))));
   }
   return h("li", {}, h("div", { class: `film-row film-row-${rung.state}`, "data-rung": rung.key }, inner));
 }

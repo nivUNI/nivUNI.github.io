@@ -76,6 +76,15 @@ export function flap(openKeys, key, title, ...children) {
   return el;
 }
 
+// A small "(i)" toggle for internal notes on a row, such as its source, so
+// they stay out of the way until asked for (UI audit, 5 Dec 2026). Status
+// tags such as "Unverified" stay outside it: unverified claims are always marked.
+export function metaInfo(...children) {
+  return h("details", { class: "meta-info" },
+    h("summary", { "aria-label": "Source and notes" }, h("span", { "aria-hidden": "true" }, "i")),
+    h("div", { class: "meta-body hint" }, children));
+}
+
 // Tabs that show one panel at a time. All panels exist, only one is visible.
 // items: [{ key, label, content, icon? }]. options.className adds a class to
 // the tab list, such as "subtabs" for a second row inside a tab.

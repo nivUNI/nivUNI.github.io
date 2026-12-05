@@ -212,7 +212,7 @@ function firstCards(student, onSave) {
   !FIRST_CARDS_REVIEWED && h("p", { class: "hint", "data-first-draft": "" }, "Drafted by Claude · check first"));
 }
 
-function parentStep(strength, ui, now) {
+function parentStep(strength, ui, now, { quiet = false } = {}) {
   const guide = guideFor(strength.key);
   const number = guideWeek(strength.date, now, guide.weeks.length);
   const week = guide.weeks[number - 1];
@@ -224,7 +224,7 @@ function parentStep(strength, ui, now) {
     h("p", { class: "hint" }, CAVEAT),
     h(
       "div",
-      { class: "card stack step-card" },
+      { class: quiet ? "quiet-section stack step-card" : "card stack step-card" },
       h("span", { class: "mono step-when" }, `Week ${number} of ${guide.weeks.length}`),
       guide.draft && h("span", { class: "tag tag-unverified", "data-draft": "" }, "Drafted by Claude · check first"),
       h("p", { class: "step-task" }, week.step),
@@ -294,13 +294,10 @@ function childAnswers(student) {
   );
 }
 
-function milestones() {
-  return h(
-    "section",
-    { class: "card stack" },
-    h("h2", { class: "subhead" }, "No-pressure milestones"),
-    h("dl", { class: "milestones" }, MILESTONES.map((m) => [h("dt", {}, m.ages), h("dd", {}, m.focus)])),
-  );
+// Reference, so folded (rule C3) and unboxed (rule C4).
+function milestones(ui) {
+  return flap(ui.open, "term-milestones", "No-pressure milestones",
+    h("dl", { class: "milestones" }, MILESTONES.map((m) => [h("dt", {}, m.ages), h("dd", {}, m.focus)])));
 }
 
 // Theme cards. Tapping one shows an idea and reveals the fields under it.
@@ -324,7 +321,7 @@ function themeCards(selected, onChoose) {
 // one line, with a way to the Child tab.
 function themeLine(student, term, app) {
   const theme = term && themeFor(term.theme);
-  return h("section", { class: "card theme-line", "aria-label": "This term's theme" },
+  return h("section", { class: "quiet-section theme-line", "aria-label": "This term's theme" },
     h("p", {}, term
       ? [h("span", { "aria-hidden": "true" }, `${theme.icon} `), h("strong", {}, theme.label),
         term.experiments[0] ? ` · ${term.experiments[0]}` : ""]
@@ -342,27 +339,39 @@ export function firstQuestions(student, { onSave, onSkip }) {
     h("span", { class: "mono" }, "About two minutes"),
     h("h2", { class: "section-title" }, `What does ${student.nickname} like doing?`),
     h("p", {}, `Your answers pick ${student.nickname}'s first ideas. Only you answer; ${student.nickname} can say "That's not me" later. ` +
-      "You can change everything in Home → This term."),
+      "You can change everything in Child, under What we noticed."),
     firstCards(student, onSave),
     h("div", { class: "actions" }, h("button", { type: "button", class: "btn", onclick: onSkip }, "Skip for now")));
 }
 
-export function parentTerm(student, { ui, onSave, app, now = new Date() }) {
+// Parent, Home: this week's step for the strength being built, or null. It is
+// the primary card when nothing waits in Needs you, and quiet otherwise.
+export function parentWeekly(student, { ui, quiet = false, now = new Date() }) {
   const strength = currentStrength(student);
-  const term = currentTerm(student);
+  return strength && shown("strength") ? parentStep(strength, ui, now, { quiet }) : null;
+}
+
+// Parent, Home (below the fold): the term's theme as one line, then the
+// milestones, folded. Context only, so neither is a card.
+export function homeContext(student, { ui, app }) {
+  return [themeLine(student, currentTerm(student), app), milestones(ui)];
+}
+
+// Parent, Child (top): understanding the child (SPEC_V1 step 1). "What we
+// noticed", the four questions (open until answered, then folded) and what the
+// child wrote. Moved off Home in the UI audit, 5 Dec 2026.
+export function parentUnderstand(student, { ui, onSave }) {
+  const strength = currentStrength(student);
   const done = answered(student.starter.parent) || strength || live(student.interests).length > 0;
   return h(
     "div",
-    { class: "stack term" },
-    themeLine(student, term, app),
+    { class: "stack", "data-understand": "" },
     shown("strength") && noticedCard(student, onSave),
-    strength && shown("strength") && parentStep(strength, ui, now),
     !done && h("section", { class: "card stack" },
       h("h2", { class: "section-title" }, "Four quick questions"), firstCards(student, onSave)),
     done && flap(ui.open, "term-parent", "Your answers to the four questions", firstCards(student, onSave)),
     shown("childQuestions") && answered(student.starter.child) &&
       flap(ui.open, "term-child", "What your child wrote", childAnswers(student)),
-    milestones(),
   );
 }
 

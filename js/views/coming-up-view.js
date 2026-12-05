@@ -1,6 +1,6 @@
 // Parent "Coming up" tab: the next steps and dates, ticked off as they are done.
 
-import { banner, flap, h } from "../dom.js";
+import { banner, flap, h, metaInfo } from "../dom.js";
 import { buildComingUp, doneStep } from "../coming-up.js";
 import { buildCalendar, saveCalendarFile } from "../calendar.js";
 
@@ -40,7 +40,7 @@ function stepRow(step, { onTick }) {
       h("span", { class: "mono step-when" }, `${KIND_LABELS[step.kind]} · ${step.timingText}`),
       h("h3", { class: "step-title" }, step.title),
       step.detail && h("p", { class: "row-detail" }, step.detail),
-      h("div", { class: "row-meta" }, statusTag(step), h("span", { class: "mono" }, `Source: ${step.source}`)),
+      h("div", { class: "row-meta" }, statusTag(step), metaInfo(h("span", { class: "mono" }, `Source: ${step.source}`))),
     ),
   );
 }

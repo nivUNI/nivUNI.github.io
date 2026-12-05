@@ -99,7 +99,7 @@ export function menuControl(student, onChange, { app = null, open = new Set(), c
           fits.has(pack.id) && h("span", { class: "tag tag-current", "data-fits": "" }, "Fits your answers"),
           choice === "not_now" && fits.has(pack.id) && h("span", { class: "tag", "data-not-now": "" }, "You set this to Not now"),
           !reviewed && h("span", { class: "tag tag-unverified", "data-unreviewed": "" }, "Still being checked"))),
-      h("div", { class: "toggle-group", role: "group", "aria-label": `${pack.name}: who sees it` }, buttons),
+      h("div", { class: "toggle-group segmented", role: "group", "aria-label": `${pack.name}: who sees it` }, buttons),
       !reviewed && choice === "allowed" && h("p", { class: "hint" },
         `${student.nickname} sees this once the app team has checked it.`),
       compact

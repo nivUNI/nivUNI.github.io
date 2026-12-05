@@ -29,13 +29,36 @@ export function yearPath(years, panels, { nowLabel = "Now", onSelect }) {
     return h("li", { class: `stop phase-${year.phase.id}` }, button);
   });
 
+  const element = h("ol", { class: "path", "aria-label": "School years" }, stops);
+
+  // On phones the path scrolls sideways (styles.css): keep the chosen year, or
+  // this year, in the middle. Does nothing when the whole path fits.
+  function centre(button) {
+    const stop = button?.parentElement;
+    if (!stop || element.scrollWidth <= element.clientWidth) return;
+    element.scrollLeft = stop.offsetLeft - element.offsetLeft - (element.clientWidth - stop.offsetWidth) / 2;
+  }
+  const current = () => buttons.find((b) => b.classList.contains("is-current"));
+  // The path is often drawn inside a hidden tab: centre it once it has a width.
+  if (globalThis.ResizeObserver) {
+    let centred = false;
+    const watch = new ResizeObserver(() => {
+      if (centred || element.clientWidth === 0) return;
+      centred = true;
+      centre(buttons.find((b) => b.getAttribute("aria-pressed") === "true") ?? current());
+      watch.disconnect();
+    });
+    watch.observe(element);
+  }
+
   function choose(key) {
     for (const panel of panels) panel.hidden = panel.dataset.year !== String(key);
     for (const button of buttons) {
       button.setAttribute("aria-pressed", String(button.dataset.year === String(key)));
     }
+    centre(buttons.find((b) => b.dataset.year === String(key)));
     onSelect(key);
   }
 
-  return { element: h("ol", { class: "path", "aria-label": "School years" }, stops), choose };
+  return { element, choose };
 }

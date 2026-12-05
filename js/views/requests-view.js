@@ -32,9 +32,9 @@ export function childAsk(student, app) {
     return app.saveEntry("themeRequests", request, "Sent. Your parent will see it.");
   };
   const mine = requests(student).slice(0, 5);
-  return h("details", { class: "flap", "data-try": "", open: app.ui.open.has("try-ask") ? "open" : null,
+  return h("details", { class: "flap try-pill", "data-try": "", open: app.ui.open.has("try-ask") ? "open" : null,
     ontoggle: (e) => { if (e.target.open) app.ui.open.add("try-ask"); else app.ui.open.delete("try-ask"); } },
-    h("summary", {}, "I'd like to try…"),
+    h("summary", {}, "Want to try something else? Ask your parent"),
     h("div", { class: "stack" },
       h("div", { class: "chip-row", role: "group", "aria-label": "Pick one" },
         CHILD_TRY_OPTIONS.map((label) => h("button", { type: "button", class: "chip", "data-try-option": "", onclick: () => send(label) }, label))),

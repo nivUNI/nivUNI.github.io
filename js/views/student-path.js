@@ -46,6 +46,13 @@ function exploringLine(year, openProject) {
     h("button", { type: "button", class: "btn", onclick: openProject }, "Go to my project"));
 }
 
+function emptyYear(year, openProject) {
+  if (year.phase.id !== "explore" || !openProject) return h("p", { class: "calm" }, "Nothing to decide this year.");
+  return h("div", { class: "empty-line", "data-exploring": "" },
+    h("p", {}, "Nothing to decide this year. What you are making now is the exploring."),
+    h("button", { type: "button", class: "btn btn-primary", onclick: openProject }, "Go to my project"));
+}
+
 function yearPanel(year, { currentYear, openKeys, studentId, openProject }) {
   const when = whenText(year.key, currentYear);
   return h(
@@ -63,10 +70,10 @@ function yearPanel(year, { currentYear, openKeys, studentId, openProject }) {
       ),
     ),
     year.phase.student && h("p", { class: "big-answer phase-line" }, year.phase.student),
-    exploringLine(year, openProject),
+    // Rule C2: an empty year is one calm line with its one action, no box.
     year.decisions.length === 0
-      ? h("p", { class: "calm" }, "Nothing to decide this year.")
-      : h("div", { class: "decisions" }, year.decisions.map(decisionCard)),
+      ? emptyYear(year, openProject)
+      : [exploringLine(year, openProject), h("div", { class: "decisions" }, year.decisions.map(decisionCard))],
     year.others.length > 0 &&
       flap(
         openKeys,

@@ -122,7 +122,20 @@ function buildsLine(project, forParent) {
     : `Helping you get good at: ${listText(skills)}.`);
 }
 
-function projectCard(student, project, { forParent, onStatus, onSubject, onRename }) {
+// Student: the main button up front, and the quiet options (rename, pause,
+// stop) behind "•••", so quitting is never the loudest thing on the card.
+function studentProjectActions(project, { onStatus, onRename, onGo }) {
+  return h("div", { class: "project-actions" },
+    onGo && project.status === "going" &&
+      h("button", { type: "button", class: "btn btn-primary", "data-go-step": "", onclick: onGo }, "Go to current step"),
+    (onRename || onStatus) && h("details", { class: "overflow", "data-project-more": "" },
+      h("summary", { "aria-label": "More options for this project" }, "•••"),
+      h("div", { class: "overflow-body" },
+        onRename && renameForm(project, onRename),
+        onStatus && statusButtons(project, onStatus))));
+}
+
+function projectCard(student, project, { forParent, onStatus, onSubject, onRename, onGo }) {
   const theme = themeFor(project.theme);
   const waiting = pendingClaim(student, project.id);
   const weeks = weeksKeptGoing(student, project);
@@ -151,7 +164,7 @@ function projectCard(student, project, { forParent, onStatus, onSubject, onRenam
           THEME_HAS_EXAMPLE(project.theme) && exampleCard(student, null, project.theme, { forParent: true }),
           onSubject && !project.subject && subjectForm(project, onSubject),
           onStatus && statusButtons(project, onStatus)))
-      : [onRename && renameForm(project, onRename), onStatus && statusButtons(project, onStatus)],
+      : studentProjectActions(project, { onStatus, onRename, onGo }),
   );
 }
 
@@ -375,14 +388,16 @@ export function studentProject(student, app, { film, starter, step, answers }) {
     "div",
     { class: "stack" },
     film ?? h("h2", { class: "section-title" }, "My project"),
-    // PRD B2: honest with the child that the parent picks the menu. No list of what is hidden.
-    h("p", { class: "hint", "data-menu-line": "" }, "Your parent chooses which ideas show here. Want something else? Ask them."),
-    childAsk(student, app),
     starter,
     !starter && termCard(student, app, { forParent: false }),
+    // PRD B2: honest with the child that the parent picks the menu. No list of
+    // what is hidden. PRD B3's ask sits under the themes as a light pill, so it
+    // never competes with the project (UI audit, 5 Dec 2026).
+    h("p", { class: "hint", "data-menu-line": "" }, "Your parent chooses which ideas show here."),
+    childAsk(student, app),
     step,
     going && h("h3", { class: "section-title" }, "My project now"),
-    going && projectCard(student, going, { forParent: false, onStatus, onRename }),
+    going && projectCard(student, going, { forParent: false, onStatus, onRename, onGo: () => app.openStudent("today") }),
     shelf(student, app, onStatus),
     // The six parts are the result of the work above, so they sit under it.
     h("h3", { class: "section-title" }, "My six parts"),
@@ -649,9 +664,10 @@ export function parentParts(student, app) {
   );
 }
 
-// Parent, Home: what needs you now, then what the student has added. Both
-// come from records the app already keeps, so nothing is entered twice.
-export function needsYou(student, app) {
+// Parent, Home: what needs you now. Built from records the app already keeps,
+// so nothing is entered twice. Returns the card and whether anything waits, so
+// Home can show the weekly step in its place when nothing does (UI audit).
+export function needsYouCard(student, app) {
   const waiting = waitingCount(student);
   const open = live(student.tasks).filter((t) => t.status === "assigned").length;
   const noAnswers = !hasParentAnswers(student);
@@ -664,50 +680,63 @@ export function needsYou(student, app) {
   const noticed = shown("strength") ? noticedState(student) : { unshared: false };
   const toShare = noticed.strength && noticed.unshared;
   const notMine = shown("strength") ? notMe(student) : [];
-  const feed = recentActivity(student, { seenAt: app.seenAt });
-  const anyNew = feed.some((i) => i.isNew);
+  const openNoticed = () => { app.ui.open.add("child-noticed"); app.openParent("record"); };
   // Lines added by the PRD build (5 Dec 2026), each a node or null.
   const more = needsYouMore(student, app).filter(Boolean);
-  return h("div", { class: "stack" },
-    h("section", { class: "card stack", "aria-label": "Needs you" },
-      h("h2", { class: "subhead" }, "Needs you"),
-      // Steps and evidence to confirm are confirmed right here (pilot week 2).
-      toConfirm(student, app),
-      noAnswers && h("div", { class: "stack", "data-needs": "questions" },
-        h("p", {}, `Answer a few quick questions so ${student.nickname} gets a first thing to make.`),
-        h("div", { class: "actions" },
-          h("button", { type: "button", class: "btn btn-primary", onclick: app.askQuestions }, "Answer them"))),
-      // The trial's wellbeing guard: the parent reads the words in Check-in.
-      checkin && h("div", { class: "stack", "data-needs": "checkin" },
-        h("p", {}, `${student.nickname} answered the check-in question (${dateText(checkin.date)}). Read it and talk about it together.`),
-        h("div", { class: "actions" },
-          h("button", { type: "button", class: "btn btn-primary", onclick: app.readCheckin }, "Read it"))),
-      toShare && h("div", { class: "stack", "data-needs": "share-noticed" },
-        h("p", {}, `Share what you noticed with ${student.nickname}. It's under "What we noticed" below.`)),
-      notMine.length > 0 && h("div", { class: "stack", "data-needs": "not-me" },
-        h("p", {}, `${student.nickname} said "That's not me" to: ${notMine.join(", ")}. Talk about it together, then change it or ask again under "What we noticed".`)),
-      noUniversities && h("div", { class: "stack", "data-needs": "universities" },
-        h("p", {}, `Pick a few universities for ${student.nickname} to explore. ${student.nickname} then sees what each one looks for. Nothing is decided.`),
-        h("div", { class: "actions" },
-          h("button", { type: "button", class: "btn", onclick: () => app.openParent("planning", "universities") }, "Pick universities"))),
-      more,
-      items.length > 0 && h("ul", { class: "plain-list" }, items.map((t) => h("li", {}, t))),
-      waiting === 0 && items.length === 0 && !noAnswers && !checkin && !noUniversities && !toShare && notMine.length === 0 && more.length === 0 &&
-        h("p", { class: "hint" }, "Nothing is waiting for you."),
-      items.length > 0 && h("div", { class: "actions" },
-        h("button", { type: "button", class: "btn", onclick: () => app.openParent("record") }, "Set a task in Child"))),
-    h("section", { class: "card stack", "aria-label": `What ${student.nickname} did` },
-      h("h2", { class: "subhead" }, `What ${student.nickname} did`),
-      feed.length === 0
-        ? h("p", { class: "hint" }, `Nothing yet. Work ${student.nickname} submits, themes they pick and evidence they send show here.`)
-        : h("ul", { class: "plain-list activity-list" }, feed.map((i) => h("li", { class: "activity-item", "data-kind": i.kind },
-          h("span", { class: "mono" }, `${dateText(i.date)} `),
+  const pending = waiting > 0 || items.length > 0 || noAnswers || Boolean(checkin) || noUniversities ||
+    Boolean(toShare) || notMine.length > 0 || more.length > 0;
+  const node = h("section", { class: "card stack", "aria-label": "Needs you" },
+    h("h2", { class: "subhead" }, "Needs you"),
+    // Steps and evidence to confirm are confirmed right here (pilot week 2).
+    toConfirm(student, app),
+    noAnswers && h("div", { class: "stack", "data-needs": "questions" },
+      h("p", {}, `Answer a few quick questions so ${student.nickname} gets a first thing to make.`),
+      h("div", { class: "actions" },
+        h("button", { type: "button", class: "btn btn-primary", onclick: app.askQuestions }, "Answer them"))),
+    // The trial's wellbeing guard: the parent reads the words in Check-in.
+    checkin && h("div", { class: "stack", "data-needs": "checkin" },
+      h("p", {}, `${student.nickname} answered the check-in question (${dateText(checkin.date)}). Read it and talk about it together.`),
+      h("div", { class: "actions" },
+        h("button", { type: "button", class: "btn btn-primary", onclick: app.readCheckin }, "Read it"))),
+    toShare && h("div", { class: "stack", "data-needs": "share-noticed" },
+      h("p", {}, `Share what you noticed with ${student.nickname}. It's under "What we noticed" in Child.`),
+      h("div", { class: "actions" }, h("button", { type: "button", class: "btn", onclick: openNoticed }, "Open What we noticed"))),
+    notMine.length > 0 && h("div", { class: "stack", "data-needs": "not-me" },
+      h("p", {}, `${student.nickname} said "That's not me" to: ${notMine.join(", ")}. Talk about it together, then change it or ask again under "What we noticed" in Child.`),
+      h("div", { class: "actions" }, h("button", { type: "button", class: "btn", onclick: openNoticed }, "Open What we noticed"))),
+    noUniversities && h("div", { class: "stack", "data-needs": "universities" },
+      h("p", {}, `Pick a few universities for ${student.nickname} to explore. ${student.nickname} then sees what each one looks for. Nothing is decided.`),
+      h("div", { class: "actions" },
+        h("button", { type: "button", class: "btn", onclick: () => app.openParent("planning", "universities") }, "Pick universities"))),
+    more,
+    items.length > 0 && h("ul", { class: "plain-list" }, items.map((t) => h("li", {}, t))),
+    !pending && h("p", { class: "hint" }, "Nothing is waiting for you."),
+    items.length > 0 && h("div", { class: "actions" },
+      h("button", { type: "button", class: "btn", onclick: () => app.openParent("record") }, "Set a task in Child")));
+  return { node, pending };
+}
+
+// Parent, Home: what the student added, newest first, one or two lines each.
+// A dot and a "New" tag mark what the parent hasn't seen; confirmed evidence
+// says so. Below the fold, so it never competes with Needs you.
+export function activityFeed(student, app) {
+  const feed = recentActivity(student, { seenAt: app.seenAt });
+  const anyNew = feed.some((i) => i.isNew);
+  return h("section", { class: "quiet-section", "aria-label": `What ${student.nickname} did` },
+    h("h2", { class: "subhead" }, `What ${student.nickname} did`),
+    feed.length === 0
+      ? h("p", { class: "hint" }, `Nothing yet. Work ${student.nickname} submits, themes they pick and evidence they send show here.`)
+      : h("ul", { class: "activity-feed activity-list" }, feed.map((i) => h("li", { class: `activity-item${i.isNew ? " is-new" : ""}`, "data-kind": i.kind },
+        h("span", { class: "new-dot", "aria-hidden": "true" }),
+        h("p", {}, i.text),
+        h("span", { class: "activity-meta" },
+          h("span", { class: "mono" }, dateText(i.date)),
           i.isNew && h("span", { class: "tag tag-current" }, "New"),
           i.state === "waiting" && h("span", { class: "tag" }, "Waiting for you"),
-          h("p", {}, i.text)))),
-      h("div", { class: "actions" },
-        feed.length > 0 && h("button", { type: "button", class: "btn", onclick: () => app.openParent("record") }, "Open in Child"),
-        anyNew && h("button", { type: "button", class: "btn", onclick: app.markSeen }, "Mark all as seen"))));
+          i.kind === "evidence" && i.state === "done" && h("span", { class: "tag tag-good" }, "Adult checked"))))),
+    h("div", { class: "actions" },
+      anyNew && h("button", { type: "button", class: "btn", onclick: app.markSeen }, "Mark all as seen"),
+      feed.length > 0 && h("button", { type: "button", class: "btn btn-quiet-ink", onclick: () => app.openParent("record") }, "Open in Child")));
 }
 
 // More "Needs you" lines: a project paused because its pack left the menu (PRD
@@ -724,7 +753,7 @@ function needsYouMore(student, app) {
   const mismatch = mismatches(student).map(({ pack }) => h("div", { class: "stack", "data-needs": "mismatch", "data-pack": pack.id },
     h("p", {}, `${student.nickname} has skipped or stopped two ${pack.name} ideas. Update your answers, or talk to ${student.nickname}?`),
     h("div", { class: "actions" },
-      h("button", { type: "button", class: "btn", onclick: () => { app.ui.open.add("term-parent"); app.openParent("term"); } }, "Open my answers"),
+      h("button", { type: "button", class: "btn", onclick: () => { app.ui.open.add("term-parent"); app.openParent("record"); } }, "Open my answers"),
       h("button", { type: "button", class: "btn", onclick: () => app.saveEntry("skippedNudges", createSkip(mismatchSeenKey(pack.id)), "OK.") }, "Got it"))));
   return [share, ...requestLines(student, app), ...mismatch, ...heldProjects(student).map((p) => {
     const pack = findPack(p.pack);

@@ -4,7 +4,7 @@ import { profileForm } from "./profile-view.js";
 import { backupPanel } from "./backup-view.js";
 import { privacyPanel } from "./privacy-view.js";
 import { universityPicker } from "./university-view.js";
-import { firstQuestions, parentTerm } from "./term-view.js";
+import { firstQuestions, homeContext, parentUnderstand, parentWeekly } from "./term-view.js";
 import { parentGuide } from "./guide-view.js";
 import { tasksPanel } from "./tasks-view.js";
 import { reflectionCard } from "./student-view.js";
@@ -17,9 +17,42 @@ import { moneyPanel } from "./money-view.js";
 import { agreePanel } from "./agree-view.js";
 import { live } from "../entries.js";
 import { shown } from "../../data/pilot.js";
-import { needsYou, parentParts, parentProjects } from "./record-view.js";
+import { activityFeed, needsYouCard, parentParts, parentProjects } from "./record-view.js";
 import { parentNotices, pinSettings, pinSetupForm, welcomeCard } from "./lock-view.js";
 import { pilotPanel } from "./pilot-view.js";
+import { profileParts } from "../profile.js";
+
+// How many of the six parts have any evidence yet, for the folded title.
+function startedParts(student) {
+  return profileParts(student).filter((part) => part.evidence.length > 0).length;
+}
+
+// Parent, Home: one job, "what needs me now" (docs/DESIGN_MAP.md). Needs you is
+// the one card; when nothing waits, the weekly step takes its place. What the
+// child did and the term's context sit below, unboxed. Wide screens put the
+// card on the left and the context on the right (styles.css, .term).
+function parentHome(student, app) {
+  const { ui } = app;
+  const needs = needsYouCard(student, app);
+  const weekly = parentWeekly(student, { ui, quiet: needs.pending });
+  const main = needs.pending || !weekly
+    ? needs.node
+    : [h("p", { class: "hint", "data-nothing-waiting": "" }, "Nothing is waiting for you."), weekly];
+  return h("div", { class: "stack" },
+    parentNotices(app),
+    h("section", { class: "term" },
+      h("div", { class: "stack" },
+        h("div", { class: "stack home-main" }, main),
+        h("div", { class: "stack home-side" },
+          needs.pending && weekly,
+          activityFeed(student, app),
+          homeContext(student, { ui, app })))));
+}
+
+// A folded section's title with its count as a small badge (rule C3).
+function counted(title, count) {
+  return [h("span", {}, title), h("span", { class: "count-badge" }, String(count))];
+}
 
 function block(title, ...children) {
   return h("section", { class: "stack" }, h("h2", { class: "section-title" }, title), children);
@@ -75,7 +108,7 @@ export function parentView(app) {
     }),
   );
   const sections = {
-    term: { key: "term", label: "This term", content: h("div", { class: "stack" }, parentNotices(app), needsYou(student, app), parentTerm(student, { ui, onSave: app.saveTerm, app })) },
+    term: { key: "term", label: "This term", content: parentHome(student, app) },
     checkin: { key: "checkin", label: "Check-in", content: block("Effort and wellbeing", guardrailsPanel(student, app)) },
     coming: { key: "coming", label: "Coming up", content: block("Coming up", comingUpPanel(student, app)) },
     agree: { key: "agree", label: "Do we agree?", content: block("Do we agree?", agreePanel(student, app, "parent")) },
@@ -88,14 +121,15 @@ export function parentView(app) {
         "div",
         { class: "stack" },
         packWaitingNote(student),
+        parentUnderstand(student, { ui, onSave: app.saveTerm }),
         parentProjects(student, app),
         menuSection(student, app),
         parentFilmRules(student, app),
         parentCards(student, app),
         block("Tasks", tasksPanel(student, app)),
-        flap(ui.open, "parent-submitted", `Submitted work (${live(student.reflections).length})`,
+        flap(ui.open, "parent-submitted", counted("Submitted work", live(student.reflections).length),
           submittedWork(student, app.getAudio)),
-        flap(ui.open, "parent-parts", "The six parts", parentParts(student, app)),
+        flap(ui.open, "parent-parts", counted("The six parts", startedParts(student)), parentParts(student, app)),
       ),
     },
     plan: { key: "plan", label: "Year plan", content: roadmapSection(student, { ui, onSixthForm: app.setSixthForm }) },

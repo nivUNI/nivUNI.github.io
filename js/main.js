@@ -1,4 +1,4 @@
-import { banner, h } from "./dom.js";
+import { banner, h, icon } from "./dom.js";
 import { openDatabase } from "./db.js";
 import { createSettings } from "./settings.js";
 import { loadLogos } from "./logos.js";
@@ -234,7 +234,7 @@ async function start() {
       settings.set("pinHash", hash);
       settings.set("pinResetAt", null);
       render();
-      notify("success", "PIN saved. From now on the app opens on your child's side; tap Parent and enter the PIN.");
+      notify("success", "PIN saved. From now on the app opens on your child's side; tap the lock at the top and enter the PIN.");
     },
     skipPin: () => {
       settings.set("pinSkippedAt", new Date().toISOString());
@@ -280,29 +280,30 @@ async function start() {
 
   function header(student) {
     const mode = settings.get("mode");
-    const modeButton = (value, label) =>
-      h(
-        "button",
-        {
-          type: "button",
-          class: "toggle",
-          "aria-pressed": String(mode === value && !(unlocking && value === "student")),
-          onclick: () => {
-            messages.replaceChildren();
-            adding = false;
-            if (value === "parent" && mode !== "parent" && settings.get("pinHash")) {
-              unlocking = true;
-              render();
-              return;
-            }
-            unlocking = false;
-            if (value !== "student") stopAllRecording();
-            settings.set("mode", value);
-            render();
-          },
-        },
-        label,
-      );
+    const switchTo = (value) => {
+      messages.replaceChildren();
+      adding = false;
+      if (value === "parent" && mode !== "parent" && settings.get("pinHash")) {
+        unlocking = true;
+        render();
+        return;
+      }
+      unlocking = false;
+      if (value !== "student") stopAllRecording();
+      settings.set("mode", value);
+      render();
+    };
+    // One quiet switch, not two equal pills (UI audit, 5 Dec 2026). The child
+    // sees a small lock, since the parent side sits behind the PIN; the parent
+    // sees a plain "Student" button. On the PIN screen it goes back.
+    const modeSwitch = mode === "student" && !unlocking
+      ? h("button", {
+        type: "button", class: "mode-switch is-icon", "aria-label": "Parent", title: "Parent view",
+        "data-mode-switch": "parent", onclick: () => switchTo("parent"),
+      }, icon("lock"))
+      : h("button", {
+        type: "button", class: "mode-switch", "data-mode-switch": "student", onclick: () => switchTo("student"),
+      }, icon("child"), "Student");
     // The parent sees the NivUNI logo. The student sees the N mark with the
     // name under it, then a hello.
     const title =
@@ -357,9 +358,7 @@ async function start() {
         { class: "app-bar" },
         h("div", { class: "app-title" }, brand, h("h1", { class: "display" }, title)),
         cohort,
-        h("div", { class: "toggle-group mode", role: "group", "aria-label": "View" },
-          modeButton("parent", "Parent"),
-          modeButton("student", "Student")),
+        h("div", { class: "mode" }, modeSwitch),
       ),
     );
   }

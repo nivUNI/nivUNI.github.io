@@ -1,4 +1,4 @@
-import { banner, flap, h, icon } from "../dom.js";
+import { banner, flap, h, icon, metaInfo } from "../dom.js";
 import { buildRoadmap } from "../roadmap.js";
 import { buildFocus, whenText } from "../focus.js";
 import { yearPath } from "./year-path.js";
@@ -19,7 +19,7 @@ function itemBody(item) {
   return [
     h("h4", { class: "row-title" }, item.title),
     h("p", { class: "row-detail" }, item.detail),
-    h("div", { class: "row-meta" }, statusTag(item), h("span", { class: "mono" }, `Source: ${item.source}`)),
+    h("div", { class: "row-meta" }, statusTag(item), metaInfo(h("span", { class: "mono" }, `Source: ${item.source}`))),
   ];
 }
 

@@ -324,7 +324,7 @@ export function createComposer({ getTask, onSubmit }) {
       h("h3", { class: "subhead" }, h("span", { class: "step-no", "aria-hidden": "true" }, "2"), "Write it down"),
       formArea,
       formProblem,
-      h("div", { class: "actions" }, submitButton),
+      h("div", { class: "actions submit-bar" }, submitButton),
       submitNote,
     ),
   );
