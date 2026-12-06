@@ -171,7 +171,7 @@ function homeTipCard({ dismissHomeTip }) {
 // title, the recording, then what was written. student (optional) adds the
 // project and step from its task. forStudent adds that the parent can see it:
 // everything submitted reaches the parent (docs/DESIGN_MAP.md, "Pushed to the parent").
-export function reflectionCard(entry, getAudio, student = null, { forStudent = false } = {}) {
+export function reflectionCard(entry, getAudio, student = null, { forStudent = false, shared = true, onShare = null } = {}) {
   const task = student && entry.taskId ? live(student.tasks).find((t) => t.id === entry.taskId) : null;
   return h(
     "article",
@@ -181,7 +181,11 @@ export function reflectionCard(entry, getAudio, student = null, { forStudent = f
       h("span", { class: "mono memo-date" }, dateText(entry.date))),
     h("h3", { class: "subhead" }, entry.taskTitle || "Reflection"),
     entry.audioRef && getAudio && playButton(entry, getAudio),
-    forStudent && h("p", { class: "hint", "data-shared": "" }, "Your parent can see this."),
+    // The child owns sharing (owner, 6 Dec 2026): one tap shares or takes it back.
+    forStudent && h("div", { class: "memo-share", "data-shared": String(shared) },
+      h("span", { class: "hint" }, shared ? "Your parent can see this." : "Only you can see this."),
+      onShare && h("button", { type: "button", class: "btn", onclick: () => onShare(entry, !shared) },
+        shared ? "Stop sharing" : "Share with my parent")),
     h(
       "dl",
       { class: "answers" },
@@ -213,7 +217,11 @@ export function studentView(app) {
       ? h("div", { class: "empty-line", "data-portfolio-empty": "" },
           h("p", {}, "Nothing here yet. Finish a step on Today and it's kept here."),
           h("button", { type: "button", class: "btn btn-primary", onclick: () => app.openStudent("today") }, "Go to Today"))
-      : h("div", { class: "split" }, entries.map((entry) => reflectionCard(entry, getAudio, student, { forStudent: true }))),
+      : h("div", { class: "split" }, entries.map((entry) => reflectionCard(entry, getAudio, student, {
+        forStudent: true,
+        shared: !(app.privateWork ?? []).includes(entry.id),
+        onShare: (e, share) => app.setShared(e.id, share),
+      }))),
   );
   // Three daily tabs. The look-ahead pages sit together under More.
   const more = [

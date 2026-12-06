@@ -67,8 +67,9 @@ async function start() {
         student.id,
         createComposer({
           getTask: () => openTask(store.get(student.id)),
-          onSubmit: async (reflection, audioRecord) => {
+          onSubmit: async (reflection, audioRecord, { shared = true } = {}) => {
             await store.submitReflection(student.id, reflection, audioRecord);
+            if (!shared) setShared(student.id, reflection.id, false);
             keepStorage();
             render();
             notify("success", "Saved to your portfolio.");
@@ -96,6 +97,14 @@ async function start() {
     const { [id]: _drop, ...rest } = settings.get("wellbeingLaterOn");
     settings.set("wellbeingLaterOn", day ? { ...rest, [id]: day } : rest);
   };
+  // The child's choice whether the parent sees a piece of work (owner, 6 Dec 2026).
+  function setShared(studentId, workId, shared) {
+    const all = settings.get("privateWork");
+    const mine = (all[studentId] ?? []).filter((id) => id !== workId);
+    settings.set("privateWork", { ...all, [studentId]: shared ? mine : [...mine, workId] });
+  }
+  const privateFor = (student) => (student ? settings.get("privateWork")[student.id] ?? [] : []);
+
   // What is unfolded and which year is in view. Kept only while the app is open.
   const ui = { open: new Set(), years: new Map(), topic: null, tab: {} };
 
@@ -199,6 +208,11 @@ async function start() {
     saveTerm: (fields) =>
       change(() => store.saveStudent({ ...activeStudent(), ...fields }), "Saved."),
     redraw: () => render(),
+    setShared: (workId, shared) => {
+      setShared(activeStudent().id, workId, shared);
+      render();
+      notify("success", shared ? "Shared with your parent." : "Only you can see it now.");
+    },
     // Jump to a part of the app, such as from the profile to This term.
     openParent: (tab, part) => {
       showSection(tab, part);
@@ -408,6 +422,7 @@ async function start() {
             composer: student ? composerFor(student) : null,
             getAudio: (key) => store.getAudio(key),
             ui,
+            privateWork: privateFor(student),
             onSave: actions.saveTerm,
             wellbeingAskedAt: student ? settings.get("wellbeingAskedAt")[student.id] ?? null : null,
             wellbeingLater: student ? laterToday(student.id) : false,
@@ -421,6 +436,7 @@ async function start() {
             adding,
             ui,
             moneySettings: settings.get("moneyPlan"),
+            privateWork: privateFor(student),
             askingQuestions: Boolean(student && askFor === student.id && !adding),
             openDays: settings.get("openDays"),
             // A getter: tab taps note look days without a redraw.

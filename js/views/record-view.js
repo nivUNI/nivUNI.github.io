@@ -720,7 +720,7 @@ export function needsYouCard(student, app) {
 // A dot and a "New" tag mark what the parent hasn't seen; confirmed evidence
 // says so. Below the fold, so it never competes with Needs you.
 export function activityFeed(student, app) {
-  const feed = recentActivity(student, { seenAt: app.seenAt });
+  const feed = recentActivity(student, { seenAt: app.seenAt, hidden: app.privateWork ?? [] });
   const anyNew = feed.some((i) => i.isNew);
   return h("section", { class: "quiet-section", "aria-label": `What ${student.nickname} did` },
     h("h2", { class: "subhead" }, `What ${student.nickname} did`),
@@ -733,7 +733,7 @@ export function activityFeed(student, app) {
           h("span", { class: "mono" }, dateText(i.date)),
           i.isNew && h("span", { class: "tag tag-current" }, "New"),
           i.state === "waiting" && h("span", { class: "tag" }, "Waiting for you"),
-          i.kind === "evidence" && i.state === "done" && h("span", { class: "tag tag-good" }, "Adult checked"))))),
+          i.kind === "evidence" && i.state === "done" && h("span", { class: "tag tag-good" }, "Parent checked"))))),
     h("div", { class: "actions" },
       anyNew && h("button", { type: "button", class: "btn", onclick: app.markSeen }, "Mark all as seen"),
       feed.length > 0 && h("button", { type: "button", class: "btn btn-quiet-ink", onclick: () => app.openParent("record") }, "Open in Child")));

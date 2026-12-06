@@ -16,6 +16,10 @@ const DEFAULTS = {
   wellbeingSeenAt: {},
   // Pilot measure (js/usage.js LOOK_PAGES): days each look-ahead page was on screen.
   lookDays: {},
+  // Work the child chose not to share with the parent, per student: ids of
+  // submitted work (owner, 6 Dec 2026). Kept on the device, outside the saved
+  // records, because the schema is frozen for the trial.
+  privateWork: {},
 };
 const PAGE = /^[a-z-]{1,60}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -62,6 +66,13 @@ export function createSettings(prefix) {
           .filter(([id, pages]) => ID.test(id) && pages && typeof pages === "object")
           .map(([id, pages]) => [id, Object.fromEntries(
             Object.entries(pages).filter(([page]) => PAGE.test(page)).map(([page, days]) => [page, dayList(days)]))]),
+      );
+    }
+    if (stored.privateWork && typeof stored.privateWork === "object") {
+      values.privateWork = Object.fromEntries(
+        Object.entries(stored.privateWork)
+          .filter(([id, ids]) => ID.test(id) && Array.isArray(ids))
+          .map(([id, ids]) => [id, ids.filter((x) => typeof x === "string" && ID.test(x)).slice(-500)]),
       );
     }
     if (stored.wellbeingLaterOn && typeof stored.wellbeingLaterOn === "object") {

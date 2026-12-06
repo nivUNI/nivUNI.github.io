@@ -983,3 +983,5 @@ button.film-row { cursor: pointer; touch-action: manipulation; }
 .home-side > .flap > .flap-body { padding-inline: 0; }
 .flap > summary > .count-badge { margin-right: auto; }
 .try-pill[open] > summary::after { content: none; }
+.memo-share { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+#r-share { height: var(--tap); width: 1.5rem; margin: 0; }

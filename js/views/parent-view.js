@@ -22,6 +22,9 @@ import { parentNotices, pinSettings, pinSetupForm, welcomeCard } from "./lock-vi
 import { pilotPanel } from "./pilot-view.js";
 import { profileParts } from "../profile.js";
 
+let hiddenWork = [];
+const sharedWork = (student) => live(student.reflections).filter((r) => !hiddenWork.includes(r.id));
+
 // How many of the six parts have any evidence yet, for the folded title.
 function startedParts(student) {
   return profileParts(student).filter((part) => part.evidence.length > 0).length;
@@ -60,13 +63,15 @@ function block(title, ...children) {
 
 // What the student has submitted, newest first, to read and listen to.
 function submittedWork(student, getAudio) {
-  const entries = live(student.reflections);
+  // Only what the child chose to share (owner, 6 Dec 2026).
+  const entries = sharedWork(student);
   if (entries.length === 0) return h("p", {}, `Nothing submitted by ${student.nickname} yet.`);
   return h("div", { class: "split" }, entries.map((entry) => reflectionCard(entry, getAudio, student)));
 }
 
 export function parentView(app) {
   const { store, student, adding, ui } = app;
+  hiddenWork = app.privateWork ?? [];
   const backup = block("Backup and restore", backupPanel(store, {
     onImported: app.imported, onExported: app.backedUp, lastBackupAt: app.lastBackupAt, storageKept: app.storageKept,
   }));
@@ -127,7 +132,7 @@ export function parentView(app) {
         parentFilmRules(student, app),
         parentCards(student, app),
         block("Tasks", tasksPanel(student, app)),
-        flap(ui.open, "parent-submitted", counted("Submitted work", live(student.reflections).length),
+        flap(ui.open, "parent-submitted", counted("Submitted work", sharedWork(student).length),
           submittedWork(student, app.getAudio)),
         flap(ui.open, "parent-parts", counted("The six parts", startedParts(student)), parentParts(student, app)),
       ),

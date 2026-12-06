@@ -12,9 +12,10 @@ const time = (iso) => Date.parse(iso) || 0;
 
 // Each item: { id, date, kind, text, state, isNew }. `state` is "waiting" for
 // evidence the parent still has to confirm, otherwise "done".
-export function recentActivity(student, { seenAt = null, limit = 8 } = {}) {
+// hidden: ids of work the child chose not to share; it never shows here.
+export function recentActivity(student, { seenAt = null, limit = 8, hidden = [] } = {}) {
   const items = [];
-  for (const r of live(student.reflections)) {
+  for (const r of live(student.reflections).filter((x) => !hidden.includes(x.id))) {
     items.push({
       id: `reflection:${r.id}`, date: r.date, kind: "work", state: "done",
       text: `Submitted: ${r.taskTitle || "a reflection"}${r.audioRef ? " (with a recording)" : ""}`,

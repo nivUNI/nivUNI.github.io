@@ -27,6 +27,8 @@ export function createComposer({ getTask, onSubmit }) {
     answers: { q1: "", q2: "", q3: "" },
     saving: false,
     tried: false,
+    // The child's choice whether their parent sees this work (owner, 6 Dec 2026).
+    shared: true,
   };
   let session = null;
   let peak = 0;
@@ -197,6 +199,10 @@ export function createComposer({ getTask, onSubmit }) {
     });
   }
   const submitButton = h("button", { type: "submit", class: "btn btn-primary btn-big" }, "Submit to my portfolio");
+  const shareBox = h("input", {
+    type: "checkbox", id: "r-share", checked: true, "data-share-work": "",
+    onchange: (e) => { state.shared = e.target.checked; },
+  });
   const submitNote = h("p", { class: "hint", "aria-live": "polite" });
   const formProblem = h("div", { "aria-live": "assertive" });
 
@@ -233,7 +239,7 @@ export function createComposer({ getTask, onSubmit }) {
     formProblem.replaceChildren();
     try {
       const { reflection, audioRecord } = await buildSubmission(state, task, state.recording);
-      await onSubmit(reflection, audioRecord);
+      await onSubmit(reflection, audioRecord, { shared: state.shared });
       reset();
     } catch (err) {
       formProblem.replaceChildren(
@@ -257,7 +263,9 @@ export function createComposer({ getTask, onSubmit }) {
       title: "",
       answers: { q1: "", q2: "", q3: "" },
       tried: false,
+      shared: true,
     });
+    shareBox.checked = true;
     titleInput.value = "";
     for (const q of QUESTIONS) boxes[q.key].value = "";
     renderVoice();
@@ -324,6 +332,7 @@ export function createComposer({ getTask, onSubmit }) {
       h("h3", { class: "subhead" }, h("span", { class: "step-no", "aria-hidden": "true" }, "2"), "Write it down"),
       formArea,
       formProblem,
+      h("label", { class: "check", for: "r-share" }, shareBox, "Share with my parent"),
       h("div", { class: "actions submit-bar" }, submitButton),
       submitNote,
     ),
