@@ -299,6 +299,9 @@ const SAYS = { yes: "Sounds like me", not_me: "That's not me" };
 
 function noticedCard(student, onSave) {
   const { strength, opportunity, unshared, anything } = noticedState(student);
+  // Hidden until there is a guess (owner, 6 Dec 2026): before that it only
+  // pointed at the four questions under it.
+  if (!anything) return null;
   const growth = opportunity && opportunityFor(opportunity.key);
   const childTapped = compareAnswers(student).some((r) => r.child.length > 0);
   const said = (part) => part.sharedAt && h("span", { class: "mono", "data-says": part.childSays ?? "none" },
@@ -312,13 +315,12 @@ function noticedCard(student, onSave) {
         sideBySide(student),
         !childTapped && h("p", { class: "hint" }, `${student.nickname} hasn't answered yet. They see the questions in My project.`)]
       : h("p", { class: "hint" }, `A first guess from your answers, not a verdict: ${student.nickname} can say "That's not me", and what they pick and finish will tell you more.`),
-    !anything && h("p", {}, "Answer the four questions below: your first skill and first thing to grow in become the guess. Then share them."),
     strength && h("p", {}, h("strong", {}, "Strength to build on: "), strength.label, said(strength)),
     opportunity && h("p", {}, h("strong", {}, "Worth growing next: "), growth.label, said(opportunity)),
     opportunity && !growth.reviewed && h("p", { class: "hint" },
       `${student.nickname} won't see "worth growing" yet: its wording is still being checked.`),
     sharedOn && !unshared && h("p", { class: "hint" }, `Shared with ${student.nickname} on ${dateText(sharedOn)}.`),
-    anything && (unshared || anyNotMe) && h("div", { class: "actions" },
+    (unshared || anyNotMe) && h("div", { class: "actions" },
       h("button", {
         type: "button", class: "btn btn-primary", onclick: () => onSave(shareNoticed(student)),
       }, unshared ? `Share with ${student.nickname}` : "Ask again")));
