@@ -245,8 +245,10 @@ function firstCards(student, onSave) {
     h("div", { class: "first-dots", "aria-hidden": "true" }, dots), count,
     h("span", { class: "hint" }, "About two minutes · tap what you have seen")),
   cards,
-  h("div", { class: "actions first-actions" }, back, skip, next),
-  !FIRST_CARDS_REVIEWED && h("p", { class: "hint", "data-first-draft": "" }, "Drafted by Claude · check first"));
+  // One footer row: Back, the draft note, then Skip and Next on the right.
+  h("div", { class: "actions first-actions" }, back,
+    !FIRST_CARDS_REVIEWED && h("span", { class: "hint first-draft", "data-first-draft": "" }, "Drafted by Claude · check first"),
+    skip, next));
 }
 
 function parentStep(strength, ui, now, { quiet = false } = {}) {

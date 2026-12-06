@@ -850,8 +850,12 @@ button.film-row { cursor: pointer; touch-action: manipulation; }
 .first-dots { display: flex; gap: 0.25rem; }
 .first-dots > span { width: 1.5rem; height: 0.3rem; border-radius: 999px; background: var(--rule); }
 .first-dots > span.on { background: var(--action); }
-.first-actions { align-items: center; }
+.first-card [data-narrow] .toggle { border-radius: 999px; padding-inline: 1rem; }
+.first-cards { gap: 1rem; }
+.first-cards .control { max-width: 32rem; }
+.first-actions { align-items: center; gap: 0.5rem 0.75rem; }
 .first-actions .first-skip { margin-left: auto; }
+.first-actions .first-draft { margin: 0; font-size: 0.8125rem; }
 
 /* Plan → Results (PRD I1, K1) */
 .result-row { border: 1px solid var(--rule); border-radius: 12px; padding: 0.75rem 1rem; margin: 0; min-width: 0; }
