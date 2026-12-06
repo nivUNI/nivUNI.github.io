@@ -67,9 +67,10 @@ async function start() {
         student.id,
         createComposer({
           getTask: () => openTask(store.get(student.id)),
-          onSubmit: async (reflection, audioRecord, { shared = true } = {}) => {
+          onSubmit: async (reflection, audioRecord, { shared = true, feeling = null } = {}) => {
             await store.submitReflection(student.id, reflection, audioRecord);
             if (!shared) setShared(student.id, reflection.id, false);
+            if (feeling) setFeeling(student.id, reflection.id, feeling);
             keepStorage();
             render();
             notify("success", "Saved to your portfolio.");
@@ -104,6 +105,12 @@ async function start() {
     settings.set("privateWork", { ...all, [studentId]: shared ? mine : [...mine, workId] });
   }
   const privateFor = (student) => (student ? settings.get("privateWork")[student.id] ?? [] : []);
+  // "How was it?" (js/feelings.js): one tap per piece of work, on this device.
+  function setFeeling(studentId, workId, feeling) {
+    const all = settings.get("workFeelings");
+    settings.set("workFeelings", { ...all, [studentId]: { ...(all[studentId] ?? {}), [workId]: feeling } });
+  }
+  const feelingsFor = (student) => (student ? settings.get("workFeelings")[student.id] ?? {} : {});
 
   // What is unfolded and which year is in view. Kept only while the app is open.
   const ui = { open: new Set(), years: new Map(), topic: null, tab: {} };
@@ -423,6 +430,7 @@ async function start() {
             getAudio: (key) => store.getAudio(key),
             ui,
             privateWork: privateFor(student),
+            workFeelings: feelingsFor(student),
             onSave: actions.saveTerm,
             wellbeingAskedAt: student ? settings.get("wellbeingAskedAt")[student.id] ?? null : null,
             wellbeingLater: student ? laterToday(student.id) : false,
@@ -437,6 +445,7 @@ async function start() {
             ui,
             moneySettings: settings.get("moneyPlan"),
             privateWork: privateFor(student),
+            workFeelings: feelingsFor(student),
             askingQuestions: Boolean(student && askFor === student.id && !adding),
             openDays: settings.get("openDays"),
             // A getter: tab taps note look days without a redraw.

@@ -1,3 +1,4 @@
+import { feelingLabel } from "./feelings.js";
 // What the student has added, as one newest-first list for the parent.
 // It is a view over records the app already keeps (work submitted, evidence
 // sent to confirm, projects started, themes picked), so nothing is entered
@@ -13,12 +14,12 @@ const time = (iso) => Date.parse(iso) || 0;
 // Each item: { id, date, kind, text, state, isNew }. `state` is "waiting" for
 // evidence the parent still has to confirm, otherwise "done".
 // hidden: ids of work the child chose not to share; it never shows here.
-export function recentActivity(student, { seenAt = null, limit = 8, hidden = [] } = {}) {
+export function recentActivity(student, { seenAt = null, limit = 8, hidden = [], feelings = {} } = {}) {
   const items = [];
   for (const r of live(student.reflections).filter((x) => !hidden.includes(x.id))) {
     items.push({
       id: `reflection:${r.id}`, date: r.date, kind: "work", state: "done",
-      text: `Submitted: ${r.taskTitle || "a reflection"}${r.audioRef ? " (with a recording)" : ""}`,
+      text: `Submitted: ${r.taskTitle || "a reflection"}${r.audioRef ? " (with a recording)" : ""}${feelingLabel(feelings[r.id]) ? ` · ${feelingLabel(feelings[r.id])}` : ""}`,
     });
   }
   // Only that there is an answer: the words stay in Check-in.

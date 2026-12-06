@@ -20,6 +20,8 @@ const DEFAULTS = {
   // submitted work (owner, 6 Dec 2026). Kept on the device, outside the saved
   // records, because the schema is frozen for the trial.
   privateWork: {},
+  // "How was it?" taps per student: work id -> loved, okay or not_for_me (js/feelings.js).
+  workFeelings: {},
 };
 const PAGE = /^[a-z-]{1,60}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -73,6 +75,14 @@ export function createSettings(prefix) {
         Object.entries(stored.privateWork)
           .filter(([id, ids]) => ID.test(id) && Array.isArray(ids))
           .map(([id, ids]) => [id, ids.filter((x) => typeof x === "string" && ID.test(x)).slice(-500)]),
+      );
+    }
+    if (stored.workFeelings && typeof stored.workFeelings === "object") {
+      values.workFeelings = Object.fromEntries(
+        Object.entries(stored.workFeelings)
+          .filter(([id, taps]) => ID.test(id) && taps && typeof taps === "object")
+          .map(([id, taps]) => [id, Object.fromEntries(Object.entries(taps)
+            .filter(([work, key]) => ID.test(work) && ["loved", "okay", "not_for_me"].includes(key)).slice(-500))]),
       );
     }
     if (stored.wellbeingLaterOn && typeof stored.wellbeingLaterOn === "object") {

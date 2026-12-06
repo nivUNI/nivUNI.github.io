@@ -6,6 +6,7 @@ import { studentPath } from "./student-path.js";
 import { chosenUniversities, studentUniversities } from "./university-view.js";
 import { studentAnswers, studentNoticed, studentQuestionsNudge, studentStarter, studentStep } from "./term-view.js";
 import { formatClock } from "../recorder.js";
+import { feelingLabel } from "../feelings.js";
 import { QUESTIONS } from "../reflection.js";
 import { agreePanel } from "./agree-view.js";
 import { studentNextStep, studentProject, taskProjectLine } from "./record-view.js";
@@ -171,13 +172,14 @@ function homeTipCard({ dismissHomeTip }) {
 // title, the recording, then what was written. student (optional) adds the
 // project and step from its task. forStudent adds that the parent can see it:
 // everything submitted reaches the parent (docs/DESIGN_MAP.md, "Pushed to the parent").
-export function reflectionCard(entry, getAudio, student = null, { forStudent = false, shared = true, onShare = null } = {}) {
+export function reflectionCard(entry, getAudio, student = null, { forStudent = false, shared = true, onShare = null, feeling = null } = {}) {
   const task = student && entry.taskId ? live(student.tasks).find((t) => t.id === entry.taskId) : null;
   return h(
     "article",
     { class: "card memo" },
     h("div", { class: "memo-head" },
       task && taskProjectLine(student, task),
+      feelingLabel(feeling) && h("span", { class: "tag", "data-feeling-tag": feeling }, feelingLabel(feeling)),
       h("span", { class: "mono memo-date" }, dateText(entry.date))),
     h("h3", { class: "subhead" }, entry.taskTitle || "Reflection"),
     entry.audioRef && getAudio && playButton(entry, getAudio),
@@ -220,6 +222,7 @@ export function studentView(app) {
       : h("div", { class: "split" }, entries.map((entry) => reflectionCard(entry, getAudio, student, {
         forStudent: true,
         shared: !(app.privateWork ?? []).includes(entry.id),
+        feeling: (app.workFeelings ?? {})[entry.id] ?? null,
         onShare: (e, share) => app.setShared(e.id, share),
       }))),
   );

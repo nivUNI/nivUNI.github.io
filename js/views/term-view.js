@@ -75,11 +75,15 @@ function tapQuestion(prompt, picks, legendId = null, onChange = null, place = nu
 // Tap tiles for one card. set holds the picked tags; options may carry a
 // `notice` line under the label. "Not sure yet" clears the others, and the
 // others clear it.
-function tiles(name, options, set, onChange, { max = FIRST_MAX_PICKS } = {}) {
+// other ({ id, value }) adds a "Something else?" line for the parent's own words;
+// typing in it clears "Not sure yet".
+function tiles(name, options, set, onChange, { max = FIRST_MAX_PICKS, other = null, extra = null } = {}) {
   const note = h("p", { class: "hint", role: "status" });
   const all = [...options, NOT_SURE];
+  const notes = options.some((o) => o.notice);
   const buttons = all.map((o) => h("button", {
-    type: "button", class: "toggle tile", "data-tag": o.tag, "aria-pressed": String(set.has(o.tag)),
+    type: "button", class: o.tag === NOT_SURE.tag ? "toggle tile tile-unsure" : "toggle tile",
+    "data-tag": o.tag, "aria-pressed": String(set.has(o.tag)),
     onclick: () => {
       note.textContent = "";
       if (set.has(o.tag)) set.delete(o.tag);
@@ -96,7 +100,22 @@ function tiles(name, options, set, onChange, { max = FIRST_MAX_PICKS } = {}) {
       onChange?.();
     },
   }, h("span", { class: "tile-label" }, o.label), o.notice && h("span", { class: "tile-sub" }, o.notice)));
-  return h("div", { class: "stack" }, h("div", { class: "toggle-group tile-grid-first", role: "group", "aria-label": name }, buttons), note);
+  const otherBox = other && h("input", {
+    id: other.id, class: "control", maxlength: "200", value: other.value,
+    placeholder: "Something else? Type it here (optional)", "aria-label": `${name} Something else`,
+    oninput: () => {
+      if (!otherBox.value.trim() || !set.has(NOT_SURE.tag)) return;
+      set.delete(NOT_SURE.tag);
+      buttons.forEach((b) => b.setAttribute("aria-pressed", String(set.has(b.dataset.tag))));
+      onChange?.();
+    },
+  });
+  return {
+    node: h("div", { class: "stack tiles-first" },
+      h("div", { class: notes ? "tile-grid-first has-notes" : "tile-grid-first", role: "group", "aria-label": name }, buttons),
+      note, extra, otherBox),
+    other: otherBox,
+  };
 }
 
 const areaOf = (tag) => REACH_AREAS.find((a) => a.tag === tag);
@@ -146,10 +165,15 @@ function firstCards(student, onSave) {
         })))));
   };
   drawNarrow();
-  const cardReach = [tiles(FIRST_CARDS[0].title, REACH_AREAS, picks.longTime, drawNarrow), narrowBox];
-  const cardGood = [tiles(FIRST_CARDS[1].title, (INTEREST_PROMPTS.find((q) => q.key === "goodAt")?.options ?? [])
-    .filter((o) => o.tag !== NOT_SURE.tag), picks.goodAt)];
-  const cardGrow = [tiles(FIRST_CARDS[2].title, GROW_OPTIONS, picks.avoids)];
+  const saved = student.starter.parent;
+  const reach = tiles(FIRST_CARDS[0].title, REACH_AREAS, picks.longTime, drawNarrow,
+    { extra: narrowBox, other: { id: "first-reach-other", value: saved.reachOther } });
+  const good = tiles(FIRST_CARDS[1].title, (INTEREST_PROMPTS.find((q) => q.key === "goodAt")?.options ?? [])
+    .filter((o) => o.tag !== NOT_SURE.tag), picks.goodAt, null, { other: { id: "first-good-other", value: saved.goodAtOther } });
+  const growTiles = tiles(FIRST_CARDS[2].title, GROW_OPTIONS, picks.avoids, null, { other: { id: "first-grow-other", value: saved.growOther } });
+  const cardReach = [reach.node];
+  const cardGood = [good.node];
+  const cardGrow = [growTiles.node];
   // Card 4: the menu, on a draft. Its "Fits your answers" tags use the picks so far.
   let draft = student;
   const menuBox = h("div", { "data-first-menu": "" });
@@ -166,8 +190,9 @@ function firstCards(student, onSave) {
     h("p", { class: "hint" }, c.why),
     bodies[i]));
   const count = h("span", { class: "mono", role: "status", "data-first-count": "" });
+  const dots = cards.map(() => h("span"));
   const back = h("button", { type: "button", class: "btn", onclick: () => show(at - 1) }, "Back");
-  const skip = h("button", { type: "button", class: "btn", "data-first-skip": "", onclick: () => (at < cards.length - 1 ? show(at + 1) : save()) }, "Skip");
+  const skip = h("button", { type: "button", class: "btn btn-quiet-ink first-skip", "data-first-skip": "", onclick: () => (at < cards.length - 1 ? show(at + 1) : save()) }, "Skip");
   const next = h("button", { type: "submit", class: "btn btn-primary" });
   let at = 0;
   function show(index) {
@@ -178,6 +203,7 @@ function firstCards(student, onSave) {
     }
     cards.forEach((c, i) => { c.hidden = i !== at; });
     count.textContent = `${at + 1} of ${cards.length}`;
+    dots.forEach((d, i) => d.classList.toggle("on", i <= at));
     back.hidden = at === 0;
     next.textContent = at === cards.length - 1 ? "Save answers" : "Next";
   }
@@ -187,7 +213,16 @@ function firstCards(student, onSave) {
       interests: answered.interests,
       packChoices: draft.packChoices,
       projects: draft.projects,
-      starter: { ...student.starter, parent: { ...student.starter.parent, unprompted: own.value.trim() } },
+      starter: {
+        ...student.starter,
+        parent: {
+          ...student.starter.parent,
+          unprompted: own.value.trim(),
+          reachOther: reach.other.value.trim(),
+          goodAtOther: good.other.value.trim(),
+          growOther: growTiles.other.value.trim(),
+        },
+      },
     };
     // Card 2's first skill is the first strength guess; card 3's first pick the area
     // worth growing. Both wait in "What we noticed" for the parent to share.
@@ -206,9 +241,11 @@ function firstCards(student, onSave) {
       else save();
     },
   },
-  h("div", { class: "q-intro" }, h("p", {}, "Four quick questions, about two minutes. Tap what you have seen."), count),
+  h("div", { class: "first-progress" },
+    h("div", { class: "first-dots", "aria-hidden": "true" }, dots), count,
+    h("span", { class: "hint" }, "About two minutes · tap what you have seen")),
   cards,
-  h("div", { class: "actions" }, back, skip, next),
+  h("div", { class: "actions first-actions" }, back, skip, next),
   !FIRST_CARDS_REVIEWED && h("p", { class: "hint", "data-first-draft": "" }, "Drafted by Claude · check first"));
 }
 
@@ -336,7 +373,6 @@ function themeLine(student, term, app) {
 // Must, docs/AUDIT.md). The same cards as in This term; nothing is asked twice.
 export function firstQuestions(student, { onSave, onSkip }) {
   return h("section", { class: "card stack first-questions", "data-onboard": "questions", "aria-label": "First questions" },
-    h("span", { class: "mono" }, "About two minutes"),
     h("h2", { class: "section-title" }, `What does ${student.nickname} like doing?`),
     h("p", {}, `Your answers pick ${student.nickname}'s first ideas. Only you answer; ${student.nickname} can say "That's not me" later. ` +
       "You can change everything in Child, under What we noticed."),

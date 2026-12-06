@@ -27,6 +27,7 @@ import { badge } from "./university-view.js";
 import { THEME_EXAMPLES_SOURCED } from "../../data/examples.js";
 import { childAsk, requestLines } from "./requests-view.js";
 import { skillByKey } from "../../data/skills.js";
+import { feelingSeenKey, notForMe } from "../feelings.js";
 
 const THEME_HAS_EXAMPLE = (key) => Boolean(THEME_EXAMPLES_SOURCED[key]);
 
@@ -720,7 +721,7 @@ export function needsYouCard(student, app) {
 // A dot and a "New" tag mark what the parent hasn't seen; confirmed evidence
 // says so. Below the fold, so it never competes with Needs you.
 export function activityFeed(student, app) {
-  const feed = recentActivity(student, { seenAt: app.seenAt, hidden: app.privateWork ?? [] });
+  const feed = recentActivity(student, { seenAt: app.seenAt, hidden: app.privateWork ?? [], feelings: app.workFeelings ?? {} });
   const anyNew = feed.some((i) => i.isNew);
   return h("section", { class: "quiet-section", "aria-label": `What ${student.nickname} did` },
     h("h2", { class: "subhead" }, `What ${student.nickname} did`),
@@ -755,7 +756,14 @@ function needsYouMore(student, app) {
     h("div", { class: "actions" },
       h("button", { type: "button", class: "btn", onclick: () => { app.ui.open.add("term-parent"); app.openParent("record"); } }, "Open my answers"),
       h("button", { type: "button", class: "btn", onclick: () => app.saveEntry("skippedNudges", createSkip(mismatchSeenKey(pack.id)), "OK.") }, "Got it"))));
-  return [share, ...requestLines(student, app), ...mismatch, ...heldProjects(student).map((p) => {
+  // "Not for me" twice on one pack or theme, in shared work (js/feelings.js).
+  const notForMeLines = notForMe(student, app.workFeelings ?? {}, app.privateWork ?? []).map((g) =>
+    h("div", { class: "stack", "data-needs": "not-for-me", "data-group": g.key },
+      h("p", {}, `${student.nickname} said "Not for me" twice about ${g.label}. Talk about it, or change what can show up?`),
+      h("div", { class: "actions" },
+        h("button", { type: "button", class: "btn", onclick: openMenu }, "Open What can show up"),
+        h("button", { type: "button", class: "btn", onclick: () => app.saveEntry("skippedNudges", createSkip(feelingSeenKey(g.key)), "OK.") }, "Got it"))));
+  return [share, ...requestLines(student, app), ...mismatch, ...notForMeLines, ...heldProjects(student).map((p) => {
     const pack = findPack(p.pack);
     return h("div", { class: "stack", "data-needs": "held-project" },
       h("p", {}, `You set ${pack?.name ?? "a pack"} to ${CHOICE_LABELS[packChoice(student, p.pack)]}, so ${student.nickname}'s project "${p.name}" is paused. Talk to ${student.nickname} about it. It isn't deleted.`),

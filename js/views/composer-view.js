@@ -1,3 +1,4 @@
+import { FEELINGS } from "../feelings.js";
 // The student's voice log and reflection form. One composer is kept per
 // student for as long as the app is open, so a recording or half-written
 // answer survives the screen being redrawn.
@@ -29,6 +30,8 @@ export function createComposer({ getTask, onSubmit }) {
     tried: false,
     // The child's choice whether their parent sees this work (owner, 6 Dec 2026).
     shared: true,
+    // "How was it?": optional, one tap (js/feelings.js).
+    feeling: null,
   };
   let session = null;
   let peak = 0;
@@ -199,6 +202,13 @@ export function createComposer({ getTask, onSubmit }) {
     });
   }
   const submitButton = h("button", { type: "submit", class: "btn btn-primary btn-big" }, "Submit to my portfolio");
+  const feelingButtons = FEELINGS.map((f) => h("button", {
+    type: "button", class: "chip", "data-feeling": f.key, "aria-pressed": "false",
+    onclick: () => {
+      state.feeling = state.feeling === f.key ? null : f.key;
+      for (const b of feelingButtons) b.setAttribute("aria-pressed", String(b.dataset.feeling === state.feeling));
+    },
+  }, f.label));
   const shareBox = h("input", {
     type: "checkbox", id: "r-share", checked: true, "data-share-work": "",
     onchange: (e) => { state.shared = e.target.checked; },
@@ -239,7 +249,7 @@ export function createComposer({ getTask, onSubmit }) {
     formProblem.replaceChildren();
     try {
       const { reflection, audioRecord } = await buildSubmission(state, task, state.recording);
-      await onSubmit(reflection, audioRecord, { shared: state.shared });
+      await onSubmit(reflection, audioRecord, { shared: state.shared, feeling: state.feeling });
       reset();
     } catch (err) {
       formProblem.replaceChildren(
@@ -264,8 +274,10 @@ export function createComposer({ getTask, onSubmit }) {
       answers: { q1: "", q2: "", q3: "" },
       tried: false,
       shared: true,
+      feeling: null,
     });
     shareBox.checked = true;
+    for (const b of feelingButtons) b.setAttribute("aria-pressed", "false");
     titleInput.value = "";
     for (const q of QUESTIONS) boxes[q.key].value = "";
     renderVoice();
@@ -330,6 +342,9 @@ export function createComposer({ getTask, onSubmit }) {
       "form",
       { class: "form", novalidate: "", onsubmit: submit },
       h("h3", { class: "subhead" }, h("span", { class: "step-no", "aria-hidden": "true" }, "2"), "Write it down"),
+      h("div", { class: "field" },
+        h("p", { class: "field-label", id: "r-feeling-label" }, "How was it? (optional)"),
+        h("div", { class: "toggle-group", role: "group", "aria-labelledby": "r-feeling-label", "data-feelings": "" }, feelingButtons)),
       formArea,
       formProblem,
       h("label", { class: "check", for: "r-share" }, shareBox, "Share with my parent"),

@@ -23,6 +23,7 @@ import { pilotPanel } from "./pilot-view.js";
 import { profileParts } from "../profile.js";
 
 let hiddenWork = [];
+let workFeelings = {};
 const sharedWork = (student) => live(student.reflections).filter((r) => !hiddenWork.includes(r.id));
 
 // How many of the six parts have any evidence yet, for the folded title.
@@ -66,12 +67,13 @@ function submittedWork(student, getAudio) {
   // Only what the child chose to share (owner, 6 Dec 2026).
   const entries = sharedWork(student);
   if (entries.length === 0) return h("p", {}, `Nothing submitted by ${student.nickname} yet.`);
-  return h("div", { class: "split" }, entries.map((entry) => reflectionCard(entry, getAudio, student)));
+  return h("div", { class: "split" }, entries.map((entry) => reflectionCard(entry, getAudio, student, { feeling: workFeelings[entry.id] ?? null })));
 }
 
 export function parentView(app) {
   const { store, student, adding, ui } = app;
   hiddenWork = app.privateWork ?? [];
+  workFeelings = app.workFeelings ?? {};
   const backup = block("Backup and restore", backupPanel(store, {
     onImported: app.imported, onExported: app.backedUp, lastBackupAt: app.lastBackupAt, storageKept: app.storageKept,
   }));

@@ -21,7 +21,9 @@ export const SCORE_KEYS = ["reasoning", "transparency", "counterArgs", "iteratio
 export const ALLOCATION_KEYS = ["stem", "humanities", "inquiry", "viva", "rest"];
 export const COLLECTIONS = ["effort", "wellbeingChecks", "tasks", "reflections", "vivaReviews", "strengths", "terms", "doneSteps", "agreeAnswers", "projects", "profileEvents", "skippedNudges", "interests", "cardChecks", "opportunities", "packChoices", "results", "reports", "themeRequests"];
 export const STARTER_KEYS = {
-  parent: ["unprompted", "strength", "worry", "success"],
+  // reachOther, goodAtOther, growOther: the parent's own words under the first
+  // three tap cards ("Something else?", 6 Dec 2026). Missing keys load as "".
+  parent: ["unprompted", "strength", "worry", "success", "reachOther", "goodAtOther", "growOther"],
   child: ["absorbed", "better", "wantToTry"],
 };
 // The five parent tap questions (docs/SPEC_DISCOVERY.md) and "stuck", which the
