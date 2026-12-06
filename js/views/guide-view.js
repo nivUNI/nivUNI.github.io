@@ -1,6 +1,6 @@
 // Parent guide tab: this year first, everything else folded away.
 
-import { flap, h } from "../dom.js";
+import { flap, h, icon } from "../dom.js";
 import {
   GUIDE_AI, GUIDE_ASKS, GUIDE_ASKS_REVIEWED, GUIDE_BEYOND, GUIDE_CHECKED, GUIDE_COMPETITIONS, GUIDE_COUNSELLOR, GUIDE_LEAD, GUIDE_MONEY,
   GUIDE_NOTE, GUIDE_YOU,
@@ -86,7 +86,7 @@ function skillsTable() {
       h("div", { class: "skills-row skills-head", role: "row" }, head.map((t) => h("span", { role: "columnheader" }, t))),
       SKILLS.map((skill) =>
         h("div", { class: "skills-row", role: "row", "data-skill": skill.name },
-          h("span", { role: "cell", class: "skills-name" }, skill.name),
+          h("span", { role: "cell", class: "skills-name" }, h("span", { class: "skill-icon" }, icon(skill.icon)), skill.name),
           h("span", { role: "cell", class: "skills-means", "data-label": head[1] }, skill.means),
           h("span", { role: "cell", class: "skills-unis", "data-label": head[2] }, uniLines(skill.universities)),
           h("span", { role: "cell", "data-label": head[3] }, skill.notice),

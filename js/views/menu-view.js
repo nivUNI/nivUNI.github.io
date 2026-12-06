@@ -3,7 +3,7 @@
 // builds before the parent decides. The 4-card first questions (A1, card 4)
 // show the same control. Nothing here is shown to the student.
 
-import { choiceGrid, flap, h } from "../dom.js";
+import { choiceGrid, flap, h, icon } from "../dom.js";
 import { PROFILE_PARTS } from "../../data/profile.js";
 import { skillByKey } from "../../data/skills.js";
 import { allowAll, CHOICE_LABELS, menuPacks, setPackChoice } from "../menu.js";
@@ -14,22 +14,24 @@ import { setAnswer, tagsFor } from "../interests.js";
 import { EXAMPLE_STATUS_LABELS, PACK_EXAMPLES } from "../../data/examples.js";
 
 const DRAFT_LABEL = "Drafted by Claude · check first";
-const partLabel = (key) => PROFILE_PARTS.find((p) => p.key === key)?.label ?? key;
+const DRAFT_SHORT = "Claude draft";
+const partOf = (key) => PROFILE_PARTS.find((p) => p.key === key);
 
 // Opens Plan → Guide on the skill's row in the skills table (PRD K5: each C1
 // skill links to its row).
 function skillLink(student, app, key) {
   const skill = skillByKey(key);
   if (!skill) return null;
-  if (!app) return h("span", { class: "tag" }, skill.name);
+  const face = [h("span", { class: "skill-icon" }, icon(skill.icon)), h("span", {}, skill.name)];
+  if (!app) return h("span", { class: "skill-chip" }, face);
   return h("button", {
-    type: "button", class: "chip", "data-skill-link": key,
+    type: "button", class: "skill-chip", "data-skill-link": key,
     onclick: () => {
       app.ui.open.add(`${student.id}-guide-skills`);
       app.openParent("planning", "guide");
       requestAnimationFrame(() => document.querySelector(`[data-skill="${skill.name}"]`)?.scrollIntoView({ block: "center" }));
     },
-  }, skill.name);
+  }, face);
 }
 
 // PRD C2: one real, sourced example of someone who did this, or an honest
@@ -47,28 +49,56 @@ function packExample(pack) {
     h("p", { class: "example-source" }, "Source: ", h("a", { href: ex.url, target: "_blank", rel: "noopener noreferrer" }, ex.source)));
 }
 
-// PRD C1: skills it builds, what it can prove, what it isn't, time, cost and safety.
+// One fact on the value card: an icon, a short label and the pack's own words.
+function fact(name, label, body) {
+  return h("div", { class: "value-fact" },
+    h("span", { class: "value-fact-icon" }, icon(name)),
+    h("div", {}, h("span", { class: "value-label" }, label), body));
+}
+
+// PRD C1: skills it builds, what it can prove, what it isn't, time, cost and
+// safety. Laid out to scan: skill tiles with icons, the parts as pills, then
+// small fact tiles; the example and the framework credit go last, in small type.
 export function valueCard(student, pack, app = null) {
   const v = pack.value;
   if (!v) return h("p", { class: "hint" }, "No value card for this pack yet.");
   const safety = (pack.safetyRules?.length ? pack.safetyRules : pack.guardrails ?? []).slice(0, 2);
-  return h("div", { class: "stack value-card", "data-value": pack.id },
-    !v.reviewed && h("span", { class: "tag tag-unverified", "data-draft": "" }, DRAFT_LABEL),
-    h("dl", { class: "answers" },
-      h("dt", {}, "Skills it builds"),
-      h("dd", { class: "chip-row" }, v.skills.map((key) => skillLink(student, app, key))),
-      h("dt", {}, "What it can prove"),
-      h("dd", {}, v.proves.map(partLabel).join(", ")),
-      h("dt", {}, "What it isn't"),
-      h("dd", {}, v.isnt),
-      h("dt", {}, "Time"),
-      h("dd", {}, v.time),
-      h("dt", {}, "Cost"),
-      h("dd", {}, v.cost),
-      safety.length > 0 && h("dt", {}, "Safety"),
-      safety.length > 0 && h("dd", {}, h("ul", { class: "plain-list" }, safety.map((rule) => h("li", {}, rule))))),
-    packExample(pack),
-    h("p", { class: "hint" }, "Skill names from the Skills Builder Universal Framework 2.0. Tap one to see what it means and what universities call it."));
+  return h("div", { class: "value-card", "data-value": pack.id },
+    h("section", { class: "value-block" },
+      h("h5", { class: "value-label" }, "Skills it builds"),
+      h("div", { class: "skill-grid" }, v.skills.map((key) => skillLink(student, app, key)))),
+    h("section", { class: "value-block" },
+      h("h5", { class: "value-label" }, "What it can prove"),
+      h("div", { class: "chip-row" }, v.proves.map((key) => {
+        const part = partOf(key);
+        return h("span", { class: "proof-pill" }, part?.icon && h("span", { "aria-hidden": "true" }, part.icon), part?.label ?? key);
+      }))),
+    h("div", { class: "value-facts" },
+      fact("clock", "Time", h("p", {}, v.time)),
+      fact("cost", "Cost", h("p", {}, v.cost)),
+      safety.length > 0 && fact("shield", "Safety", h("ul", { class: "plain-list" }, safety.map((rule) => h("li", {}, rule)))),
+      fact("not", "What it isn't", h("p", {}, v.isnt))),
+    h("div", { class: "value-foot" },
+      packExample(pack),
+      h("p", { class: "hint" }, "Skill names from the Skills Builder Universal Framework 2.0. Tap one to see what it means and what universities call it.")));
+}
+
+// The folded value card's bar (UI pass, 6 Dec 2026): "What it builds", a small
+// draft tag, then a one-line preview (the skill icons, time and cost in a few
+// words) so a parent can compare packs without opening each one.
+function valuePeek(pack) {
+  const v = pack.value;
+  const skills = (v?.skills ?? []).map(skillByKey).filter(Boolean);
+  const [time, cost] = v?.glance ?? [];
+  return h("span", { class: "value-peek" },
+    h("span", { class: "value-peek-head" },
+      h("span", { class: "value-peek-title" }, "What it builds"),
+      v && !v.reviewed && h("span", { class: "tag tag-unverified", "data-draft": "", title: DRAFT_LABEL, "aria-label": DRAFT_LABEL }, DRAFT_SHORT)),
+    skills.length > 0 && h("span", { class: "value-peek-line" },
+      h("span", { class: "peek-icons", role: "img", "aria-label": skills.map((sk) => sk.name).join(", ") },
+        skills.map((sk) => h("span", { class: "skill-icon" }, icon(sk.icon)))),
+      time && h("span", { class: "peek-fact" }, icon("clock"), time),
+      cost && h("span", { class: "peek-fact" }, icon("cost"), cost)));
 }
 
 // Packs whose tags fit the parent's answers, Hidden ones left out, for the
@@ -90,21 +120,23 @@ export function menuControl(student, onChange, { app = null, open = new Set(), c
       type: "button", class: "toggle", "data-choice": key, "aria-pressed": String(choice === key),
       onclick: () => onChange(setPackChoice(student, pack.id, key)),
     }, label));
+    const tags = [
+      fits.has(pack.id) && h("span", { class: "tag tag-current", "data-fits": "" }, "Fits your answers"),
+      choice === "not_now" && fits.has(pack.id) && h("span", { class: "tag", "data-not-now": "" }, "You set this to Not now"),
+      !reviewed && h("span", { class: "tag tag-unverified", "data-unreviewed": "" }, "Still being checked"),
+    ].filter(Boolean);
     return h("article", { class: `menu-row is-${choice}`, "data-menu-pack": pack.id, "data-choice": choice },
-      h("div", { class: "part-head" },
+      h("div", { class: "menu-head" },
         h("div", { class: "part-title" },
           h("h4", { class: "subhead" }, pack.name),
           h("span", { class: "hint" }, pack.promise)),
-        h("div", { class: "row-tags" },
-          fits.has(pack.id) && h("span", { class: "tag tag-current", "data-fits": "" }, "Fits your answers"),
-          choice === "not_now" && fits.has(pack.id) && h("span", { class: "tag", "data-not-now": "" }, "You set this to Not now"),
-          !reviewed && h("span", { class: "tag tag-unverified", "data-unreviewed": "" }, "Still being checked"))),
-      h("div", { class: "toggle-group segmented", role: "group", "aria-label": `${pack.name}: who sees it` }, buttons),
+        h("div", { class: "toggle-group segmented", role: "group", "aria-label": `${pack.name}: who sees it` }, buttons)),
+      tags.length > 0 && h("div", { class: "row-tags" }, tags),
       !reviewed && choice === "allowed" && h("p", { class: "hint" },
         `${student.nickname} sees this once the app team has checked it.`),
       compact
-        ? h("details", { class: "part-why" }, h("summary", {}, "What it builds"), valueCard(student, pack, app))
-        : flap(open, `menu-value-${pack.id}`, "What it builds", valueCard(student, pack, app)));
+        ? h("details", { class: "flap" }, h("summary", {}, valuePeek(pack)), h("div", { class: "flap-body" }, valueCard(student, pack, app)))
+        : flap(open, `menu-value-${pack.id}`, valuePeek(pack), valueCard(student, pack, app)));
   });
   return h("div", { class: "stack menu-list" },
     h("div", { class: "actions" },

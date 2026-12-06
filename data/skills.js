@@ -11,6 +11,7 @@
 // step for the basic version; the tag stays until someone reads the page).
 // `parts`: keys of PROFILE_PARTS in data/profile.js.
 // `key`: our id for the skill (SKILL_KEYS in js/schema.js); stored in tags as skill:<key>.
+// `icon`: a key of ICONS in js/dom.js, our own drawing (not from the framework).
 // Research: docs/research/university-skills-language.md.
 
 export const SKILLS_INTRO =
@@ -41,6 +42,7 @@ export const SKILL_SOURCES = {
 export const SKILLS = [
   {
     key: "listening",
+    icon: "skill_listening",
     name: "Listening",
     means: "Receiving, retaining and processing information",
     universities: [
@@ -52,6 +54,7 @@ export const SKILLS = [
   },
   {
     key: "speaking",
+    icon: "skill_speaking",
     name: "Speaking",
     means: "Transmitting information or ideas",
     universities: [
@@ -63,6 +66,7 @@ export const SKILLS = [
   },
   {
     key: "problem_solving",
+    icon: "skill_problem_solving",
     name: "Problem Solving",
     means: "Finding solutions to challenges",
     universities: [
@@ -74,6 +78,7 @@ export const SKILLS = [
   },
   {
     key: "creativity",
+    icon: "skill_creativity",
     name: "Creativity",
     means: "Using imagination and generating new ideas",
     universities: [
@@ -85,6 +90,7 @@ export const SKILLS = [
   },
   {
     key: "adapting",
+    icon: "skill_adapting",
     name: "Adapting",
     means: "Using tactics and strategies to overcome setbacks and achieve goals",
     universities: [
@@ -96,6 +102,7 @@ export const SKILLS = [
   },
   {
     key: "planning",
+    icon: "skill_planning",
     name: "Planning",
     means: "Setting clear, tangible goals and devising a robust route to achieving them",
     universities: [
@@ -107,6 +114,7 @@ export const SKILLS = [
   },
   {
     key: "leadership",
+    icon: "skill_leadership",
     name: "Leadership",
     means: "Supporting, encouraging and motivating others to achieve a shared goal.",
     universities: [{ text: "\"Leadership\" (US teacher form)", source: "commonApp" }],
@@ -115,6 +123,7 @@ export const SKILLS = [
   },
   {
     key: "teamwork",
+    icon: "skill_teamwork",
     name: "Teamwork",
     means: "Working cooperatively with others towards achieving a shared goal.",
     universities: [

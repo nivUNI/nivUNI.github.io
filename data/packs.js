@@ -1015,40 +1015,50 @@ const fallback = {
 // from the pack's own rules. DRAFTED BY CLAUDE · CHECK FIRST: each card stays
 // marked as a draft until the owner sets `reviewed: true` on it, and the child
 // sees the "helps you get good at" line (PRD F2) only after that.
-const value = (skills, proves, isnt, time, cost) => ({ skills, proves, isnt, time, cost, draftedBy: "Claude", draftedOn: "2026-12-05", reviewed: false });
+// `glance` is [time, cost] in a few words, for the one-line preview on the
+// folded card (6 Dec 2026); same draft status as the rest.
+const value = (skills, proves, isnt, time, cost, glance) => ({ skills, proves, isnt, time, cost, glance, draftedBy: "Claude", draftedOn: "2026-12-05", reviewed: false });
 export const PACK_VALUES = {
   "film-video": value(["creativity", "planning", "listening", "adapting"], ["depth", "proof", "voice"],
     "Not a commitment to a film career. A short film is a way to practise telling a story, planning, taking feedback and finishing something.",
     "About an hour or two a week, in short sessions.",
-    "A phone is enough. No paid course or app is needed."),
+    "A phone is enough. No paid course or app is needed.",
+    ["1–2 h a week", "Phone only"]),
   "making-3d": value(["problem_solving", "creativity", "adapting", "planning"], ["impact", "beyond", "proof"],
     "Not a commitment to engineering. It is a way to practise designing for a real person, testing and fixing.",
     "About two hours a week; prints can take hours, so steps spread over days.",
-    "Free design apps exist. Printing needs a printer at school, a library or a paid service; costs vary."),
+    "Free design apps exist. Printing needs a printer at school, a library or a paid service; costs vary.",
+    ["About 2 h a week", "Needs a printer"]),
   "food-science": value(["problem_solving", "planning", "listening", "teamwork"], ["beyond", "impact", "proof"],
     "Not a commitment to cooking or catering. It is a way to practise fair tests, measuring, and making something people want.",
     "An hour or two a week, often at weekends.",
-    "Ingredients for small batches. An adult is around for heat and knives."),
+    "Ingredients for small batches. An adult is around for heat and knives.",
+    ["1–2 h a week", "Small-batch ingredients"]),
   design: value(["creativity", "listening", "problem_solving", "adapting"], ["impact", "proof"],
     "Not a commitment to a design career. It is a way to practise finding out what someone needs and making it better for them.",
     "About an hour a week.",
-    "Paper and pencil, or a free app."),
+    "Paper and pencil, or a free app.",
+    ["About 1 h a week", "Free"]),
   build: value(["problem_solving", "adapting", "planning", "teamwork"], ["impact", "depth"],
     "Not a commitment to engineering or a trade. It is a way to practise working out how things work and sticking with a fix.",
     "About an hour or two a week.",
-    "Tools and parts you already have; an adult for anything sharp, hot or electrical."),
+    "Tools and parts you already have; an adult for anything sharp, hot or electrical.",
+    ["1–2 h a week", "Tools you have"]),
   write: value(["creativity", "speaking", "listening", "planning"], ["voice", "beyond", "proof"],
     "Not a commitment to becoming a writer. It is a way to practise saying things clearly in your own words, and taking feedback.",
     "About an hour a week, in short sessions.",
-    "Free."),
+    "Free.",
+    ["About 1 h a week", "Free"]),
   music: value(["creativity", "speaking", "adapting", "teamwork"], ["depth", "proof"],
     "Not a commitment to a music career. It is a way to practise regular effort, performing for people, and coming back after a bad try.",
     "Short practice most days, or an hour or two a week.",
-    "An instrument or a free recording app you already have."),
+    "An instrument or a free recording app you already have.",
+    ["Short, most days", "Instrument or free app"]),
   games: value(["problem_solving", "creativity", "planning", "listening"], ["depth", "impact", "proof"],
     "Not a commitment to a games career, and not more screen time for its own sake. Making a game is a way to practise planning, testing with real players and fixing.",
     "About an hour or two a week.",
-    "Free tools exist; no paid course is needed."),
+    "Free tools exist; no paid course is needed.",
+    ["1–2 h a week", "Free tools"]),
 };
 
 export default {
