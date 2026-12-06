@@ -3,7 +3,7 @@
 // builds before the parent decides. The 4-card first questions (A1, card 4)
 // show the same control. Nothing here is shown to the student.
 
-import { choiceGrid, flap, h, icon } from "../dom.js";
+import { choiceGrid, draftTag, flap, h, icon } from "../dom.js";
 import { PROFILE_PARTS } from "../../data/profile.js";
 import { skillByKey } from "../../data/skills.js";
 import { allowAll, CHOICE_LABELS, menuPacks, setPackChoice } from "../menu.js";
@@ -13,8 +13,6 @@ import { INTEREST_PROMPTS } from "../../data/guidance.js";
 import { setAnswer, tagsFor } from "../interests.js";
 import { EXAMPLE_STATUS_LABELS, PACK_EXAMPLES } from "../../data/examples.js";
 
-const DRAFT_LABEL = "Drafted by Claude · check first";
-const DRAFT_SHORT = "Claude draft";
 const partOf = (key) => PROFILE_PARTS.find((p) => p.key === key);
 
 // Opens Plan → Guide on the skill's row in the skills table (PRD K5: each C1
@@ -93,7 +91,7 @@ function valuePeek(pack) {
   return h("span", { class: "value-peek" },
     h("span", { class: "value-peek-head" },
       h("span", { class: "value-peek-title" }, "What it builds"),
-      v && !v.reviewed && h("span", { class: "tag tag-unverified", "data-draft": "", title: DRAFT_LABEL, "aria-label": DRAFT_LABEL }, DRAFT_SHORT)),
+      v && !v.reviewed && draftTag()),
     skills.length > 0 && h("span", { class: "value-peek-line" },
       h("span", { class: "peek-icons", role: "img", "aria-label": skills.map((sk) => sk.name).join(", ") },
         skills.map((sk) => h("span", { class: "skill-icon" }, icon(sk.icon)))),

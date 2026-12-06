@@ -1,6 +1,6 @@
 // Parent guide tab: this year first, everything else folded away.
 
-import { flap, h, icon } from "../dom.js";
+import { draftTag, flap, h, icon } from "../dom.js";
 import {
   GUIDE_AI, GUIDE_ASKS, GUIDE_ASKS_REVIEWED, GUIDE_BEYOND, GUIDE_CHECKED, GUIDE_COMPETITIONS, GUIDE_COUNSELLOR, GUIDE_LEAD, GUIDE_MONEY,
   GUIDE_NOTE, GUIDE_YOU,
@@ -126,7 +126,7 @@ function asksFold(student, current, app) {
   const stage = askStage(current);
   const order = [stage, ...["8-9", "10-11", "12-13"].filter((s) => s !== stage)];
   return h("div", { class: "stack", "data-asks": "" },
-    !GUIDE_ASKS_REVIEWED && h("span", { class: "tag tag-unverified", "data-draft": "" }, "Drafted by Claude · check first"),
+    !GUIDE_ASKS_REVIEWED && draftTag(),
     h("p", {}, GUIDE_ASKS.intro),
     GUIDE_ASKS.items.map((item) => h("article", { class: "note stack", "data-ask": item.key },
       h("h4", { class: "row-title" }, item.title),

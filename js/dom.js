@@ -230,6 +230,13 @@ export function icon(name) {
   return svg;
 }
 
+// The one marker for text Claude drafted that nobody has checked yet (UI pass,
+// 6 Dec 2026): a small tag, with the full words as its label and tooltip.
+export const DRAFT_LABEL = "Drafted by Claude · check first";
+export function draftTag(attrs = {}) {
+  return h("span", { class: "tag tag-unverified", "data-draft": "", title: DRAFT_LABEL, "aria-label": DRAFT_LABEL, ...attrs }, "Claude draft");
+}
+
 export function banner(kind, ...children) {
   return h("div", { class: `banner banner-${kind}` }, children);
 }

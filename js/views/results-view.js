@@ -2,7 +2,7 @@
 // subject, grade and an optional line in the parent's words, with an optional
 // outside measure per subject. The one home of results; parent only.
 
-import { banner, field, h } from "../dom.js";
+import { banner, draftTag, field, h } from "../dom.js";
 import { createReport, reportsFor, sizeText } from "../reports.js";
 import { blankRow, defaultTermName, resultsTable, resultTerms, saveTermResults, startingRows } from "../results.js";
 import { nextSteps } from "../next-steps.js";
@@ -11,12 +11,50 @@ import { OPPORTUNITIES } from "../../data/guidance.js";
 import packData from "../../data/packs.js";
 import { isAllowed, setPackChoice } from "../menu.js";
 import { chooseOpportunity, currentOpportunity } from "../noticed.js";
+import { SUBJECT_GROUPS, standardSubject } from "../../data/subjects.js";
 
 // Kept per student, so switching child never carries a half-typed grid across.
 const resultsState = (ui, id) => ((ui.results ??= {})[id] ??= { term: null, rows: null });
 
 function input(id, value, props = {}) {
   return h("input", { id, class: "control", type: "text", value: value ?? "", autocomplete: "off", ...props });
+}
+
+const OTHER = "__other";
+
+// The subject from the standard list (data/subjects.js), so a subject keeps one
+// name across terms. "Other subject" opens a box to type one not in the list.
+// A saved subject not in the list opens as Other, with its text kept.
+function subjectPicker(row, id) {
+  const known = standardSubject(row.subject);
+  if (known) row.subject = known;
+  row.subjectTyped ??= Boolean(row.subject) && !known;
+  return field("Subject", h("select", {
+    id: id("subject-pick"), class: "control", "data-field": "subjectPick",
+    value: row.subjectTyped ? OTHER : row.subject,
+    onchange: (e) => {
+      const typed = e.target.value === OTHER;
+      row.subjectTyped = typed;
+      row.subject = typed ? "" : e.target.value;
+      const box = document.getElementById(id("subject"));
+      box.value = "";
+      box.closest("[data-other-subject]").hidden = !typed;
+      if (typed) box.focus();
+    },
+  },
+  h("option", { value: "" }, "Choose a subject"),
+  SUBJECT_GROUPS.map((g) => h("optgroup", { label: g.group }, g.subjects.map((s) => h("option", { value: s }, s)))),
+  h("option", { value: OTHER }, "Other subject (type it)")));
+}
+
+function otherSubject(row, id) {
+  const box = field("Subject name", input(id("subject"), row.subjectTyped ? row.subject : "", {
+    "data-field": "subject", maxlength: "120",
+    oninput: (e) => { row.subject = e.target.value; },
+  }));
+  box.setAttribute("data-other-subject", "");
+  box.hidden = !row.subjectTyped;
+  return box;
 }
 
 // One subject: subject and grade side by side, then the parent's line, then the
@@ -28,8 +66,9 @@ function rowEditor(row, i, onRemove) {
   return h("fieldset", { class: "stack result-row", "data-result-row": i },
     h("legend", { class: "sr-only" }, `Subject ${i + 1}`),
     h("div", { class: "result-pair" },
-      field("Subject", input(id("subject"), row.subject, { ...bind("subject"), "data-field": "subject", maxlength: "120" })),
+      subjectPicker(row, id),
       field("Grade or level", input(id("grade"), row.grade, { ...bind("grade"), "data-field": "grade", maxlength: "40" }))),
+    otherSubject(row, id),
     field("In your words (optional)", input(id("note"), row.note, { ...bind("note"), "data-field": "note", placeholder: "For example, the teacher's main point" })),
     h("details", { class: "part-why", open: hasOther || null },
       h("summary", {}, "Other measure (optional)"),
@@ -139,7 +178,7 @@ function nextStepsCard(student, app) {
   };
   return h("section", { class: "card stack", "data-next-steps": "" },
     h("h3", { class: "subhead" }, "What to do next"),
-    !NEXT_STEPS_REVIEWED && h("span", { class: "tag tag-unverified", "data-draft": "" }, "Drafted by Claude · check first"),
+    !NEXT_STEPS_REVIEWED && draftTag(),
     h("p", { class: "hint" }, `From ${compared.term} only, comparing ${student.nickname}'s subjects with each other, never with anyone else. You decide whether anything reaches ${student.nickname}.`),
     steps.length === 0 && h("p", {}, "No next step for these subjects yet."),
     steps.map((step) => h("article", { class: "note stack", "data-step-side": step.side, "data-family": step.family },

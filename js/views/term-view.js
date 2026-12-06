@@ -1,6 +1,6 @@
 // This term: starter questions and the strength guide, for parent and student.
 
-import { choiceGrid, field, flap, h, select } from "../dom.js";
+import { choiceGrid, draftTag, field, flap, h, select } from "../dom.js";
 import {
   CAVEAT, CHILD_QUESTIONS, CHILD_TAP_PROMPTS, FIRST_CARDS, FIRST_CARDS_REVIEWED, FIRST_MAX_PICKS, FIRST_OWN_WORDS, GOOD_SIGNS,
   GROW_OPTIONS, INTEREST_PROMPTS, MAX_PICKS, MILESTONES, NOT_SURE, REACH_AREAS, REVIEW_NOTE, THEMES, WHEN_STUCK, WHEN_TO_STOP,
@@ -246,7 +246,7 @@ function firstCards(student, onSave) {
   cards,
   // One footer row: Back, the draft note, then Skip and Next on the right.
   h("div", { class: "actions first-actions" }, back,
-    !FIRST_CARDS_REVIEWED && h("span", { class: "hint first-draft", "data-first-draft": "" }, "Drafted by Claude · check first"),
+    !FIRST_CARDS_REVIEWED && draftTag({ class: "tag tag-unverified first-draft", "data-first-draft": "" }),
     skip, next));
 }
 
@@ -264,7 +264,7 @@ function parentStep(strength, ui, now, { quiet = false } = {}) {
       "div",
       { class: quiet ? "quiet-section stack step-card" : "card stack step-card" },
       h("span", { class: "mono step-when" }, `Week ${number} of ${guide.weeks.length}`),
-      guide.draft && h("span", { class: "tag tag-unverified", "data-draft": "" }, "Drafted by Claude · check first"),
+      guide.draft && draftTag(),
       h("p", { class: "step-task" }, week.step),
       h("p", {}, `Ask: "${week.ask}"`),
     flap(

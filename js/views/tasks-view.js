@@ -1,6 +1,6 @@
 // Parent: set tasks for the student, and edit, archive or delete them.
 
-import { banner, field, h } from "../dom.js";
+import { banner, draftTag, field, h, icon } from "../dom.js";
 import { assignedTasks, createTask, currentTask, lines, live } from "../entries.js";
 import { partIdeas, projectById, rungFor, taskFromIdea } from "../profile.js";
 import { THEMES } from "../../data/guidance.js";
@@ -120,7 +120,9 @@ function taskRow(student, task, { isCurrent, onEdit, onArchive, onRestore, onDel
 }
 
 // Ready-made tasks the parent can set with one tap, or copy into the form to
-// edit first. They come from app/data/task-bank.js.
+// edit first. They come from app/data/task-bank.js. Laid out to scan (UI pass,
+// 6 Dec 2026): a card per task with its time, a two-line preview, and one tap
+// to read the whole task, its hints and the answer before setting it.
 function starterTasks(student, { onSet, onEdit }) {
   const used = bankIdsUsed(student);
   const items = bankTasks();
@@ -128,29 +130,27 @@ function starterTasks(student, { onSet, onEdit }) {
     const wasSet = used.has(item.id);
     return h(
       "li",
-      { class: "task-row", "data-bank": item.id },
-      h(
-        "div",
-        { class: "row-meta" },
-        !item.reviewed && h("span", { class: "tag tag-draft" }, "Drafted by Claude · check first"),
-        wasSet && h("span", { class: "tag" }, "Set before"),
-        item.durationMin && h("span", { class: "mono" }, `${item.durationMin} min`),
-      ),
-      h("p", { class: "row-title" }, item.title),
+      { class: "starter-card", "data-bank": item.id },
+      h("div", { class: "starter-head" },
+        h("p", { class: "row-title" }, item.title),
+        h("div", { class: "row-meta" },
+          item.durationMin && h("span", { class: "peek-fact" }, icon("clock"), `${item.durationMin} min`),
+          !item.reviewed && draftTag(),
+          wasSet && h("span", { class: "tag" }, "Set before"))),
+      h("p", { class: "starter-preview" }, item.prompt),
       h(
         "details",
-        {},
-        h("summary", {}, "What the student sees"),
-        h("p", { class: "row-detail prompt" }, item.prompt),
-        item.hints?.length > 0 && h("p", { class: "row-detail" }, `Hints: ${item.hints.join(" · ")}`),
-      ),
-      item.parentNote &&
-        h(
-          "details",
-          {},
-          h("summary", {}, "Answer and what to listen for"),
-          h("p", { class: "row-detail" }, item.parentNote),
-        ),
+        { class: "starter-more" },
+        h("summary", {}, "Read the task and answer"),
+        h("div", { class: "starter-body" },
+          h("span", { class: "value-label" }, "What the student sees"),
+          h("p", { class: "row-detail prompt" }, item.prompt),
+          item.hints?.length > 0 && h("div", {},
+            h("span", { class: "value-label" }, "Hints, if they ask"),
+            h("ul", { class: "plain-list" }, item.hints.map((hint) => h("li", {}, hint)))),
+          item.parentNote && h("div", { class: "starter-answer" },
+            h("span", { class: "value-label" }, "Answer and what to listen for · only you see this"),
+            h("p", {}, item.parentNote)))),
       h(
         "div",
         { class: "actions" },
@@ -162,12 +162,13 @@ function starterTasks(student, { onSet, onEdit }) {
   };
   return h(
     "details",
-    { class: "starter-tasks" },
+    { class: "flap starter-tasks" },
     h("summary", {}, `Starter tasks (${items.length})`),
-    h("p", { class: "hint" },
-      "Ready-made puzzles, short readings and arguments with a planted mistake, drafted by Claude for about Year 8. " +
-      "Read each one and its answer before you set it. The answer goes into your note on the task, which the student never sees."),
-    h("ul", { class: "task-list", "aria-label": "Starter tasks" }, items.map(row)),
+    h("div", { class: "flap-body" },
+      h("p", { class: "hint" },
+        "Puzzles, short readings and find-the-mistake arguments for about Year 8. " +
+        "Read each task and its answer before you set it; the answer goes into your private note."),
+      h("ul", { class: "starter-grid", "aria-label": "Starter tasks" }, items.map(row))),
   );
 }
 
