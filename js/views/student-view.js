@@ -1,4 +1,4 @@
-import { banner, h, tabs } from "../dom.js";
+import { banner, choiceGrid, h, tabs } from "../dom.js";
 import { createWellbeingCheck, currentTask, live, wellbeingDue, wellbeingPeriod } from "../entries.js";
 import { STRESS_LABELS } from "./guardrails-view.js";
 import { prepareSection } from "./prepare-view.js";
@@ -126,7 +126,7 @@ function wellbeingCard({ answerWellbeing, wellbeingNotNow }) {
       "div",
       { class: "field" },
       h("p", { class: "field-label", id: "w-stress-label" }, "How do things feel right now? (optional)"),
-      h("div", { class: "toggle-group", role: "group", "aria-labelledby": "w-stress-label" }, buttons),
+      h("div", { class: choiceGrid(buttons.length), role: "group", "aria-labelledby": "w-stress-label" }, buttons),
     ),
     problem,
     h(

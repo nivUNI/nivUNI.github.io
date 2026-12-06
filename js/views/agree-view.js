@@ -1,6 +1,6 @@
 // "Do we agree?" for both views: answer by tapping, then see both side by side.
 
-import { banner, h } from "../dom.js";
+import { banner, choiceGrid, h } from "../dom.js";
 import { AGREE_INTRO } from "../../data/agree.js";
 import { agreeAnswers, agreeQuestions, compareAnswers, createAgreeEntry } from "../agree.js";
 
@@ -29,7 +29,7 @@ function answerForm(student, who, onSave, onCancel) {
       "div",
       { class: "field agree-question", "data-question": q.key },
       h("span", { class: "field-label", id }, who === "parent" ? q.parent : q.student),
-      h("div", { class: "toggle-group", role: "group", "aria-labelledby": id }, buttons),
+      h("div", { class: choiceGrid(buttons.length), role: "group", "aria-labelledby": id }, buttons),
     );
   });
 

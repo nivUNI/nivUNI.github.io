@@ -19,6 +19,14 @@ export function h(tag, props = {}, ...children) {
   return el;
 }
 
+// Classes for a question's answer options as equal boxes: up to four to a row
+// on wide screens, two on iPad portrait, one on small phones. Fewer options
+// take fewer columns, so no row has empty cells (6 Dec 2026, owner). Classes,
+// not a style attribute: the page's CSP blocks inline styles.
+export function choiceGrid(count, extra = "") {
+  return `toggle-group choice-grid cols-${Math.max(1, Math.min(4, count))}${extra ? ` ${extra}` : ""}`;
+}
+
 // Replaces a node's children, skipping empty values and flattening lists, as h() does.
 export function fill(node, ...children) {
   node.replaceChildren(

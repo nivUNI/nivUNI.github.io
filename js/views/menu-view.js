@@ -3,7 +3,7 @@
 // builds before the parent decides. The 4-card first questions (A1, card 4)
 // show the same control. Nothing here is shown to the student.
 
-import { flap, h } from "../dom.js";
+import { choiceGrid, flap, h } from "../dom.js";
 import { PROFILE_PARTS } from "../../data/profile.js";
 import { skillByKey } from "../../data/skills.js";
 import { allowAll, CHOICE_LABELS, menuPacks, setPackChoice } from "../menu.js";
@@ -122,7 +122,7 @@ export function shareControl(student, app) {
   return h("section", { class: "stack", "data-share": "" },
     h("h4", { class: "subhead" }, q.label),
     h("p", { class: "hint" }, `Only you see this. Steps that show work to someone say who to show it to; competitions and showcases wait until you widen it. Nothing goes outside the family without your yes.`),
-    h("div", { class: "toggle-group", role: "group", "aria-label": q.label }, q.options.map((o) => h("button", {
+    h("div", { class: choiceGrid(q.options.length), role: "group", "aria-label": q.label }, q.options.map((o) => h("button", {
       type: "button", class: "toggle", "data-tag": o.tag, "aria-pressed": String(now.includes(o.tag)),
       onclick: () => app.saveTerm({ interests: setAnswer(student, "share", now.includes(o.tag) ? [] : [o.tag], "parent") }),
     }, o.label))));

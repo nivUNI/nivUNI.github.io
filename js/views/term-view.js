@@ -1,6 +1,6 @@
 // This term: starter questions and the strength guide, for parent and student.
 
-import { field, flap, h, select } from "../dom.js";
+import { choiceGrid, field, flap, h, select } from "../dom.js";
 import {
   CAVEAT, CHILD_QUESTIONS, CHILD_TAP_PROMPTS, FIRST_CARDS, FIRST_CARDS_REVIEWED, FIRST_MAX_PICKS, FIRST_OWN_WORDS, GOOD_SIGNS,
   GROW_OPTIONS, INTEREST_PROMPTS, MAX_PICKS, MILESTONES, NOT_SURE, REACH_AREAS, REVIEW_NOTE, THEMES, WHEN_STUCK, WHEN_TO_STOP,
@@ -61,7 +61,7 @@ function tapQuestion(prompt, picks, legendId = null, onChange = null, place = nu
   return h("fieldset", { class: place ? "field q-block" : "field", "data-question": prompt.key },
     legend,
     prompt.hint && !place && h("p", { class: "hint" }, prompt.hint),
-    h("div", { class: "toggle-group" }, buttons),
+    h("div", { class: choiceGrid(buttons.length) }, buttons),
     note);
 }
 
@@ -77,10 +77,9 @@ function tapQuestion(prompt, picks, legendId = null, onChange = null, place = nu
 // others clear it.
 // other ({ id, value }) adds a "Something else?" line for the parent's own words;
 // typing in it clears "Not sure yet".
-function tiles(name, options, set, onChange, { max = FIRST_MAX_PICKS, other = null, extra = null, grid = false } = {}) {
+function tiles(name, options, set, onChange, { max = FIRST_MAX_PICKS, other = null, extra = null } = {}) {
   const note = h("p", { class: "hint", role: "status" });
   const all = [...options, NOT_SURE];
-  // grid: equal boxes, four to a row on wide screens (questions 2 and 3).
   const buttons = all.map((o) => h("button", {
     type: "button", class: o.tag === NOT_SURE.tag ? "toggle tile tile-unsure" : "toggle tile",
     "data-tag": o.tag, "aria-pressed": String(set.has(o.tag)),
@@ -112,7 +111,7 @@ function tiles(name, options, set, onChange, { max = FIRST_MAX_PICKS, other = nu
   });
   return {
     node: h("div", { class: "stack tiles-first" },
-      h("div", { class: grid ? "tile-grid-first is-grid" : "tile-grid-first", role: "group", "aria-label": name }, buttons),
+      h("div", { class: choiceGrid(options.length, "tile-grid-first"), role: "group", "aria-label": name }, buttons),
       note, extra, otherBox),
     other: otherBox,
   };
@@ -151,7 +150,7 @@ function firstCards(student, onSave) {
     const areas = [...picks.longTime].map(areaOf).filter((a) => a && a.narrow.length > 1);
     narrowBox.replaceChildren(...areas.map((a) => h("div", { class: "stack", "data-narrow-area": a.tag },
       h("p", { class: "field-label" }, `${a.label}: which kind?`),
-      h("div", { class: "toggle-group", role: "group", "aria-label": `${a.label}: which kind?` },
+      h("div", { class: choiceGrid(a.narrow.length), role: "group", "aria-label": `${a.label}: which kind?` },
         a.narrow.map((o) => {
           const b = h("button", {
             type: "button", class: "toggle", "data-tag": o.tag, "aria-pressed": String(picks.makes.has(o.tag)),
@@ -169,8 +168,8 @@ function firstCards(student, onSave) {
   const reach = tiles(FIRST_CARDS[0].title, REACH_AREAS, picks.longTime, drawNarrow,
     { extra: narrowBox, other: { id: "first-reach-other", value: saved.reachOther } });
   const good = tiles(FIRST_CARDS[1].title, (INTEREST_PROMPTS.find((q) => q.key === "goodAt")?.options ?? [])
-    .filter((o) => o.tag !== NOT_SURE.tag), picks.goodAt, null, { grid: true, other: { id: "first-good-other", value: saved.goodAtOther } });
-  const growTiles = tiles(FIRST_CARDS[2].title, GROW_OPTIONS, picks.avoids, null, { grid: true, other: { id: "first-grow-other", value: saved.growOther } });
+    .filter((o) => o.tag !== NOT_SURE.tag), picks.goodAt, null, { other: { id: "first-good-other", value: saved.goodAtOther } });
+  const growTiles = tiles(FIRST_CARDS[2].title, GROW_OPTIONS, picks.avoids, null, { other: { id: "first-grow-other", value: saved.growOther } });
   const cardReach = [reach.node];
   const cardGood = [good.node];
   const cardGrow = [growTiles.node];

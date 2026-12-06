@@ -829,18 +829,22 @@ button.film-row { cursor: pointer; touch-action: manipulation; }
 .chip-row { display: flex; flex-wrap: wrap; gap: 0.375rem; }
 .value-card dd { margin: 0; }
 
-/* The 4-card first questions (PRD A1): big tiles, two columns where they fit. */
-/* First questions (UI pass 6 Dec 2026): chips sized to their words, wrapping,
-   so six options fit in two short rows instead of three wide boxes. Options
-   with a "what you might notice" line keep a two-column list. */
-.tile-grid-first { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.tile-grid-first.is-grid { display: grid; grid-template-columns: 1fr; }
-@media (min-width: 30rem) { .tile-grid-first.is-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (min-width: 60rem) { .tile-grid-first.is-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-/* "Not sure yet" stays a small pill on its own line under the grid. */
-.is-grid .toggle.tile-unsure { grid-column: 1 / -1; justify-self: start; border-radius: 999px; padding: 0.5rem 1rem; }
+/* Answer options for every tap question (owner, 6 Dec 2026): equal boxes, up
+   to four to a row on wide screens, two on iPad portrait, one on small phones.
+   cols-N (from choiceGrid() in dom.js) caps the columns at the option count. */
 .toggle.tile { display: inline-flex; flex-direction: column; align-items: flex-start; justify-content: center; text-align: left; min-height: 44px; padding: 0.5rem 1rem; border-width: 1.5px; border-radius: 999px; font-size: 1rem; font-weight: 600; line-height: 1.25; }
-.is-grid .toggle.tile { border-radius: var(--card-radius); padding: 0.625rem 0.875rem; }
+.choice-grid { display: grid; grid-template-columns: 1fr; gap: 0.5rem; }
+@media (min-width: 30rem) {
+  .choice-grid:not(.cols-1) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 60rem) {
+  .choice-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .choice-grid.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.choice-grid > :is(.toggle, .chip):not([aria-pressed="true"]) { border-color: var(--rule); }
+.choice-grid > :is(.toggle, .chip) { border-width: 1.5px; width: 100%; min-height: 48px; justify-content: flex-start; text-align: left; border-radius: var(--card-radius); padding: 0.625rem 0.875rem; }
+/* First questions: "Not sure yet" stays a small pill on its own line under the grid. */
+.choice-grid > .toggle.tile-unsure { grid-column: 1 / -1; justify-self: start; width: auto; border-radius: 999px; padding: 0.5rem 1rem; }
 .toggle.tile .tile-sub { font-weight: 400; font-size: 0.8125rem; opacity: 0.85; margin-top: 0.125rem; }
 .toggle.tile-unsure { border-style: dashed; color: var(--ink-soft); font-weight: 500; }
 .toggle.tile-unsure[aria-pressed="true"] { border-style: solid; }
@@ -854,7 +858,6 @@ button.film-row { cursor: pointer; touch-action: manipulation; }
 .first-dots { display: flex; gap: 0.25rem; }
 .first-dots > span { width: 1.5rem; height: 0.3rem; border-radius: 999px; background: var(--rule); }
 .first-dots > span.on { background: var(--action); }
-.first-card [data-narrow] .toggle { border-radius: 999px; padding-inline: 1rem; }
 .first-cards { gap: 1rem; }
 .first-cards .control { max-width: 32rem; }
 .first-actions { align-items: center; gap: 0.5rem 0.75rem; }
@@ -1016,7 +1019,7 @@ button.film-row { cursor: pointer; touch-action: manipulation; }
 :root[data-theme="student"] .voice .step-no { background: var(--surface); }
 /* "How was it?" reads as three quick pills, not form buttons. */
 [data-feelings] { gap: 0.5rem; }
-[data-feelings] .chip { border-radius: 999px; padding-inline: 1.125rem; font-weight: 600; }
+[data-feelings] .chip { font-weight: 600; }
 /* The share tick is a choice, not the main action: neutral, not lime (rule D8). */
 :root[data-theme="student"] #r-share { accent-color: var(--ink); }
 /* No empty gap where an error would go. */

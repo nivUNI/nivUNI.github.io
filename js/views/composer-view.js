@@ -3,7 +3,7 @@ import { FEELINGS } from "../feelings.js";
 // student for as long as the app is open, so a recording or half-written
 // answer survives the screen being redrawn.
 
-import { banner, fill, h } from "../dom.js";
+import { banner, choiceGrid, fill, h } from "../dom.js";
 import { formatClock, MAX_SECONDS, recordingSupported, startRecording } from "../recorder.js";
 import { buildSubmission, canSubmit, MAX_TITLE, missingAnswers, QUESTIONS } from "../reflection.js";
 
@@ -212,7 +212,7 @@ export function createComposer({ getTask, onSubmit }) {
   // Asked once the work has a name: name it, rate it, then describe it.
   const feelingField = h("div", { class: "field" },
     h("p", { class: "field-label", id: "r-feeling-label" }, "How was it? (optional)"),
-    h("div", { class: "toggle-group", role: "group", "aria-labelledby": "r-feeling-label", "data-feelings": "" }, feelingButtons));
+    h("div", { class: choiceGrid(feelingButtons.length), role: "group", "aria-labelledby": "r-feeling-label", "data-feelings": "" }, feelingButtons));
   const shareBox = h("input", {
     type: "checkbox", id: "r-share", checked: true, "data-share-work": "",
     onchange: (e) => { state.shared = e.target.checked; },
