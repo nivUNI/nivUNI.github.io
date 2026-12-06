@@ -209,6 +209,10 @@ export function createComposer({ getTask, onSubmit }) {
       for (const b of feelingButtons) b.setAttribute("aria-pressed", String(b.dataset.feeling === state.feeling));
     },
   }, f.label));
+  // Asked once the work has a name: name it, rate it, then describe it.
+  const feelingField = h("div", { class: "field" },
+    h("p", { class: "field-label", id: "r-feeling-label" }, "How was it? (optional)"),
+    h("div", { class: "toggle-group", role: "group", "aria-labelledby": "r-feeling-label", "data-feelings": "" }, feelingButtons));
   const shareBox = h("input", {
     type: "checkbox", id: "r-share", checked: true, "data-share-work": "",
     onchange: (e) => { state.shared = e.target.checked; },
@@ -315,9 +319,10 @@ export function createComposer({ getTask, onSubmit }) {
         h(
           "div",
           { class: "field" },
-          h("label", { class: "field-label", for: "r-title" }, "What did you work on?"),
+          h("label", { class: "field-label", for: "r-title" }, "What did I work on?"),
           titleInput,
         ),
+      feelingField,
       QUESTIONS.map((q) =>
         h(
           "div",
@@ -342,9 +347,6 @@ export function createComposer({ getTask, onSubmit }) {
       "form",
       { class: "form", novalidate: "", onsubmit: submit },
       h("h3", { class: "subhead" }, h("span", { class: "step-no", "aria-hidden": "true" }, "2"), "Write it down"),
-      h("div", { class: "field" },
-        h("p", { class: "field-label", id: "r-feeling-label" }, "How was it? (optional)"),
-        h("div", { class: "toggle-group", role: "group", "aria-labelledby": "r-feeling-label", "data-feelings": "" }, feelingButtons)),
       formArea,
       formProblem,
       h("label", { class: "check", for: "r-share" }, shareBox, "Share with my parent"),
