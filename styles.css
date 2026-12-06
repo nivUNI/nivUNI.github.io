@@ -1007,3 +1007,13 @@ button.film-row { cursor: pointer; touch-action: manipulation; }
 .try-pill[open] > summary::after { content: none; }
 .memo-share { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
 #r-share { height: var(--tap); width: 1.5rem; margin: 0; }
+/* Today polish (owner screenshots, 6 Dec 2026). */
+/* The step number keeps its circle inside the grey voice panel. */
+:root[data-theme="student"] .voice .step-no { background: var(--surface); }
+/* "How was it?" reads as three quick pills, not form buttons. */
+[data-feelings] { gap: 0.5rem; }
+[data-feelings] .chip { border-radius: 999px; padding-inline: 1.125rem; font-weight: 600; }
+/* The share tick is a choice, not the main action: neutral, not lime (rule D8). */
+:root[data-theme="student"] #r-share { accent-color: var(--ink); }
+/* No empty gap where an error would go. */
+.composer .form > div:empty { display: none; }
