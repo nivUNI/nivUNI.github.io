@@ -503,7 +503,7 @@ function partCard(part, thisTerm, student, app, { forParent }) {
     "article",
     { class: `part-card part-${part.key}${count ? "" : " is-empty"}`, "data-part": part.key },
     h("div", { class: "part-head" },
-      h("span", { class: "part-icon", "aria-hidden": "true" }, part.icon),
+      h("span", { class: "part-icon", "aria-hidden": "true" }, icon(part.icon)),
       h("div", { class: "part-title" },
         h("h3", { class: "subhead" }, part.label),
         h("span", { class: "part-state", "data-count": String(count) }, state)),
@@ -597,7 +597,7 @@ function partTiles(parts, thisTerm, app, student) {
       "aria-expanded": "false",
       "aria-controls": panelId,
     },
-    h("span", { class: "part-icon", "aria-hidden": "true" }, part.icon),
+    h("span", { class: "part-icon", "aria-hidden": "true" }, icon(part.icon)),
     h("span", { class: "tile-name" }, part.short ?? part.label),
     dots,
     fresh > 0 && h("span", { class: "tile-new" }, `+${fresh}`));

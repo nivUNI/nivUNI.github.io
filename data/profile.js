@@ -110,8 +110,8 @@ export const THEME_EXAMPLES = {
 };
 
 // The six parts of the profile, from what universities say they look for
-// (official admissions pages, checked 2 Dec 2026). `icon` shows on the part's
-// card; PART_GOAL pieces of evidence make a part well evidenced. No university
+// (official admissions pages, checked 2 Dec 2026). `icon` (a key of ICONS in
+// js/dom.js, a line drawing) shows on the part's card; PART_GOAL pieces of evidence make a part well evidenced. No university
 // counts pieces of evidence: the count only says when a part has enough to show.
 // `examples`: real things these universities name as counting, word for word from
 // the same kind of page (checked 2 Dec 2026). None of them is a whole applicant
@@ -127,7 +127,7 @@ export const PART_STATES = ["Not started", "Started", "Growing", "Well evidenced
 export const PROFILE_PARTS = [
   {
     key: "depth",
-    icon: "🌱",
+    icon: "part_depth",
     label: "Depth",
     fills: "One or two projects kept going for about six months or more, not many short ones.",
     fillsChild: "One or two projects you keep going for six months or more.",
@@ -145,7 +145,7 @@ export const PROFILE_PARTS = [
   },
   {
     key: "beyond",
-    icon: "📚",
+    icon: "part_beyond",
     label: "Beyond the syllabus",
     fills: "Reading, talks or tests past the syllabus, linked to a subject, and what was learned.",
     fillsChild: "Reading, talks or puzzles past what school covers, and what you learned.",
@@ -163,7 +163,7 @@ export const PROFILE_PARTS = [
   },
   {
     key: "impact",
-    icon: "🌍",
+    icon: "part_impact",
     label: "Real impact",
     fills: "Something used by people outside the family, or a real job or family duty.",
     fillsChild: "Something people outside your family use, or a job you do for real.",
@@ -181,7 +181,7 @@ export const PROFILE_PARTS = [
   },
   {
     key: "proof",
-    icon: "🏆",
+    icon: "part_proof",
     label: "Outside proof",
     fills: "A competition entry, a showcase, or feedback from someone expert.",
     fillsChild: "A competition, a showcase, or feedback from an expert.",
@@ -198,7 +198,7 @@ export const PROFILE_PARTS = [
   },
   {
     key: "voice",
-    icon: "🎙️",
+    icon: "part_voice",
     label: "Own voice",
     fills: "Recordings of your child explaining the work without notes. They stay on this device and are never sent to a university.",
     fillsChild: "Recordings of you explaining your work without notes. They are just for you and your family.",
@@ -214,7 +214,7 @@ export const PROFILE_PARTS = [
   },
   {
     key: "teacher",
-    icon: "🧑‍🏫",
+    icon: "part_teacher",
     label: "An adult who knows the work",
     short: "Adult",
     fills: "A teacher first, or a coach or mentor, has seen the work and said what they saw. Never family.",

@@ -71,7 +71,7 @@ export function valueCard(student, pack, app = null) {
       h("h5", { class: "value-label" }, "What it can prove"),
       h("div", { class: "chip-row" }, v.proves.map((key) => {
         const part = partOf(key);
-        return h("span", { class: "proof-pill" }, part?.icon && h("span", { "aria-hidden": "true" }, part.icon), part?.label ?? key);
+        return h("span", { class: "proof-pill" }, part?.icon && icon(part.icon), part?.label ?? key);
       }))),
     h("div", { class: "value-facts" },
       fact("clock", "Time", h("p", {}, v.time)),
