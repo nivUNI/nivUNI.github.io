@@ -189,6 +189,17 @@ export function profileParts(student, rules = PROFILE_RULES) {
 // Which step of a project first fills a part (see profileParts above).
 const PART_RUNG = { impact: "use", proof: "prove" };
 
+// The part a nudge builds, so the student's map can light it. Steps before Use
+// build depth (keeping a project going); "start" builds no part yet.
+const NUDGE_PART = { quiet: "depth", voice: "voice", teacher: "teacher", beyond: "beyond" };
+export function nudgePart(nudge) {
+  if (!nudge) return null;
+  if (nudge.kind === "rung") {
+    return Object.keys(PART_RUNG).find((part) => PART_RUNG[part] === nudge.rung) ?? "depth";
+  }
+  return NUDGE_PART[nudge.kind] ?? null;
+}
+
 // For a part with nothing in it yet: how the project now going is on its way
 // to filling it, in words. No dot is ever given before the work is done (and,
 // for steps, confirmed). Null when there is no project going or nothing to say.

@@ -13,7 +13,7 @@ import {
 import { live, unseenWellbeing } from "../entries.js";
 import {
   activeProject, claimRung, confirm, createEvidence, createProject, createSkip, nextNudge, partOnItsWay,
-  pendingClaim, profileParts, projectById, projectFromTerm, projects, rungFor, rungsReached, shelfProjects, stretchTask, termLink,
+  nudgePart, pendingClaim, profileParts, projectById, projectFromTerm, projects, rungFor, rungsReached, shelfProjects, stretchTask, termLink,
   withStatus,
   weeksKeptGoing,
 } from "../profile.js";
@@ -615,7 +615,67 @@ function partTiles(parts, thisTerm, app, student) {
   });
   const open = parts.find((part) => app.ui.open.has(keyOf(part)));
   if (open) select(open);
-  return [h("div", { class: "tile-grid" }, tiles), ...panels];
+  const lit = nudgePart(nextNudge(student));
+  const litPart = parts.find((part) => part.key === lit);
+  const grid = h("div", { class: "tile-grid" }, tiles);
+  const map = partMap(grid, parts, tiles, litPart, app);
+  return [
+    litPart && h("p", { class: "parts-lit", "data-lit": litPart.key }, "This week's step builds ", h("strong", {}, litPart.label), "."),
+    map.toggle,
+    grid,
+    ...panels,
+  ];
+}
+
+// iPad and wider: the same six tiles laid out as a map around the child, with
+// the part this week's step builds lit and a dot for each piece of evidence.
+// No second set of buttons: CSS moves the tiles, so taps, panels and screen
+// readers work the same. Phones keep the grid; "List" brings it back anywhere.
+// Positions are worked out on a 760 x 600 board and set as percentages.
+const MAP = { w: 760, h: 600, cx: 380, cy: 290, rx: 250, ry: 210, dot: 3.5 };
+function partMap(grid, parts, tiles, litPart, app) {
+  const listKey = "child-parts-list";
+  const pct = (n, of) => `${((n / of) * 100).toFixed(2)}%`;
+  grid.classList.add("part-map");
+  grid.prepend(h("span", { class: "map-centre", "aria-hidden": "true" }, "You"));
+  parts.forEach((part, i) => {
+    const angle = (-90 + i * (360 / parts.length)) * (Math.PI / 180);
+    const x = MAP.cx + MAP.rx * Math.cos(angle);
+    const y = MAP.cy + MAP.ry * Math.sin(angle);
+    const tile = tiles[i];
+    tile.style.setProperty("--x", pct(x, MAP.w));
+    tile.style.setProperty("--y", pct(y, MAP.h));
+    tile.classList.toggle("is-lit", part === litPart);
+    // The line from the centre to the part, under both.
+    const line = h("span", { class: `map-line${part === litPart ? " is-lit" : ""}`, "aria-hidden": "true" });
+    line.style.setProperty("--len", pct(Math.hypot(x - MAP.cx, y - MAP.cy), MAP.w));
+    line.style.setProperty("--angle", `${Math.atan2(y - MAP.cy, x - MAP.cx)}rad`);
+    grid.prepend(line);
+    // Evidence dots sit outside the circle, away from the centre; parts below
+    // the middle put them to the side so they never cover the name.
+    const below = Math.sin(angle) > 0.3;
+    const base = below ? (Math.cos(angle) >= 0 ? -15 : 195) : (angle * 180) / Math.PI;
+    const dots = [...tile.querySelectorAll(".level-dots > span")];
+    const on = dots.filter((d) => d.classList.contains("on")).length;
+    dots.forEach((d, j) => {
+      const a = ((base + (j - (Math.max(on, 1) - 1) / 2) * 26) * Math.PI) / 180;
+      d.style.setProperty("--dx", `${(MAP.dot * Math.cos(a)).toFixed(3)}rem`);
+      d.style.setProperty("--dy", `${(MAP.dot * Math.sin(a)).toFixed(3)}rem`);
+    });
+  });
+  grid.style.setProperty("--centre-y", pct(MAP.cy, MAP.h));
+  const view = () => (app.ui.open.has(listKey) ? "list" : "map");
+  const buttons = ["map", "list"].map((v) => h("button", {
+    type: "button", class: "toggle", "data-view": v, "aria-pressed": String(view() === v),
+    onclick: () => {
+      if (v === "list") app.ui.open.add(listKey);
+      else app.ui.open.delete(listKey);
+      grid.dataset.view = v;
+      buttons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === v)));
+    },
+  }, v === "map" ? "Map" : "List"));
+  grid.dataset.view = view();
+  return { toggle: h("div", { class: "parts-view-switch segmented", role: "group", "aria-label": "Show the six parts as" }, buttons) };
 }
 
 // No project yet: an invitation, with the themes as a hint of what it could be.
