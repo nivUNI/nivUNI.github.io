@@ -9,13 +9,18 @@ import { resultsFor, resultTerms } from "./results.js";
 const LETTERS = { "A*": 9, A: 8, B: 7, C: 6, D: 5, E: 4, F: 3, G: 2, U: 1 };
 
 // A grade as { scale, value }, or null when it is words ("Working at") or empty.
+// Scales: "letters" (A* to U), "percent" ("78%", or a bare number above 9 up
+// to 100) and "numbers" (1 to 9, as in (I)GCSE 9-1 or IB 1-7).
 export function gradeValue(grade) {
   const g = String(grade ?? "").trim().toUpperCase();
   const letter = g.match(/^(A\*|[A-GU])([+-])?$/);
   if (letter) return { scale: "letters", value: LETTERS[letter[1]] + (letter[2] === "+" ? 0.3 : letter[2] === "-" ? -0.3 : 0) };
-  const number = g.match(/^(\d+(?:\.\d+)?)\s*%?$/);
-  if (number) return { scale: "numbers", value: Number(number[1]) };
-  return null;
+  const number = g.match(/^(\d+(?:\.\d+)?)\s*(%)?$/);
+  if (!number) return null;
+  const value = Number(number[1]);
+  if (value > 100) return null;
+  if (number[2] || value > 9) return { scale: "percent", value };
+  return { scale: "numbers", value };
 }
 
 export const familyFor = (subject) => SUBJECT_FAMILIES.find((f) => f.match.test(subject)) ?? null;

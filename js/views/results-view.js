@@ -12,6 +12,7 @@ import packData from "../../data/packs.js";
 import { isAllowed, setPackChoice } from "../menu.js";
 import { chooseOpportunity, currentOpportunity } from "../noticed.js";
 import { SUBJECT_GROUPS, standardSubject } from "../../data/subjects.js";
+import { progressBySubject } from "../progress.js";
 
 // Kept per student, so switching child never carries a half-typed grid across.
 const resultsState = (ui, id) => ((ui.results ??= {})[id] ??= { term: null, rows: null });
@@ -67,7 +68,7 @@ function rowEditor(row, i, onRemove) {
     h("legend", { class: "sr-only" }, `Subject ${i + 1}`),
     h("div", { class: "result-pair" },
       subjectPicker(row, id),
-      field("Grade or level", input(id("grade"), row.grade, { ...bind("grade"), "data-field": "grade", maxlength: "40" }))),
+      field("Grade or level", input(id("grade"), row.grade, { ...bind("grade"), "data-field": "grade", maxlength: "40", placeholder: "78%, A* or 7" }))),
     otherSubject(row, id),
     field("In your words (optional)", input(id("note"), row.note, { ...bind("note"), "data-field": "note", placeholder: "For example, the teacher's main point" })),
     h("details", { class: "part-why", open: hasOther || null },
@@ -100,7 +101,9 @@ function termEditor(student, app) {
       if (!name || name === state.term) return;
       state.term = name;
       // A term with saved results opens them; a new name keeps the draft being typed.
-      if (resultTerms(student).includes(name)) {
+      // Rows already saved under another term start fresh, so saving never moves
+      // that term's grades to the new name.
+      if (resultTerms(student).includes(name) || state.rows.some((r) => r.id)) {
         state.rows = startingRows(student, name);
         redraw();
       }
@@ -129,6 +132,62 @@ function termEditor(student, app) {
     h("div", { class: "actions" },
       h("button", { type: "button", class: "btn", "data-add-row": "", onclick: () => { state.rows.push(blankRow()); redraw(); } }, "Add a subject"),
       h("button", { type: "submit", class: "btn btn-primary" }, "Save results")));
+}
+
+// Progress by subject (small multiples): one card per subject, each on its own
+// scale, terms shared across cards so they line up. Words are listed, not drawn.
+const SVG = "http://www.w3.org/2000/svg";
+function s(tag, attrs = {}, ...children) {
+  const el = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) if (v !== null && v !== undefined) el.setAttribute(k, String(v));
+  for (const c of children.flat(Infinity)) if (c !== null && c !== undefined && c !== false) el.append(c);
+  return el;
+}
+const shortTerm = (t) => (t.length > 10 ? `${t.slice(0, 9)}…` : t);
+
+function progressChart(p) {
+  const W = 320, H = 150, L = 40, R = 44, T = 12, B = 28;
+  const x = (term) => {
+    const i = p.terms.indexOf(term);
+    return p.terms.length === 1 ? (L + W - R) / 2 : L + (i * (W - L - R)) / (p.terms.length - 1);
+  };
+  const y = (v) => T + ((p.axis.max - v) * (H - T - B)) / (p.axis.max - p.axis.min);
+  const labelled = p.terms.length <= 4 ? p.terms : [p.terms[0], p.terms[p.terms.length - 1]];
+  const last = p.points[p.points.length - 1];
+  const summary = p.points.map((pt) => `${pt.grade} in ${pt.term}`).join(", ");
+  return s("svg", { viewBox: `0 0 ${W} ${H}`, class: "progress-chart", role: "img", "aria-label": `${p.subject}: ${summary}` },
+    p.axis.ticks.map(([v, label]) => [
+      s("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), class: "chart-grid" }),
+      s("text", { x: L - 8, y: y(v) + 4, "text-anchor": "end", class: "chart-tick" }, label),
+    ]),
+    labelled.map((t) => s("text", { x: x(t), y: H - 8, "text-anchor": p.terms.length === 1 ? "middle" : t === p.terms[0] ? "start" : t === p.terms[p.terms.length - 1] ? "end" : "middle", class: "chart-tick" }, shortTerm(t))),
+    p.points.length > 1 && s("polyline", { points: p.points.map((pt) => `${x(pt.term)},${y(pt.value)}`).join(" "), class: "chart-line" }),
+    p.points.map((pt) => s("g", { class: "chart-point" },
+      s("circle", { cx: x(pt.term), cy: y(pt.value), r: 5, class: "chart-dot" }),
+      s("circle", { cx: x(pt.term), cy: y(pt.value), r: 14, class: "chart-hit" }, s("title", {}, `${pt.term}: ${pt.grade}`)))),
+    s("text", { x: x(last.term) + 10, y: y(last.value) + 4, class: "chart-value" }, last.grade));
+}
+
+const CHANGE = { up: "up from", down: "down from", same: "same as" };
+function progressSection(student) {
+  const list = progressBySubject(student);
+  if (list.length === 0) return null;
+  return h("section", { class: "stack", "data-progress": "" },
+    h("h3", { class: "subhead" }, "Progress by subject"),
+    h("p", { class: "hint" }, `Each subject on its own scale, term by term. ${student.nickname} compared with ${student.nickname} only. Grades in words are listed, not drawn.`),
+    h("div", { class: "progress-grid" }, list.map((p) => {
+      const last = p.points[p.points.length - 1] ?? p.unplotted[p.unplotted.length - 1];
+      const prev = p.points[p.points.length - 2];
+      return h("article", { class: "card stack progress-card", "data-progress-subject": p.subject },
+        h("h4", { class: "row-title" }, p.subject),
+        last && h("p", { class: "progress-latest", "data-change": p.change ?? "" },
+          h("strong", {}, last.grade), ` in ${last.term}`,
+          p.change && h("span", { class: "hint" }, ` · ${CHANGE[p.change]} ${prev.grade}`)),
+        p.axis && progressChart(p),
+        p.points.length === 1 && h("p", { class: "hint" }, "One term so far. The line starts with the next term."),
+        p.unplotted.length > 0 && h("p", { class: "hint", "data-unplotted": "" },
+          `${p.axis ? "Not on the line" : "In words, so no line"}: ${p.unplotted.map((u) => `${u.grade} (${u.term})`).join(", ")}`));
+    })));
 }
 
 // Subject by term, to see a trend. Outside measures show under the grade.
@@ -251,6 +310,8 @@ export function resultsPanel(student, app) {
     termEditor(student, app),
     reportsBlock(student, app, resultsState(app.ui, student.id).term ?? defaultTermName()),
     h("p", { class: "hint", "data-k1-note": "" }, "Grades alone can look better than they are. Add a test or teacher comment if you have one."),
-    trendTable(student),
+    progressSection(student),
+    trendTable(student) && h("details", { class: "flap", "data-results-table-flap": "" },
+      h("summary", {}, "See every grade as a table"), trendTable(student)),
     nextStepsCard(student, app));
 }
